@@ -522,18 +522,20 @@ def test_unused_thinking_budget_is_not_validated_for_adaptive_models():
 
 
 def test_error_messages_do_not_echo_arbitrary_text():
-    secret = "sk-secret-value with spaces"
+    secret = "sk-secret value with spaces"
     cases = [
         lambda: ar._convert_image(f"data:{secret};base64,AAAA", 0),
         lambda: ar._convert_content([{"type": secret}], 0, "user"),
         lambda: ar._convert_messages([{"role": secret, "content": "x"}]),
         lambda: ar._convert_response_format({"type": secret}),
         lambda: ar._resolve_effort(secret, MODEL),
+        lambda: ar._thinking_params({"reasoning_effort": "high"}, secret, 9000),
+        lambda: ar._convert_image("data:text/sk-live-token;base64,AAAA", 0),
     ]
     for case in cases:
         with pytest.raises(AnthropicRequestError) as info:
             case()
-        assert secret not in str(info.value)
+        assert secret not in str(info.value) and "sk-live-token" not in str(info.value)
     assert ar._safe("json_object") == "json_object" and ar._safe(5) == "(invalid)"
 
 
@@ -562,3 +564,27 @@ def test_tool_names_are_not_checked_when_the_request_has_no_tools():
     assert body["messages"][1]["content"][0]["text"].startswith("[Called tool git helper")
     with pytest.raises(AnthropicRequestError, match="tool name"):
         ar.to_anthropic_request(_req(messages, tools=[{"type": "function", "function": {"name": "t"}}]))
+
+
+@pytest.mark.parametrize("text", ['{"a": NaN}', '{"a": Infinity}', '{"a": -Infinity}', '{"a": 1e400}', "[" * 100000])
+def test_non_json_numbers_and_deep_nesting_become_raw_arguments(text):
+    assert ar._parse_arguments(text, "w") == {"raw_arguments": text}
+
+
+def test_reject_constant_and_finite_float_hooks():
+    with pytest.raises(ValueError):
+        ar._reject_constant("NaN")
+    assert ar._finite_float("1.5") == 1.5
+    with pytest.raises(ValueError):
+        ar._finite_float("1e400")
+
+
+def test_dict_arguments_with_non_finite_numbers_raise():
+    with pytest.raises(AnthropicRequestError, match="not valid JSON"):
+        ar._parse_arguments({"a": float("nan")}, "w")
+
+
+def test_image_payload_must_be_base64_and_whitespace_is_removed():
+    assert ar._convert_image("data:image/png;base64,AA\nAA", 0)["source"]["data"] == "AAAA"
+    with pytest.raises(AnthropicRequestError, match="valid base64"):
+        ar._convert_image("data:image/png;base64,hello world!!", 0)

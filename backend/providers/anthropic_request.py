@@ -70,6 +70,7 @@ _SUPPORTED_IMAGE_TYPES = frozenset({"image/jpeg", "image/png", "image/gif", "ima
 _NAME_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _DATE_SUFFIX = re.compile(r"-\d{8}\Z")
 _DATA_URL = re.compile(r"data:([A-Za-z0-9.+/-]{1,100});base64,(.+)", re.DOTALL)
+_BASE64 = re.compile(r"[A-Za-z0-9+/]+={0,2}")
 _ID_UNSAFE = re.compile(r"[^A-Za-z0-9_-]")
 _NO_RESULT_TEXT = "No result was recorded for this tool call."
 _MISSING_TOOL_ID = "unknown"
@@ -120,10 +121,13 @@ def _convert_image(url: Any, index: int) -> Dict[str, Any]:
         if mime == "image/jpg":
             mime = "image/jpeg"
         if not mime.startswith("image/"):
-            raise AnthropicRequestError(f"{_where(index)}: data URL has type {mime}, not an image")
+            raise AnthropicRequestError(f"{_where(index)}: data URL is not an image")
         if mime not in _SUPPORTED_IMAGE_TYPES:
             return {"type": "text", "text": f"[image omitted: unsupported type {mime}]"}
-        return {"type": "image", "source": {"type": "base64", "media_type": mime, "data": match.group(2)}}
+        data = "".join(match.group(2).split())
+        if not _BASE64.fullmatch(data):
+            raise AnthropicRequestError(f"{_where(index)}: image data URL does not hold valid base64 data")
+        return {"type": "image", "source": {"type": "base64", "media_type": mime, "data": data}}
     if url.startswith(("http://", "https://")):
         return {"type": "image", "source": {"type": "url", "url": url}}
     raise AnthropicRequestError(f"{_where(index)}: image url must be a base64 data URL or an http(s) URL")
@@ -184,7 +188,16 @@ def _check_tool_name(name: Any, where: str) -> str:
 
 
 def _reject_constant(name: str) -> None:
+    """json.loads hook: NaN and Infinity are not valid JSON, so the text is treated as unusable."""
     raise ValueError(f"{name} is not valid JSON")
+
+
+def _finite_float(text: str) -> float:
+    """json.loads hook: a number literal that overflows to infinity is unusable."""
+    value = float(text)
+    if value in (float("inf"), float("-inf")):
+        raise ValueError("number out of range")
+    return value
 
 
 def _parse_arguments(arguments: Any, where: str) -> Dict[str, Any]:
@@ -192,20 +205,29 @@ def _parse_arguments(arguments: Any, where: str) -> Dict[str, Any]:
     if arguments is None:
         return {}
     if isinstance(arguments, dict):
+        try:
+            json.dumps(arguments, allow_nan=False)
+        except ValueError:
+            raise AnthropicRequestError(f"{where}: tool call arguments hold a number that is not valid JSON") from None
         return copy.deepcopy(arguments)
     if not isinstance(arguments, str):
         raise AnthropicRequestError(f"{where}: tool call arguments must be a string")
     if not arguments.strip():
         return {}
     try:
-        parsed = json.loads(arguments, parse_constant=_reject_constant)
-    except ValueError:
+        parsed = json.loads(arguments, parse_constant=_reject_constant, parse_float=_finite_float)
+    except (ValueError, RecursionError):
         return {"raw_arguments": arguments}
     return parsed if isinstance(parsed, dict) else {"raw_arguments": arguments}
 
 
 def _convert_tool_calls(tool_calls: Any, index: int, used_ids: set, check_names: bool = True) -> List[Dict[str, Any]]:
-    """Convert an assistant message's tool_calls to call records holding the tool_use block and the raw id."""
+    """Convert an assistant message's tool_calls to call records holding the tool_use block and the raw id.
+
+    Args:
+        used_ids: final ids already assigned in this request (extended in place).
+        check_names: when False (the request has no tools) a call's name is not validated; it is sent as text.
+    """
     if tool_calls is None:
         return []
     if not isinstance(tool_calls, list):
@@ -280,7 +302,10 @@ def _find_call(pending: List[Dict[str, Any]], tool_call_id: Any) -> Optional[Dic
 
 
 def _convert_messages(messages: List[Dict[str, Any]], check_names: bool = True) -> Tuple[str, List[Dict[str, Any]]]:
-    """Convert request messages to (system text, un-merged entries holding role, thinking, blocks and calls)."""
+    """Convert request messages to (system text, un-merged entries holding role, thinking, blocks and calls).
+
+    `check_names` is passed to `_convert_tool_calls` (False when the request has no tools).
+    """
     system_parts: List[str] = []
     entries: List[Dict[str, Any]] = []
     used_ids: set = set()
@@ -338,7 +363,10 @@ def _repair_pairing(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def _merge_entries(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Merge consecutive same-role entries into API messages: signed thinking blocks first in an assistant message, tool_result blocks first in a user message."""
+    """Merge consecutive same-role entries into API messages.
+
+    Signed thinking blocks go first in an assistant message, tool_result blocks first in a user message.
+    """
     groups: List[Dict[str, Any]] = []
     for entry in entries:
         if not groups or groups[-1]["role"] != entry["role"]:
@@ -380,7 +408,7 @@ def _build_messages(messages: List[Dict[str, Any]], has_tools: bool = True) -> T
     last = next((m for m in reversed(messages) if isinstance(m, dict) and m.get("role") != "system"), None)
     if last is not None and last.get("role") == "assistant":
         raise AnthropicRequestError("request ends with an assistant message")
-    system, entries = _convert_messages(messages, has_tools)
+    system, entries = _convert_messages(messages, check_names=has_tools)
     entries = _repair_pairing(entries)
     if not has_tools:
         _flatten_tool_blocks(entries)
@@ -503,7 +531,7 @@ def _thinking_params(request: Dict[str, Any], model: str, max_tokens: int) -> Tu
     budget = request.get("thinking_budget_tokens")
     if family in (FAMILY_BUDGET, None):
         if effort is not None:
-            raise AnthropicRequestError(f"reasoning_effort cannot be honoured by model {model}")
+            raise AnthropicRequestError(f"reasoning_effort cannot be honoured by model {_safe(model)}")
         if family is None or not wants:
             return None, None
         if budget is not None:
