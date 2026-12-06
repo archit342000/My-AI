@@ -38,8 +38,13 @@ EXPECTED_INDEXES = {
     "workspaces": {"idx_workspaces_user_id"},
     "chats": {"idx_chats_user_id"},
     "personas": {"idx_personas_user_id"},
-    "skills": {"idx_skills_user_id"},
+    "skills": {"idx_skills_user_id", "idx_skills_uuid", "idx_skills_user_name_live"},
+    "sync_changes": {"idx_sync_changes_user_seq", "idx_sync_changes_user_ref"},
+    "devices": {"idx_devices_user_id"},
+    "mcp_servers": {"idx_mcp_servers_uuid", "idx_mcp_servers_user_id"},
 }
+for _table in ("chats", "messages", "personas", "memories"):
+    EXPECTED_INDEXES.setdefault(_table, set()).add(f"idx_{_table}_uuid")
 
 
 def _index_names(conn, table):
@@ -982,8 +987,9 @@ def test_skills_names_are_unique_per_user_after_migration():
     conn.close()
     init_db()
     conn = make_connection()
-    assert ["user_id", "name"] in _skills_unique_columns(conn)
+    assert ["user_id", "name"] not in _skills_unique_columns(conn)  # no table-level constraint: a tombstone frees its name
     assert ["name"] not in _skills_unique_columns(conn)
+    assert "idx_skills_user_name_live" in _index_names(conn, "skills")
     conn.execute("INSERT INTO skills (id, name, user_id) VALUES ('s3', 'alpha', 'other-user')")
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute("INSERT INTO skills (id, name, user_id) VALUES ('s4', 'alpha', 'other-user')")
@@ -1115,7 +1121,7 @@ def test_fresh_database_has_owner_columns_and_no_ownerless_rows():
     for table in OWNED:
         assert "user_id" in [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]
         assert conn.execute(f"SELECT COUNT(*) FROM {table} WHERE user_id IS NULL").fetchone()[0] == 0
-    assert ["user_id", "name"] in _skills_unique_columns(conn)
+    assert "idx_skills_user_name_live" in _index_names(conn, "skills")
     conn.close()
 
 

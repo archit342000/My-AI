@@ -15,6 +15,7 @@
 | `db_layer.py` | Low-level SQLite connection management. | `make_connection`, `DB_PATH` |
 | `db_wrapper.py` | Unified modular database wrapper using mixin composition. | `DatabaseWrapper` |
 | `init_db.py` | Schema initialization, table creation, and data migrations. | `init_db`, `_assign_owners`, `_create_indexes` (the only place indexes are defined; re-run after table rebuilds) |
+| `uuid7.py` | UUIDv7 identity helpers (the sync identity of a row). | `new_uuid7`, `is_uuid7` |
 
 ## 🧩 Architectural Context
 *   **Dependencies:**
@@ -22,7 +23,7 @@
     - `backend.config`: Configuration for database paths and cache TTLs.
     - `backend.logging`: Detailed auditing for database and cache operations.
 *   **Flow:**
-    1. **Initialization:** On application startup, `init_db()` ensures the SQLite schema is up-to-date and performs any required data migrations.
+    1. **Initialization:** On application startup, `init_db()` ensures the SQLite schema is up-to-date and performs any required data migrations. Step 17, `_migrate_sync_schema`, adds the sync columns, tables, triggers and change-log seed in one transaction (contract: `docs/sync.md`; schema and rollback: `docs/data.md`). Its test support is `tests/legacy_schema.py` and `tests/legacy_fixture.py` (a realistic previous-schema database).
     2. **Database Access:** Components use the `db` singleton. Methods called on `db` are resolved via mixins in the `wrapper/` directory.
     3. **Streaming Cache:** During active LLM generation, `ChatHandler` appends chunks to `response_cache`. This system uses a Write-Ahead Log (WAL) to ensure durability and supports multiple subscribers for a single stream.
     4. **Persistence Cache:** `cache_layer.py` provides row-level caching for high-frequency DB reads, reducing SQLite overhead.
