@@ -46,6 +46,7 @@ Protocol: `tavily_mcp` (search), `playwright_mcp` (browsing/scraping) and
 | `backend/files/` | Uploaded-file processing and extraction |
 | `backend/inference/` | LLM and embedding API client |
 | `backend/models/` | Model lifecycle and configuration |
+| `backend/providers/` | Pure request translation to upstream provider APIs (Anthropic Messages) |
 | `backend/rag/` | Retrieval and vector store coordination |
 | `backend/task_manager/` | Background task execution |
 | `backend/auth/` | Identity providers (Cloudflare Access JWT), current user, user CLI |

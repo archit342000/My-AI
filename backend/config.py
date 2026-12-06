@@ -77,6 +77,14 @@ os.makedirs(os.path.join(DATA_DIR, "logs", "general"), exist_ok=True)
 os.makedirs(os.path.join(DATA_DIR, "tasks"), exist_ok=True)
 
 # =============================================================================
+# ANTHROPIC PROVIDER (request translation defaults)
+# ANTHROPIC_DEFAULT_MAX_TOKENS: max_tokens sent when a request does not set one (the Messages API requires it).
+# ANTHROPIC_DEFAULT_THINKING_BUDGET: thinking budget for older Claude models that still take budget_tokens.
+# =============================================================================
+ANTHROPIC_DEFAULT_MAX_TOKENS = int(os.getenv("ANTHROPIC_DEFAULT_MAX_TOKENS", 32000))
+ANTHROPIC_DEFAULT_THINKING_BUDGET = int(os.getenv("ANTHROPIC_DEFAULT_THINKING_BUDGET", 8000))
+
+# =============================================================================
 # SEARCH (Tavily API)
 # =============================================================================
 # TAVILY_API_KEY is loaded from environment/secrets for documentation compliance

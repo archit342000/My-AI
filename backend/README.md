@@ -12,6 +12,7 @@
 | `inference/` | Unified interface for LLM and embedding APIs. |
 | `logging/` | Structured event auditing and performance tracking. |
 | `models/` | Model lifecycle management and configuration. |
+| `providers/` | Pure request translation to upstream model provider APIs (Anthropic). |
 | `rag/` | Knowledge retrieval and vector store coordination. |
 | `task_manager/` | Asynchronous background task execution. |
 | `tools/` | Capability definitions and tool implementation registry. |

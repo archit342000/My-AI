@@ -182,3 +182,18 @@ def test_temporary_chat_ttl_defaults_to_a_day_and_reads_the_environment():
         importlib.reload(backend.config)
         assert backend.config.TEMPORARY_CHAT_TTL_SECONDS == 120
     importlib.reload(backend.config)
+
+
+def test_anthropic_defaults_have_values_and_read_the_environment():
+    import backend.config
+    with patch.dict(os.environ, {}, clear=False):
+        os.environ.pop("ANTHROPIC_DEFAULT_MAX_TOKENS", None)
+        os.environ.pop("ANTHROPIC_DEFAULT_THINKING_BUDGET", None)
+        importlib.reload(backend.config)
+        assert backend.config.ANTHROPIC_DEFAULT_MAX_TOKENS == 32000
+        assert backend.config.ANTHROPIC_DEFAULT_THINKING_BUDGET == 8000
+    with patch.dict(os.environ, {"ANTHROPIC_DEFAULT_MAX_TOKENS": "1234", "ANTHROPIC_DEFAULT_THINKING_BUDGET": "2048"}):
+        importlib.reload(backend.config)
+        assert backend.config.ANTHROPIC_DEFAULT_MAX_TOKENS == 1234
+        assert backend.config.ANTHROPIC_DEFAULT_THINKING_BUDGET == 2048
+    importlib.reload(backend.config)

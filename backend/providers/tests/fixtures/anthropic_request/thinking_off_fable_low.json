@@ -1,0 +1,32 @@
+{
+  "description": "Thinking off on an always-on model omits thinking and sends effort low.",
+  "request": {
+    "model": "claude-fable-5-2",
+    "max_tokens": 1000,
+    "enable_thinking": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "expected": {
+    "model": "claude-fable-5-2",
+    "max_tokens": 1000,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hi"
+          }
+        ]
+      }
+    ],
+    "output_config": {
+      "effort": "low"
+    }
+  }
+}

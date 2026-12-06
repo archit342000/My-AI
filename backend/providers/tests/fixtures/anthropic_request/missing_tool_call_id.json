@@ -1,0 +1,173 @@
+{
+  "description": "A call with no id pairs with the engine's 'unknown' placeholder; a repeated id inside one turn is renamed.",
+  "request": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 500,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Go"
+      },
+      {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {
+            "id": null,
+            "type": "function",
+            "function": {
+              "name": "f1",
+              "arguments": "{}"
+            }
+          },
+          {
+            "id": "dup",
+            "type": "function",
+            "function": {
+              "name": "g",
+              "arguments": "{\"a\":1}"
+            }
+          },
+          {
+            "id": "dup",
+            "type": "function",
+            "function": {
+              "name": "h",
+              "arguments": "{\"b\":2}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "unknown",
+        "name": "f1",
+        "content": "rf"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "dup",
+        "name": "g",
+        "content": "rg"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "dup",
+        "name": "h",
+        "content": "rh"
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "f1"
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "g"
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "h"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 500,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Go"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "call_1",
+            "name": "f1",
+            "input": {}
+          },
+          {
+            "type": "tool_use",
+            "id": "dup",
+            "name": "g",
+            "input": {
+              "a": 1
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "call_2",
+            "name": "h",
+            "input": {
+              "b": 2
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "call_1",
+            "content": "rf"
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "dup",
+            "content": "rg"
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "call_2",
+            "content": "rh"
+          }
+        ]
+      }
+    ],
+    "thinking": {
+      "type": "adaptive",
+      "display": "summarized"
+    },
+    "tools": [
+      {
+        "name": "f1",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "g",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "h",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    ],
+    "tool_choice": {
+      "type": "auto"
+    }
+  }
+}

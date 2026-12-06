@@ -1,0 +1,37 @@
+{
+  "description": "Explicit None values count as absent; default_max_tokens is used.",
+  "request": {
+    "model": "claude-opus-4-8",
+    "max_tokens": null,
+    "tools": null,
+    "tool_choice": null,
+    "response_format": null,
+    "stop": null,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "expected": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 500,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hi"
+          }
+        ]
+      }
+    ],
+    "thinking": {
+      "type": "adaptive",
+      "display": "summarized"
+    }
+  },
+  "default_max_tokens": 500
+}

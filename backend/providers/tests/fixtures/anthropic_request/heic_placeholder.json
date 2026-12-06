@@ -1,0 +1,47 @@
+{
+  "description": "An unsupported image type becomes a text placeholder.",
+  "request": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 500,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Look"
+          },
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "data:image/heic;base64,AAAA"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 500,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Look"
+          },
+          {
+            "type": "text",
+            "text": "[image omitted: unsupported type image/heic]"
+          }
+        ]
+      }
+    ],
+    "thinking": {
+      "type": "adaptive",
+      "display": "summarized"
+    }
+  }
+}
