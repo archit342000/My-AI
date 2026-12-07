@@ -10,6 +10,7 @@ Mount it as a volume; losing it loses chats, files and vectors.
 | `chats.db` | SQLite database: all relational data (see below) |
 | `chroma_db/` | ChromaDB persistent store: vector store for file RAG: the `file_store_vector` and `file_store_bm25` collections (`CHROMA_PATH`; no research or preference collections are written) |
 | `files/` | Uploaded files (`FILE_STORAGE_PATH`) |
+| `blobs/` | Sync attachment blobs, content-addressed per owner: `blobs/<user_id>/<sha256[0:2]>/<sha256>` (`BLOB_STORAGE_PATH`); `blobs/.tmp/` holds in-flight uploads and is safe to delete when the app is stopped. Blobs are not removed when a message or chat is deleted, and there is no quota yet |
 | `file_systems/` | Physical storage for the virtual per-chat file system |
 | `logs/` | `llm_calls/`, `tool_calls/`, `general/*.jsonl`, `app.log`, `network_index.jsonl` (see `docs/standards/errors-and-logging.md`) |
 | `tasks/`, `cache/` | Background task state and cache files |
@@ -29,7 +30,7 @@ Mount it as a volume; losing it loses chats, files and vectors.
   data; see Migrations rule 4 below.
 - `chats.is_temporary` (integer, default 0) is 1 for a temporary chat nobody has saved: it is left out of the chat lists and removed after `TEMPORARY_CHAT_TTL_SECONDS` of inactivity, on its owner's next chat-list request; saving clears it.
 - `messages.duration_ms` and `sub_agent_messages.duration_ms` are nullable integers (milliseconds): on a `tool` row the call's run time, on a turn's last assistant row the whole turn's time (`set_turn_duration`); `NULL` on rows written before the column existed (no backfill).
-- `messages.attachments` is a nullable JSON list of file references (`file_id`, `name`, `size`, `mime_type`) kept on user messages
+- `messages.attachments` is a nullable JSON list of file references (`file_id`, `name`, `size`, `mime_type`, and `sha256` when the file was linked to a sync blob at send time, see `backend/files/blob_link.py`) kept on user messages
   so attachments survive a reload and Retry. It is an additive column; `init_db()` backfills it once from existing `files` collections.
 - Sync (`docs/sync.md`): `chats`, `messages`, `skills`, `personas` and `memories` also carry `uuid` (unique UUIDv7, the sync identity; a chat whose `id` is already a UUIDv7 keeps it), `rev` (starts at 1),
   `deleted_at` (epoch ms tombstone) and, except `messages`, `field_ts` (JSON of per-field last-writer-wins times). `chats` adds `history_rev`, `forked_from`, `fork_point` and `model_engine`; `messages` adds `status`.

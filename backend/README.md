@@ -13,6 +13,7 @@
 | `logging/` | Structured event auditing and performance tracking. |
 | `models/` | Model lifecycle management and configuration. |
 | `rag/` | Knowledge retrieval and vector store coordination. |
+| `sync/` | Sync API pieces for paired devices: attachment blob storage and routes. |
 | `task_manager/` | Asynchronous background task execution. |
 | `tools/` | Capability definitions and tool implementation registry. |
 

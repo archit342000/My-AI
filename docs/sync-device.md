@@ -52,6 +52,8 @@ Attachments are content-addressed and owner-scoped (primary key user + sha256). 
 | `GET /api/sync/blobs/<sha256>` | the bytes; `404 not_found` for an unknown or another user's hash (no existence oracle) |
 | `HEAD /api/sync/blobs/<sha256>` | `200` or `404` |
 
+A malformed hash is `400 invalid_request` on `PUT` and `404 not_found` on `GET`/`HEAD`. Every repeat `PUT` still reads and verifies the body. Downloads are forced (`Content-Disposition: attachment`, `nosniff`, sandbox CSP) and carry `ETag` = the sha256. Blobs are stored per owner, never shared across users, and not deleted with messages; there is no quota.
+
 A device uploads a message's blobs before it pushes the message. A message whose blob the server does not hold is still accepted; the attachment shows as missing until uploaded.
 
 ## Device turns

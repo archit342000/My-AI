@@ -32,6 +32,7 @@
   another user's chat. A foreign or missing id is `404` and writes nothing, and the check fails closed without a current user.
   Admins get no bypass: `admin` governs configuration, not other users' data. Tests assert the status and that no write mock
   was called (fixtures: `backend/conftest.py`).
+- Sync blob routes (`/api/sync/blobs/<sha256>`) are scoped by owner and hash: `attachment_blobs` has its own `user_id`, storage is per owner (`DATA_DIR/blobs/<user_id>/`), and a foreign, unknown or malformed hash is `404` with the same body on read. No role has a bypass, and a device acts as role `user`. Tests assert the status and that nothing was written.
 - File-system routes are checked by one blueprint hook (`require_fs_owner` in `backend/file_system/router.py`) that collects every
   `chat_id` and `workspace_id` from the query, JSON body and URL, so a new route there is covered without extra wiring; a route that
   takes the owner from anywhere else must call the checks itself. Uploaded-file routes use `require_file_owner`; model tools that take
@@ -79,6 +80,7 @@
   Use Pydantic for structured payloads (as `backend/chat/models.py` does).
 - Uploads: `MAX_CONTENT_LENGTH` caps request size (100 MB). The type must be in `FILE_UPLOAD_ALLOWED_TYPES`
   (`backend/config.py`); unknown types are accepted only if they read as text. Files are stored under `FILE_STORAGE_PATH`.
+  Exception: sync blobs (`PUT /api/sync/blobs/<sha256>`) are opaque bytes from a phone, so any type is stored (bounded by `SYNC_BLOB_MAX_BYTES`, hash-verified). The server never parses, indexes or renders them and serves them only as forced downloads (`Content-Disposition: attachment`, `nosniff`, `Content-Security-Policy: sandbox`).
 - Resolve every user-supplied path with `os.path.realpath` and check it stays inside its allowed root before use
   (pattern in `backend/tools/implementations/git_executor.py`). Reject `..` and absolute paths.
 - Database access goes through `db`, which binds parameters. No string-built SQL.

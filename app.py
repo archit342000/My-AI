@@ -32,6 +32,7 @@ from backend.tools.implementations.run_slot import RunQueueFull, RunQueueTimeout
 from backend.auth import devices
 from backend.auth.providers import get_provider
 from backend.auth.router import devices_bp
+from backend.sync.blobs_router import blobs_bp
 from backend.database.init_db import init_db
 from backend.models import get_embedding_model
 from backend.file_system import (
@@ -64,6 +65,7 @@ app.register_blueprint(logs_bp, url_prefix='/api/logs')
 app.register_blueprint(files_bp, url_prefix='/api/files')
 app.register_blueprint(models_bp, url_prefix='/api/models')
 app.register_blueprint(devices_bp, url_prefix='/api/devices')
+app.register_blueprint(blobs_bp, url_prefix='/api/sync/blobs')
 
 from flask_sock import Sock
 import websocket as ws_client
