@@ -35,6 +35,13 @@ def client(app):
     return app.test_client()
 
 @pytest.fixture(autouse=True)
+def no_blob_link():
+    """Linking web files to sync blobs is covered in backend/files/tests/test_blob_link.py; tests here opt in."""
+    with patch('backend.chat.router.add_sha256', side_effect=lambda attachments, chat_id: attachments):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def no_expiry_sweep():
     """Listing chats runs the expired temporary chat sweep, which has its own tests (test_cleanup.py and the ones below)."""
     with patch('backend.chat.router.purge_expired_temporary_chats') as sweep:
@@ -782,6 +789,61 @@ def test_chat_completions_without_images(mock_log_event, mock_chat_handler_class
     assert NOTE_MARKER in content  # the edit helper finds the note by this prefix
     assert "test.pdf" in content
     assert called_kwargs.get('attachments') == [{"file_id": "doc1", "name": "test.pdf", "mime_type": "application/pdf"}]
+
+
+def _send_with_file(client, mock_db, mock_chat_handler_class):
+    mock_db.get_file.return_value = {'id': 'doc1', 'chat_id': 'chat1', 'stored_filename': 's1', 'mime_type': 'text/plain'}
+    mock_db.add_message.return_value = 1
+    mock_db.get_chat.return_value = {'title': 'Existing Chat'}
+
+    async def mock_initiate_chat(**kwargs):
+        yield "data: ok\n\n"
+    mock_chat_handler_class.return_value.initiate_chat.return_value = mock_initiate_chat()
+    return client.post('/v1/chat/completions', json={
+        "chatId": "chat1",
+        "messages": [{"role": "user", "content": "Just text"}],
+        "uploadedFiles": [{"file_id": "doc1", "name": "a.txt", "mime_type": "text/plain"}],
+    })
+
+
+@patch('backend.chat.router.db')
+@patch('backend.chat.router.get_file_manager')
+@patch('backend.chat.router.ChatHandler')
+@patch('backend.chat.router.log_event')
+def test_chat_completions_stores_sha256_on_attachments(mock_log_event, mock_chat_handler_class, mock_get_file_manager,
+                                                       mock_db, client):
+    def link(attachments, chat_id):
+        assert chat_id == 'chat1'
+        return [{**a, "sha256": "ab" * 32} for a in attachments]
+
+    with patch('backend.chat.router.add_sha256', side_effect=link):
+        response = _send_with_file(client, mock_db, mock_chat_handler_class)
+    assert response.status_code == 200
+    assert mock_db.add_message.call_args.kwargs['attachments'] == [
+        {"file_id": "doc1", "name": "a.txt", "mime_type": "text/plain", "sha256": "ab" * 32}]
+    # The raw files list stored in the collection is left untouched
+    assert 'sha256' not in mock_db.add_collection.call_args.kwargs['items'][0]
+
+
+@patch('backend.chat.router.db')
+@patch('backend.chat.router.get_file_manager')
+@patch('backend.chat.router.ChatHandler')
+@patch('backend.chat.router.log_event')
+def test_chat_completions_turn_starts_when_linking_fails(mock_log_event, mock_chat_handler_class,
+                                                         mock_get_file_manager, mock_db, client, user_a):
+    from backend.auth.context import user_context
+    from backend.files import blob_link
+    with patch('backend.chat.router.add_sha256', blob_link.add_sha256), \
+         patch('backend.files.blob_link.db', mock_db), \
+         patch('backend.files.blob_link.blobs.store_blob', side_effect=OSError("disk full")), \
+         patch('backend.files.blob_link.os.path.getsize', return_value=3), \
+         patch('backend.files.blob_link.log_event') as link_log, \
+         user_context(user_a):
+        response = _send_with_file(client, mock_db, mock_chat_handler_class)
+    assert response.status_code == 200
+    assert mock_db.add_message.call_args.kwargs['attachments'] == [
+        {"file_id": "doc1", "name": "a.txt", "mime_type": "text/plain"}]
+    assert link_log.call_args.args[0] == "sync_blob_link_error"
 
 
 @patch('backend.chat.router.db')

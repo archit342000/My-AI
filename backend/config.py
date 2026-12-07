@@ -350,6 +350,13 @@ FILE_UPLOAD_MAX_SIZE = int(os.getenv("FILE_UPLOAD_MAX_SIZE", 100 * 1024 * 1024))
 FILE_STORAGE_PATH = os.path.join(DATA_DIR, 'files')
 os.makedirs(FILE_STORAGE_PATH, exist_ok=True)
 
+# Attachment blobs for the sync API (`docs/sync-device.md`): content-addressed per owner under DATA_DIR/blobs.
+BLOB_STORAGE_PATH = os.path.join(DATA_DIR, 'blobs')
+os.makedirs(BLOB_STORAGE_PATH, exist_ok=True)
+SYNC_BLOB_MAX_BYTES = int(os.getenv("SYNC_BLOB_MAX_BYTES", 25 * 1024 * 1024))  # 25 MiB
+if SYNC_BLOB_MAX_BYTES <= 0:
+    raise ValueError("SYNC_BLOB_MAX_BYTES must be a positive integer")
+
 from backend.file_types import EXHAUSTIVE_TEXT_EXTENSIONS
 
 # Base MIME types for documents and media

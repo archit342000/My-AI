@@ -1,10 +1,13 @@
 """Shared fixtures for backend tests: two users, a way to log a test app in as one of them, and the ownership db mock."""
+import os
 from unittest.mock import patch
 
 import pytest
 from flask import g
 
 from backend.auth.context import reset_current_user, set_current_user
+from backend.database.db_wrapper import DatabaseWrapper
+from backend.database.init_db import init_db
 
 
 @pytest.fixture(autouse=True)
@@ -84,3 +87,23 @@ def owner_db(user_a):
         mock.get_workspace_owner.return_value = user_a["id"]
         mock.ensure_chat_exists.return_value = user_a["id"]
         yield mock
+
+
+@pytest.fixture
+def blob_env(tmp_path):
+    """A migrated temp database and a temp blob store; yields the data dir and the database wrapper."""
+    data_dir = str(tmp_path)
+    db_path = os.path.join(data_dir, "test_sync.db")
+    blob_dir = os.path.join(data_dir, "blobs")
+    os.makedirs(blob_dir)
+    with patch("backend.database.db_layer.DB_PATH", db_path), \
+         patch("backend.database.init_db.DB_PATH", db_path), \
+         patch("backend.database.db_wrapper.DB_PATH", db_path), \
+         patch("backend.config.ADMIN_EMAIL", ""), \
+         patch("backend.config.DATA_DIR", data_dir), \
+         patch("backend.config.BLOB_STORAGE_PATH", blob_dir), \
+         patch("backend.config.SYNC_BLOB_MAX_BYTES", 1024):
+        init_db()
+        wrapper = DatabaseWrapper()
+        with patch("backend.sync.blobs.db", wrapper):
+            yield data_dir, wrapper

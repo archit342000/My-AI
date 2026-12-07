@@ -22,6 +22,7 @@ from .wrapper.sync_ops import SyncOpsMixin
 from .wrapper.sync_push_ops import SyncPushOpsMixin
 from .wrapper.user_settings_ops import UserSettingsOpsMixin
 from .wrapper.mcp_server_ops import McpServerOpsMixin
+from .wrapper.blob_ops import BlobOpsMixin
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +46,7 @@ class DatabaseWrapper(
     SyncPushOpsMixin,
     UserSettingsOpsMixin,
     McpServerOpsMixin,
+    BlobOpsMixin,
     BaseMixin
 ):
 

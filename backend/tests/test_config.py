@@ -347,3 +347,38 @@ def test_user_content_limits_default_and_env_override(clean_env, monkeypatch):
     finally:
         monkeypatch.undo()
         importlib.reload(c)
+def _reload_config(env):
+    import backend.config as cfg
+    with patch.dict(os.environ, env):
+        return importlib.reload(cfg)
+
+
+@pytest.fixture
+def restore_config():
+    yield
+    import backend.config as cfg
+    importlib.reload(cfg)
+
+
+def test_sync_blob_max_bytes_default(restore_config):
+    env = {k: v for k, v in os.environ.items() if k != "SYNC_BLOB_MAX_BYTES"}
+    with patch.dict(os.environ, env, clear=True):
+        import backend.config as cfg
+        importlib.reload(cfg)
+        assert cfg.SYNC_BLOB_MAX_BYTES == 25 * 1024 * 1024
+
+
+def test_sync_blob_max_bytes_override(restore_config):
+    assert _reload_config({"SYNC_BLOB_MAX_BYTES": "1234"}).SYNC_BLOB_MAX_BYTES == 1234
+
+
+@pytest.mark.parametrize("value", ["0", "-5", "abc", "1.5"])
+def test_sync_blob_max_bytes_invalid_raises(restore_config, value):
+    with pytest.raises(ValueError):
+        _reload_config({"SYNC_BLOB_MAX_BYTES": value})
+
+
+def test_blob_storage_path_under_data_dir(restore_config, tmp_path):
+    cfg = _reload_config({"DATA_DIR": str(tmp_path)})
+    assert cfg.BLOB_STORAGE_PATH == os.path.join(str(tmp_path), "blobs")
+    assert os.path.isdir(cfg.BLOB_STORAGE_PATH)

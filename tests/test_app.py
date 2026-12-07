@@ -111,6 +111,14 @@ def test_authenticate_request_rejects_missing_identity(client, path):
     assert response.get_json() == {"error": "Unauthorized"}
 
 
+@pytest.mark.parametrize("method", ["put", "get", "head"])
+def test_blob_routes_sit_behind_authenticate_request(client, method):
+    """The blob routes are registered under /api/sync/blobs and refuse a request with no identity."""
+    with patch('app.get_provider', return_value=_cloudflare_provider()):
+        response = getattr(client, method)('/api/sync/blobs/' + 'a' * 64)
+    assert response.status_code == 401
+
+
 def test_authenticate_request_rejects_invalid_token(client):
     with patch('app.get_provider', return_value=_cloudflare_provider()), patch('backend.auth.providers.log_event'):
         response = client.get('/api/me', headers={'Cf-Access-Jwt-Assertion': 'garbage'})

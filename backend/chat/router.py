@@ -19,6 +19,7 @@ from backend.user_data.content_validators import normalize_skill_name
 from backend.utils import read_json_object
 from backend.file_system import FileSystemChannelManager
 from backend.files.router import get_file_manager
+from backend.files.blob_link import add_sha256
 from backend import config
 from backend.error_handling import USER_STREAM_ERROR
 import os
@@ -559,6 +560,8 @@ def chat_completions():
                     {k: f[k] for k in ('file_id', 'name', 'size', 'mime_type') if k in f}
                     for f in files if isinstance(f, dict)
                 ] or None
+            # Let a paired device fetch the files by hash (`sha256` on each entry); a failed link is logged, not raised.
+            attachments = add_sha256(attachments, chat_id)
 
             msg_id = db.add_message(
                 chat_id=chat_id,

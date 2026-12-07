@@ -28,6 +28,7 @@
 | `task_ops.py` | Persistence related to background tasks. | `TaskOpsMixin` |
 | `user_ops.py` | Users table: lookup by email or id, create, activate/deactivate, list. | `UserOpsMixin` |
 | `device_ops.py` | Devices table (paired phones): create with token hash, read with its user, list, revoke, throttled last-seen touch. Only the token hash is stored. | `DeviceOpsMixin` |
+| `blob_ops.py` | Attachment blobs table (content-addressed bytes per owner): idempotent insert that reports whether a row was added, owner-scoped lookup. | `BlobOpsMixin` |
 
 ## 🧩 Architectural Context
 *   **Composition:** These files are not intended to be used in isolation. They are inherited by `DatabaseWrapper` in `backend/database/db_wrapper.py` to form a unified interface.

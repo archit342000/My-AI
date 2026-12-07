@@ -14,7 +14,7 @@
 | `models/` | Model lifecycle management and configuration. |
 | `rag/` | Knowledge retrieval and vector store coordination. |
 | `user_data/` | A user's own settings and MCP server definitions (`/api/user`): rules, credential refusal and blanking, routes (`docs/user-data.md`). |
-| `sync/` | Device sync routes (`/api/sync`): pull of a user's changes and push of a device's outbox. |
+| `sync/` | Device sync routes (`/api/sync`): pull of a user's changes and push of a device's outbox, and attachment blob storage (`/api/sync/blobs`). |
 | `task_manager/` | Asynchronous background task execution. |
 | `tools/` | Capability definitions and tool implementation registry. |
 

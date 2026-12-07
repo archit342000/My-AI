@@ -3,6 +3,7 @@
 ## Errors
 
 - Raise specific exceptions (`ValueError`, `CircuitOpenError`, a project exception); avoid bare `Exception` in new code.
+- One logged degradation is allowed: `backend/files/blob_link.py` catches a failed link of a web-uploaded file to a sync blob, logs `sync_blob_link_error` and sends the message without `sha256`, because a chat turn must not fail for a sync convenience.
 - Catch only what you can handle at that layer. Otherwise log with context and re-raise. Never `except: pass`, and never return
   `None` or `[]` to hide a failure.
 - External calls (LLM, embeddings, search, browsing) use `backend/error_handling.py`: retries with jitter and a circuit breaker.
