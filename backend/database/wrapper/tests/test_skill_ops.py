@@ -6,6 +6,9 @@ import time
 from unittest.mock import patch
 from backend.database.init_db import init_db
 from backend.database.db_wrapper import DatabaseWrapper
+import sqlite3
+from backend.database.uuid7 import is_uuid7
+from backend.database.wrapper.tests.sync_helpers import log_rows, migrated_db, restamped, rising_clock, row
 
 @pytest.fixture(scope="module")
 def temp_db():
@@ -136,3 +139,50 @@ def test_an_empty_user_id_is_refused(temp_db):
                  lambda: temp_db.delete_skill("x", ""), lambda: temp_db.add_skill("x", "n", "d", "i", user_id="")):
         with pytest.raises(ValueError):
             call()
+
+
+# ---------------------------------------------------------------------------
+# Sync bookkeeping (MA-119)
+# ---------------------------------------------------------------------------
+
+
+def test_skill_create_update_delete_bookkeeping():
+    with migrated_db() as db:
+        assert db.add_skill("s1", "poem", "d", "i", "u1") is True
+        skill = row("skills", "s1")
+        assert is_uuid7(skill["uuid"]) and skill["rev"] == 1
+        assert db.add_skill("s1", "poem", "d", "i", "u1") is True  # equal rewrite: nothing
+        assert row("skills", "s1")["rev"] == 1
+        with rising_clock():
+            db.add_skill("s1", "poem", "d2", "i", "u1")
+        updated = row("skills", "s1")
+        assert updated["rev"] == 2 and restamped(skill, updated) == {"description"}
+        assert db.delete_skill("s1", "u1") is True
+        gone = row("skills", "s1")
+        assert gone["deleted_at"] and gone["rev"] == 3
+        assert [r["rev"] for r in log_rows("skill", skill["uuid"])] == [1, 2, 3]
+        assert db.get_skill("s1", "u1") is None and db.get_skill_by_name("poem", "u1") is None
+        assert db.get_all_skills("u1") == []
+        assert db.delete_skill("s1", "u1") is False
+        assert len(log_rows("skill")) == 3
+
+
+def test_a_deleted_skills_name_can_be_reused_but_a_live_duplicate_still_raises():
+    with migrated_db() as db:
+        db.add_skill("s1", "poem", "d", "i", "u1")
+        db.delete_skill("s1", "u1")
+        assert db.add_skill("s2", "poem", "d", "i", "u1") is True
+        with pytest.raises(sqlite3.IntegrityError):
+            db.add_skill("s3", "poem", "d", "i", "u1")
+        assert db.get_skill_by_name("poem", "u1")["id"] == "s2"
+
+
+def test_add_skill_with_a_tombstoned_id_changes_nothing_and_another_users_skill_stays_not_found():
+    with migrated_db() as db:
+        db.add_skill("s1", "poem", "d", "i", "u1")
+        db.delete_skill("s1", "u1")
+        count = len(log_rows())
+        assert db.add_skill("s1", "poem", "new", "i", "u1") is False
+        assert row("skills", "s1")["description"] == "d" and len(log_rows()) == count
+        db.add_skill("s9", "other", "d", "i", "u1")
+        assert db.delete_skill("s9", "u2") is False and db.get_skill("s9", "u2") is None

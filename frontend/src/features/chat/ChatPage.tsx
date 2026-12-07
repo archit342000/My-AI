@@ -12,13 +12,23 @@ import { toTurns } from '../../lib/chat-model';
 import { useStreamStore } from '../../state/stream-store';
 import { useUiStore } from '../../state/ui-store';
 import { ArtifactDrawer } from '../artifacts/ArtifactDrawer';
+import { ForkOrigin } from './ForkOrigin';
 import { MessageList } from './MessageList';
 import { reattachTurn } from './send-turn';
 import { useChatDetail } from './useChatQueries';
 import { useChatSettings } from './useChatSettings';
 
 /** Header pill with click-to-rename (legacy `#chat-title-display`). */
-function ChatTitle({ chatId, title }: { chatId: string; title: string }) {
+function ChatTitle({
+  chatId,
+  title,
+  after,
+}: {
+  chatId: string;
+  title: string;
+  /** Shown beside the title (where a fork came from). */
+  after?: React.ReactNode;
+}) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(title);
@@ -91,6 +101,7 @@ function ChatTitle({ chatId, title }: { chatId: string; title: string }) {
           </div>
         )}
       </div>
+      {after}
     </div>
   );
 }
@@ -157,7 +168,11 @@ export function ChatPage() {
   return (
     <>
       <PageTitle>
-        <ChatTitle chatId={data.id} title={data.title || 'Untitled chat'} />
+        <ChatTitle
+          chatId={data.id}
+          title={data.title || 'Untitled chat'}
+          after={<ForkOrigin forkedFrom={data.forked_from} forkedFromId={data.forked_from_id} />}
+        />
       </PageTitle>
       <MessageList
         turns={turns}

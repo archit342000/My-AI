@@ -64,8 +64,21 @@ def test_retry_after_is_at_least_one_second():
 def test_reset_clears_the_singletons():
     rate_limit.turn_limiter.try_acquire("u1")
     rate_limit.search_limiter.try_acquire("u1")
+    rate_limit.device_auth_limiter.try_acquire("svc")
     reset_limiters()
     assert rate_limit.turn_limiter._windows == {} and rate_limit.search_limiter._windows == {}
+    assert rate_limit.device_auth_limiter._windows == {}
+
+
+def test_device_auth_limiter_has_independent_keys_and_a_zero_limit_is_unlimited():
+    limiter = FixedWindowLimiter(1, 60)
+    assert limiter.try_acquire("svc-a") == (True, 0)
+    assert limiter.try_acquire("svc-a")[0] is False
+    assert limiter.try_acquire("svc-b") == (True, 0)
+    unlimited = FixedWindowLimiter(0, 60)
+    assert all(unlimited.try_acquire("svc")[0] for _ in range(50))
+    assert rate_limit.device_auth_limiter.limit == config.RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE
+    assert rate_limit.device_auth_limiter.window_seconds == 60
 
 
 def test_the_admin_exemption_follows_the_setting():

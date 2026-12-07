@@ -9,6 +9,7 @@ import { useIsAdmin } from '../../state/user-store';
 import { SavedLight } from './SavedLight';
 import { AgentsSection } from './sections/AgentsSection';
 import { ChatSection } from './sections/ChatSection';
+import { DevicesSection } from './sections/DevicesSection';
 import { MemorySection } from './sections/MemorySection';
 import { ModelsSection } from './sections/ModelsSection';
 import { PersonasSection } from './sections/PersonasSection';
@@ -27,6 +28,7 @@ const SECTION: Record<SettingsSectionId, () => React.ReactNode> = {
   personas: () => <PersonasSection />,
   skills: () => <SkillsSection />,
   memory: () => <MemorySection />,
+  devices: () => <DevicesSection />,
   agents: () => <AgentsSection />,
   system: () => <SystemSection />,
 };

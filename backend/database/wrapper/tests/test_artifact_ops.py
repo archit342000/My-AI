@@ -7,6 +7,8 @@ from unittest.mock import patch
 from backend.database.init_db import init_db
 from backend.database.db_wrapper import DatabaseWrapper
 from backend.database.cache_system import cache_system
+from backend.database.uuid7 import is_uuid7
+from backend.database.wrapper.tests.sync_helpers import log_rows, migrated_db, query
 
 @pytest.fixture(scope="module")
 def temp_db():
@@ -197,3 +199,59 @@ def test_flush_sse_chunks_sub_agent(temp_db):
     assert sub_msg["parent_type"] == "sub_agent_x"
     assert sub_msg["agent_name"] == "sub_agent_x"
     assert int(sub_msg["sequence_order"]) == 1
+
+# ---------------------------------------------------------------------------
+# Sync bookkeeping (MA-119)
+# ---------------------------------------------------------------------------
+
+
+def _flush_one(db, chat_id, **kw):
+    parent = db.add_message(chat_id, "user", "go")
+    cache_system.initialize_chat(chat_id, overwrite=True)
+    cache_system.add_sse_chunk(chat_id, parent, "main", 0, "content", "answer")
+    cache_system.add_sse_chunk(chat_id, parent, "main", 1, "tool_result", "tool says")
+    return db.flush_sse_chunks(chat_id, model="m", parent_message_id=parent, parent_type="main", **kw)
+
+
+def test_flushed_assistant_and_tool_rows_get_v7_uuids_and_log_rows_in_insertion_order():
+    with migrated_db() as db:
+        db.ensure_chat_exists("c", "u1")
+        assert _flush_one(db, "c", status="incomplete") is True
+        rows = query("SELECT * FROM messages WHERE chat_id = 'c' ORDER BY id")
+        assert [r["role"] for r in rows] == ["user", "assistant", "tool"] and all(is_uuid7(r["uuid"]) for r in rows)
+        assert [r["status"] for r in rows] == [None, "incomplete", None]
+        assert [r["ref"] for r in log_rows("message")] == [r["uuid"] for r in rows]
+
+
+def test_flush_into_a_tombstoned_chat_writes_nothing():
+    with migrated_db() as db:
+        db.ensure_chat_exists("c", "u1")
+        parent = db.add_message("c", "user", "go")
+        cache_system.initialize_chat("c", overwrite=True)
+        db.delete_chat("c")  # drops the chunks too: a worker still streaming adds them again
+        cache_system.initialize_chat("c", overwrite=True)
+        cache_system.add_sse_chunk("c", parent, "main", 0, "content", "late")
+        count = len(log_rows())
+        assert db.flush_sse_chunks("c", model="m", parent_message_id=parent, parent_type="main") is False
+        assert len(log_rows()) == count and query("SELECT * FROM messages WHERE role = 'assistant'") == []
+
+
+def test_a_failing_log_write_rolls_the_flush_back_and_keeps_the_chunks():
+    with migrated_db() as db:
+        db.ensure_chat_exists("c", "u1")
+        parent = db.add_message("c", "user", "go")
+        cache_system.initialize_chat("c", overwrite=True)
+        cache_system.add_sse_chunk("c", parent, "main", 0, "content", "answer")
+        with patch("backend.database.wrapper.artifact_ops.sync_log.log_messages", side_effect=RuntimeError("boom")):
+            assert db.flush_sse_chunks("c", model="m", parent_message_id=parent, parent_type="main") is False
+        assert query("SELECT * FROM messages WHERE role = 'assistant'") == []
+        assert cache_system.get_sse_chunks("c", parent_message_id=parent, parent_type="main")
+
+
+def test_save_file_into_a_tombstoned_chat_is_refused():
+    with migrated_db() as db:
+        db.ensure_chat_exists("c", "u1")
+        assert db.save_file("f1", "c", "a.txt", "s.txt", "text/plain", 1) is True
+        db.delete_chat("c")  # removes the file row too
+        assert db.save_file("f2", "c", "a.txt", "s.txt", "text/plain", 1) is False
+        assert query("SELECT * FROM files") == []

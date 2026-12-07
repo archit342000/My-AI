@@ -19,12 +19,12 @@
 
 ## Deployment
 
-Deploy only from tagged releases on `main` (`vX.Y.Z`), never from `develop` or a feature branch.
+Deploy only from tagged releases on `main` (`vX.Y.Z`), never from `develop` or a feature branch. A release that adds or changes sync follows `docs/deploy-sync.md` (secrets, backup, migration, smoke test).
 
 ## Back out
 
 Redeploy the previous tag. Schema migrations only add or rebuild forward (`docs/data.md`); restore `DATA_DIR` from a backup
-if a release must be fully reverted.
+if a release must be fully reverted; a sync release is reverted with the rollback section of `docs/deploy-sync.md`.
 
 ## Legacy UI retirement
 

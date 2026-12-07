@@ -7,6 +7,8 @@ from ..cache_layer import cache_layer
 from ..cache_system import cache_system
 from typing import Any
 from .base import BaseMixin
+from .. import sync_log
+from ..uuid7 import new_uuid7
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +93,7 @@ class ArtifactOpsMixin(BaseMixin):
     def save_file(self, file_id: str, chat_id: str, original_filename: str, 
                   stored_filename: str, mime_type: str, file_size: int, 
                   content_text: str = None) -> bool:
-        """Save file metadata to database."""
+        """Save file metadata to database. Returns False (nothing stored) on a database error or when the chat is deleted."""
         self._log_db_wrapper_op("SAVE_FILE_START", chat_id, f"file_id={file_id}")
         write_start = time.time()
         
@@ -99,6 +101,12 @@ class ArtifactOpsMixin(BaseMixin):
             conn = make_connection()
             try:
                 c = conn.cursor()
+                c.execute("BEGIN IMMEDIATE")
+                # A tombstoned chat keeps its row, so the foreign key no longer refuses an upload into it.
+                c.execute("SELECT deleted_at FROM chats WHERE id = ?", (chat_id,))
+                chat_row = c.fetchone()
+                if chat_row and chat_row[0] is not None:
+                    raise sync_log.ChatDeleted(f"chat {chat_id} is deleted")
                 c.execute('''
                     INSERT INTO files (id, chat_id, original_filename, stored_filename, mime_type, file_size, content_text, created_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -106,6 +114,7 @@ class ArtifactOpsMixin(BaseMixin):
                 conn.commit()
                 return True
             except Exception as e:
+                conn.rollback()
                 logger.error(f"Error saving file metadata: {e}")
                 return False
             finally:
@@ -142,10 +151,12 @@ class ArtifactOpsMixin(BaseMixin):
     # ==================== SSE CHUNK OPERATIONS ====================
 
     def flush_sse_chunks(self, chat_id: str, model: str = None, 
-                         parent_message_id: Any = None, parent_type: str = 'main') -> bool:
+                         parent_message_id: Any = None, parent_type: str = 'main', status: str = None) -> bool:
         """
         Atomically persist transient fragments for a SPECIFIC turn anchor to permanent tables.
         This prevents leakage from interrupted or concurrent turns.
+        The main-chat rows get a UUIDv7 and their change-log rows in the same transaction, and `status` on the assistant
+        row (`complete`, `incomplete`, `failed`; None means complete). A tombstoned chat takes nothing: the flush fails.
         """
         self._log_db_wrapper_op("FLUSH_SSE_CHUNKS_START", chat_id, f"anchor={parent_message_id} type={parent_type}")
         write_start = time.time()
@@ -205,19 +216,26 @@ class ArtifactOpsMixin(BaseMixin):
                     last_asst_id = None
 
                     if actual_parent_type == 'main':
+                        c.execute("SELECT deleted_at FROM chats WHERE id = ?", (chat_id,))
+                        chat_row = c.fetchone()
+                        if chat_row and chat_row[0] is not None:
+                            raise sync_log.ChatDeleted(f"chat {chat_id} is deleted")
                         c.execute('''
-                            INSERT INTO messages (chat_id, role, content, timestamp, model, tool_calls, parent_id, reasoning_content) 
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                        ''', (chat_id, 'assistant', content_text, first_ts, model, stored_tool_calls, actual_parent_id, thinking_text))
+                            INSERT INTO messages (chat_id, role, content, timestamp, model, tool_calls, parent_id, reasoning_content,
+                                                  uuid, status) 
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ''', (chat_id, 'assistant', content_text, first_ts, model, stored_tool_calls, actual_parent_id, thinking_text,
+                              new_uuid7(), status))
                         last_asst_id = c.lastrowid
                         new_message_ids.append(last_asst_id)
 
                         for tr in tool_result_parts:
                             c.execute('''
-                                INSERT INTO messages (chat_id, role, content, timestamp, parent_id) 
-                                VALUES (?, ?, ?, ?, ?)
-                            ''', (chat_id, 'tool', tr, first_ts, actual_parent_id))
+                                INSERT INTO messages (chat_id, role, content, timestamp, parent_id, uuid) 
+                                VALUES (?, ?, ?, ?, ?, ?)
+                            ''', (chat_id, 'tool', tr, first_ts, actual_parent_id, new_uuid7()))
                             new_message_ids.append(c.lastrowid)
+                        sync_log.log_messages(c, new_message_ids)
 
                         # Update Order Map
                         c.execute("SELECT message_order_map FROM chats WHERE id = ?", (chat_id,))

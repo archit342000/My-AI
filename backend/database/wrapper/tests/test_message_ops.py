@@ -6,6 +6,9 @@ import json
 from unittest.mock import patch
 from backend.database.init_db import init_db
 from backend.database.db_wrapper import DatabaseWrapper
+from backend.database.sync_log import ChatDeleted, DuplicateMessageUuid
+from backend.database.uuid7 import is_uuid7, new_uuid7
+from backend.database.wrapper.tests.sync_helpers import log_rows, migrated_db, query, row
 
 @pytest.fixture(scope="module")
 def temp_db():
@@ -256,3 +259,197 @@ def test_set_turn_duration_does_nothing_when_no_assistant_row_follows(temp_db):
     db.ensure_chat_exists(chat_id, "u1")
     user = db.add_message(chat_id=chat_id, role="user", content="q")
     assert db.set_turn_duration(chat_id, user, 10) is False
+
+
+# ---------------------------------------------------------------------------
+# Sync bookkeeping (MA-119): uuids, change log, tombstones
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def sdb():
+    with migrated_db() as wrapper:
+        wrapper.ensure_chat_exists("c1", "u1")
+        yield wrapper
+
+
+def _live(chat_id="c1"):
+    return [m["content"] for m in query("SELECT content FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY id", (chat_id,))]
+
+
+def _three(db):
+    return [db.add_message("c1", role, text) for role, text in (("user", "u1"), ("assistant", "a1"), ("user", "u2"))]
+
+
+def test_server_made_message_has_a_v7_uuid_rev_1_and_one_log_row(sdb):
+    mid = sdb.add_message("c1", "user", "hi")
+    message = row("messages", mid)
+    assert is_uuid7(message["uuid"]) and message["rev"] == 1
+    assert [(r["rev"], r["chat_uuid"]) for r in log_rows("message", message["uuid"])] == [(1, row("chats", "c1")["uuid"])]
+
+
+def test_a_supplied_uuid_is_stored_and_a_repeat_raises_and_writes_nothing(sdb):
+    given = new_uuid7()
+    mid = sdb.add_message("c1", "user", "hi", uuid=given)
+    assert row("messages", mid)["uuid"] == given
+    with pytest.raises(DuplicateMessageUuid):
+        sdb.add_message("c1", "user", "again", uuid=given)
+    assert _live() == ["hi"] and len(log_rows("message")) == 1
+
+
+def test_message_uuid_exists_sees_live_and_tombstoned_rows(sdb):
+    given = new_uuid7()
+    sdb.add_message("c1", "user", "hi", uuid=given)
+    assert sdb.message_uuid_exists(given) is True and sdb.message_uuid_exists(new_uuid7()) is False
+    sdb.clear_messages("c1")
+    assert sdb.message_uuid_exists(given) is True
+
+
+def test_status_is_stored_when_given(sdb):
+    mid = sdb.add_message("c1", "assistant", "partial", status="incomplete")
+    assert row("messages", mid)["status"] == "incomplete"
+    assert row("messages", sdb.add_message("c1", "assistant", "done"))["status"] is None
+
+
+def test_an_append_leaves_the_chat_rev_and_history_rev_alone(sdb):
+    before = row("chats", "c1")
+    sdb.add_message("c1", "user", "hi")
+    after = row("chats", "c1")
+    assert (after["rev"], after["history_rev"]) == (before["rev"], before["history_rev"])
+
+
+def test_a_temporary_chats_messages_get_a_uuid_but_no_log_row(sdb):
+    sdb.ensure_chat_exists("t1", "u1")
+    sdb.mark_chat_temporary("t1")
+    mid = sdb.add_message("t1", "user", "hi")
+    assert is_uuid7(row("messages", mid)["uuid"]) and log_rows("message") == []
+
+
+def test_an_insert_into_a_tombstoned_chat_writes_nothing(sdb):
+    sdb.delete_chat("c1")
+    with pytest.raises(ChatDeleted):
+        sdb.add_message("c1", "user", "late")
+    assert query("SELECT * FROM messages WHERE content = 'late'") == []
+
+
+def test_sub_agent_rows_are_untouched(sdb):
+    mid = sdb.add_message("c1", "user", "q")
+    sdb.add_message("c1", "assistant", "sub", parent_id=mid, parent_type="search_web_agent")
+    assert len(query("SELECT * FROM sub_agent_messages")) == 1 and len(log_rows("message")) == 1
+
+
+def test_reads_skip_a_tombstoned_row(sdb):
+    first, second, _ = _three(sdb)
+    sdb.delete_message("c1", second)
+    assert [m["id"] for m in sdb.get_messages("c1")] == [first]
+    assert sdb.get_message("c1", second) is None
+    assert sdb.get_last_assistant_message("c1") is None
+
+
+def test_set_turn_duration_bumps_rev_and_logs(sdb):
+    user, assistant, _ = _three(sdb)
+    assert sdb.set_turn_duration("c1", user, 1234) is True
+    message = row("messages", assistant)
+    assert (message["duration_ms"], message["rev"]) == (1234, 2)
+    assert [r["rev"] for r in log_rows("message", message["uuid"])] == [1, 2]
+    assert sdb.set_turn_duration("c1", 10_000, 1) is False
+
+
+def test_edit_keeps_the_message_live_bumps_its_rev_and_tombstones_the_tail_with_one_history_bump(sdb):
+    first, second, third = _three(sdb)
+    chat = row("chats", "c1")
+    assert sdb.edit_message("c1", first, "edited") is True
+    assert _live() == ["edited"]
+    edited = row("messages", first)
+    assert edited["rev"] == 2 and edited["deleted_at"] is None
+    assert [row("messages", i)["deleted_at"] is not None for i in (second, third)] == [True, True]
+    after = row("chats", "c1")
+    assert (after["history_rev"], after["rev"]) == (chat["history_rev"] + 1, chat["rev"] + 1)
+    assert [r["rev"] for r in log_rows("message", edited["uuid"])] == [1, 2]
+    assert [r["rev"] for r in log_rows("message", row("messages", second)["uuid"])] == [1, 2]
+    assert [r["rev"] for r in log_rows("chat", chat["uuid"])][-1] == after["rev"]
+
+
+def test_editing_the_last_message_has_no_tombstones_but_still_bumps_history_rev(sdb):
+    *_, last = _three(sdb)
+    history = row("chats", "c1")["history_rev"]
+    assert sdb.edit_message("c1", last, "new") is True
+    assert _live() == ["u1", "a1", "new"]
+    assert row("chats", "c1")["history_rev"] == history + 1
+
+
+def test_edit_of_a_missing_tombstoned_or_foreign_message_changes_nothing(sdb):
+    first, second, _ = _three(sdb)
+    sdb.delete_message("c1", second)
+    count, chat = len(log_rows()), row("chats", "c1")
+    assert sdb.edit_message("c1", second, "x") is False
+    assert sdb.edit_message("c1", 99_999, "x") is False
+    assert (len(log_rows()), row("chats", "c1")["rev"]) == (count, chat["rev"])
+
+
+def test_delete_from_a_middle_message_tombstones_it_and_the_rest_once(sdb):
+    first, second, third = _three(sdb)
+    chat = row("chats", "c1")
+    sdb.delete_message("c1", second)
+    assert _live() == ["u1"]
+    assert row("chats", "c1")["history_rev"] == chat["history_rev"] + 1
+    assert sdb.get_message_order_map("c1") == [{"type": "message", "id": first}]
+    count = len(log_rows())
+    sdb.delete_message("c1", second)  # a second delete of the same tail changes nothing
+    assert len(log_rows()) == count and row("chats", "c1")["history_rev"] == chat["history_rev"] + 1
+
+
+def test_stop_with_a_tail_tombstones_it_and_without_a_tail_bumps_nothing(sdb):
+    sdb.add_message("c1", "user", "u1")
+    sdb.add_message("c1", "assistant", "a1")
+    chat = row("chats", "c1")
+    sdb.rollback_to_last_user_message("c1")  # the assistant row follows the last user message
+    assert _live() == ["u1"]
+    after = row("chats", "c1")
+    assert after["history_rev"] == chat["history_rev"] + 1
+    count = len(log_rows())
+    sdb.rollback_to_last_user_message("c1")  # nothing after the last user message now
+    assert len(log_rows()) == count and row("chats", "c1")["history_rev"] == after["history_rev"]
+
+
+def test_clear_messages_tombstones_everything_with_one_bump_and_empty_chat_bumps_nothing(sdb):
+    _three(sdb)
+    history = row("chats", "c1")["history_rev"]
+    sdb.clear_messages("c1")
+    assert _live() == [] and row("chats", "c1")["history_rev"] == history + 1
+    sdb.clear_messages("c1")
+    assert row("chats", "c1")["history_rev"] == history + 1
+
+
+def test_truncate_past_the_end_writes_nothing(sdb):
+    _three(sdb)
+    count = len(log_rows())
+    assert sdb.truncate_messages("c1", 50) is True
+    assert len(log_rows()) == count
+
+
+def test_sub_agent_rows_of_tombstoned_messages_are_gone(sdb):
+    first, second, _ = _three(sdb)
+    sdb.add_message("c1", "assistant", "sub", parent_id=second, parent_type="search_web_agent")
+    sdb.delete_message("c1", second)
+    assert query("SELECT * FROM sub_agent_messages") == []
+
+
+def test_a_failure_after_the_tombstone_update_rolls_rows_and_log_back_together(sdb):
+    _three(sdb)
+    count, history = len(log_rows()), row("chats", "c1")["history_rev"]
+    with patch("backend.database.wrapper.message_ops.sync_log.bump_history", side_effect=RuntimeError("boom")):
+        with pytest.raises(RuntimeError):
+            sdb.clear_messages("c1")
+    assert _live() == ["u1", "a1", "u2"] and len(log_rows()) == count
+    assert row("chats", "c1")["history_rev"] == history
+
+
+def test_a_tombstoned_chat_refuses_edit_delete_and_clear(sdb):
+    first, *_ = _three(sdb)
+    sdb.delete_chat("c1")
+    count = len(log_rows())
+    assert sdb.edit_message("c1", first, "x") is False
+    sdb.delete_message("c1", first)
+    sdb.clear_messages("c1")
+    assert len(log_rows()) == count

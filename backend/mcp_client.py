@@ -1,12 +1,15 @@
 import asyncio
 import base64
 import logging
+from typing import Any, Dict, List
 from contextlib import AsyncExitStack
 
 from mcp import ClientSession
 from mcp.client.sse import sse_client
 from backend.config import get_secret, CIRCUIT_FAILURE_THRESHOLD, CIRCUIT_RECOVERY_TIMEOUT, CACHE_RETRY_COUNT, TIMEOUT_MCP_TOOL_CALL
 from backend.error_handling import CircuitBreaker, CircuitOpenError
+from backend.database import db
+from backend.user_data.public import public_mcp
 
 logger = logging.getLogger(__name__)
 
@@ -190,3 +193,12 @@ def portal_vnc_auth_header() -> dict:
     if not key:
         return {}
     return {"Authorization": "Basic " + base64.b64encode(f"portal:{key}".encode("utf-8")).decode("ascii")}
+
+
+def get_user_mcp_definitions(user_id: str) -> List[Dict[str, Any]]:
+    """
+    The caller's live MCP server definitions (`uuid`, `name`, `url`, `command`, `args`, `enabled`), cleaned of anything that breaks the
+    credential rules (`backend/user_data/public.py`). Stored metadata only: no connection is made and no server turn or tool calls this;
+    a later use must add an allowlist for `command` and the SSRF check for `url` (`docs/standards/security.md`).
+    """
+    return [public_mcp(row) for row in db.list_mcp_servers(user_id)]

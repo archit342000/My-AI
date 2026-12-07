@@ -4,7 +4,7 @@
 
 - Read secrets only through `get_secret` in `backend/config.py` (Docker secret file first, then environment variable).
 - `.env`, `.env.*` and `secrets/` are gitignored and in `.dockerignore`. Never commit keys, tokens or passwords.
-- Never log, echo or return secrets, API keys or auth tokens.
+- Never log, echo or return secrets, API keys or auth tokens. The one exception is the pairing response (`POST /api/devices`), which returns the device token and the service-token secret once, to the authenticated browser session, and is never logged; the web UI keeps it only while the pairing dialog shows it.
 
 ## Authentication
 
@@ -14,6 +14,14 @@
 - The default provider `cloudflare_access` verifies the `Cf-Access-Jwt-Assertion` header: RS256 only, with `aud`, `iss`, `exp`,
   `iat` and `email` required. JWKS failures fail closed. Tokens are never logged. The `static` provider (`AUTH_PROVIDER=static`)
   trusts every request and is for local development only; there is no network or header bypass.
+- Device path (paired phones, `backend/auth/devices.py`): a request with `Authorization: Bearer mai_dev_...` behind `cloudflare_access` needs
+  both a valid Access service-token JWT (`exp`, `iat`, `iss`, `aud` and the claim named by `DEVICE_ACCESS_CLAIM`, default `common_name`) and a
+  valid, unrevoked device token. This is the one deliberate exception to "`email` required": a service-token JWT has no email, and the
+  exception is limited to this path. The path never falls back to the browser path and works only with `cloudflare_access`. Only the sha256 of a
+  device token is stored; tokens, hashes and the service-token secret are never logged. Nothing is cached, so a revoked device is refused (`403`
+  `device_revoked`) on its next request. Only failed attempts are rate-limited (`429` with `Retry-After`), so a stale phone cannot lock out valid
+  ones. A device acts as its user but always with the `user` role, whatever the account's role: admin work stays browser-only. Pairing, listing and
+  revoking devices are browser-session routes; a device gets `403` there.
 - Internal MCP services are reached only over Docker networks, with their own API keys, and their key checks fail closed: an unconfigured key rejects the protected routes. `playwright_mcp`'s `/portal/*` endpoints need the key too (the app adds it server-side). The portal VNC in `playwright_mcp` is gated by websockify HTTP auth with `PLAYWRIGHT_MCP_API_KEY` (`playwright_mcp/vnc_auth.py`); x11vnc stays passwordless on the container's localhost, so processes inside `playwright_mcp` can still reach it (accepted risk). Sandboxed code runs on `code_runner_runtime`, which sits only on `runner-net`, an internal-only network with no internet, database or app route. The app reaches it through `code_runner_mcp`, a TCP relay that joins `secure-internal` and `runner-net` and forwards only port 8100. `/install` goes through `pkg-proxy`, an nginx reverse proxy with three fixed upstreams (PyPI, `files.pythonhosted.org`, `registry.npmjs.org`) that serves GET and HEAD only; it joins `runner-net` and its own `pkg-egress` network, holds no secrets or mounts, and is not on `secure-internal`. Docker enforces the topology (`internal: true` removes the route out, separate bridges isolate networks) but has no per-destination egress allowlist, so the registry-only limit is enforced by the proxy configuration; the proxy container itself has general egress through `pkg-egress`. Optional, documented and not applied: a host `DOCKER-USER` rule that limits traffic from the `myai-pkg-egress` bridge to TCP 443 and DNS (UDP and TCP 53) and drops the rest (`iptables -I DOCKER-USER -i myai-pkg-egress -p tcp --dport 443 -j ACCEPT`, the same for `-p udp`/`-p tcp --dport 53`, then `-I DOCKER-USER -i myai-pkg-egress -j DROP` placed last); it limits ports only, not destinations. Residual: sandboxed code can reach the proxy, so it can send arbitrary GET requests (any path, query string and the headers nginx does not strip) to the three registry hosts and read the replies, a low-bandwidth outbound channel to public hosts that `/install` allows anyway; request bodies are not forwarded. The proxy shares `runner-net` with the runtime and the relay.
 
 ## Ownership
@@ -24,6 +32,7 @@
   another user's chat. A foreign or missing id is `404` and writes nothing, and the check fails closed without a current user.
   Admins get no bypass: `admin` governs configuration, not other users' data. Tests assert the status and that no write mock
   was called (fixtures: `backend/conftest.py`).
+- Sync blob routes (`/api/sync/blobs/<sha256>`) are scoped by owner and hash: `attachment_blobs` has its own `user_id`, storage is per owner (`DATA_DIR/blobs/<user_id>/`), and a foreign, unknown or malformed hash is `404` with the same body on read. No role has a bypass, and a device acts as role `user`. Tests assert the status and that nothing was written.
 - File-system routes are checked by one blueprint hook (`require_fs_owner` in `backend/file_system/router.py`) that collects every
   `chat_id` and `workspace_id` from the query, JSON body and URL, so a new route there is covered without extra wiring; a route that
   takes the owner from anywhere else must call the checks itself. Uploaded-file routes use `require_file_owner`; model tools that take
@@ -58,7 +67,7 @@
   local development only.
 - Served at `https://myai.architanand.dev` (Access team `architanand.cloudflareaccess.com`; the `CF_ACCESS_*` and `ADMIN_EMAIL`
   defaults in the compose file are the non-secret values of that deployment). Keep the Access policy **owner-only** until the
-  per-user scoping of files, RAG and code runs is merged; only then allow other identities.
+  per-user scoping of files, RAG and code runs is merged; only then allow other identities. Deliberate exception, for the device path only: a Service Auth policy for phones (`docs/cloudflare-access.md`) admits only holders of the service token, who also need a device token; it admits no other person.
 - `app` trusts one hop of `X-Forwarded-Proto` (`ProxyFix`, `app.py`) so its own redirects stay https behind the tunnel; that is only safe because
   `app` is reachable only through the tunnel and the internal network, never published. Do not publish it directly.
 - `app` sets `gw_priority: 1` on `secure-internal`, so its default route stays on My-AI's own network. A host firewall drops new
@@ -68,9 +77,10 @@
 ## Input and output
 
 - Validate every request body, query string and tool argument before using it. Return `400` for bad input.
-  Use Pydantic for structured payloads (as `backend/chat/models.py` does).
+  Use Pydantic for structured payloads (as `backend/chat/models.py` does). Exception: the `/api/user` bodies and the pushed settings and MCP items share pure validators (`backend/user_data/validators.py`, `docs/user-data.md`; pushed skills, personas and memories: `backend/user_data/content_validators.py`, `docs/sync-content.md`), because one rule set must run on both paths and a pushed item has no Pydantic layer; the routes, like the repo's other request routes, read the body with `read_json_object` and check it by hand.
 - Uploads: `MAX_CONTENT_LENGTH` caps request size (100 MB). The type must be in `FILE_UPLOAD_ALLOWED_TYPES`
   (`backend/config.py`); unknown types are accepted only if they read as text. Files are stored under `FILE_STORAGE_PATH`.
+  Exception: sync blobs (`PUT /api/sync/blobs/<sha256>`) are opaque bytes from a phone, so any type is stored (bounded by `SYNC_BLOB_MAX_BYTES`, hash-verified). The server never parses, indexes or renders them and serves them only as forced downloads (`Content-Disposition: attachment`, `nosniff`, `Content-Security-Policy: sandbox`).
 - Resolve every user-supplied path with `os.path.realpath` and check it stays inside its allowed root before use
   (pattern in `backend/tools/implementations/git_executor.py`). Reject `..` and absolute paths.
 - Database access goes through `db`, which binds parameters. No string-built SQL.

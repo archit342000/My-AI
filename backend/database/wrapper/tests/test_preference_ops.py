@@ -5,6 +5,8 @@ import shutil
 from unittest.mock import patch
 from backend.database.init_db import init_db
 from backend.database.db_wrapper import DatabaseWrapper
+from backend.database.uuid7 import is_uuid7
+from backend.database.wrapper.tests.sync_helpers import log_rows, migrated_db, restamped, rising_clock, row
 
 @pytest.fixture(scope="module")
 def temp_db():
@@ -73,3 +75,37 @@ def test_preferences_refuse_an_empty_user_id(temp_db):
         with pytest.raises(ValueError):
             call()
 
+
+
+# ---------------------------------------------------------------------------
+# Sync bookkeeping (MA-119)
+# ---------------------------------------------------------------------------
+
+
+def test_memory_create_update_delete_bookkeeping():
+    with migrated_db() as db:
+        pid = db.add_preference("likes tea", "food", "u1")
+        memory = row("memories", pid)
+        assert is_uuid7(memory["uuid"]) and memory["rev"] == 1
+        assert db.update_preference(pid, "likes tea", "food", "u1") is True  # equal: nothing
+        assert row("memories", pid)["rev"] == 1
+        with rising_clock():
+            db.update_preference(pid, "likes coffee", "food", "u1")
+        updated = row("memories", pid)
+        assert updated["rev"] == 2 and restamped(memory, updated) == {"content"}
+        assert db.delete_preference(pid, "u1") is True
+        assert row("memories", pid)["deleted_at"] and db.get_all_preferences("u1") == []
+        assert [r["rev"] for r in log_rows("memory", memory["uuid"])] == [1, 2, 3]
+        assert db.delete_preference(pid, "u1") is False and db.update_preference(pid, "x", "y", "u1") is False
+
+
+def test_clear_preferences_tombstones_live_rows_only_and_counts_them():
+    with migrated_db() as db:
+        keep_out = db.add_preference("old", "t", "u1")
+        db.delete_preference(keep_out, "u1")
+        db.add_preference("a", "t", "u1")
+        db.add_preference("b", "t", "u1")
+        other = db.add_preference("c", "t", "u2")
+        assert db.clear_preferences("u1") == 2
+        assert db.get_all_preferences("u1") == [] and len(db.get_all_preferences("u2")) == 1
+        assert row("memories", other)["rev"] == 1 and row("memories", keep_out)["rev"] == 2

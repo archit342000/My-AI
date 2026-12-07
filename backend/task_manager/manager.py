@@ -131,6 +131,12 @@ class TaskManager:
             self._claimed_turns.add(chat_id)
             return True
 
+    def is_turn_busy(self, chat_id: str) -> bool:
+        """Whether a turn runs on the chat or a send holds its claim (read only: unlike `claim_turn` it takes nothing)."""
+        with self._lock:
+            worker = self._active_tasks.get(chat_id)
+            return chat_id in self._claimed_turns or (worker is not None and worker.is_alive())
+
     def release_turn_claim(self, chat_id: str):
         """Releases a claim taken with `claim_turn`. Releasing an unclaimed chat is a no-op."""
         with self._lock:

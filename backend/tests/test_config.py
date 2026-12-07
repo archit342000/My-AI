@@ -182,3 +182,203 @@ def test_temporary_chat_ttl_defaults_to_a_day_and_reads_the_environment():
         importlib.reload(backend.config)
         assert backend.config.TEMPORARY_CHAT_TTL_SECONDS == 120
     importlib.reload(backend.config)
+
+
+# --- device pairing settings ---
+
+def _device_settings(monkeypatch, **env):
+    import backend.config as c
+    for key in ("PUBLIC_BASE_URL", "SYNC_ACCESS_CLIENT_ID", "SYNC_ACCESS_CLIENT_SECRET", "DEVICE_ACCESS_CLAIM",
+                "RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE"):
+        monkeypatch.delenv(key, raising=False)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    importlib.reload(c)
+    return c
+
+
+def test_device_settings_defaults(clean_env, monkeypatch):
+    import backend.config as c
+    try:
+        c = _device_settings(monkeypatch)
+        assert (c.PUBLIC_BASE_URL, c.SYNC_ACCESS_CLIENT_ID, c.SYNC_ACCESS_CLIENT_SECRET) == ("", "", "")
+        assert c.DEVICE_ACCESS_CLAIM == "common_name"
+        assert c.RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE == 10
+    finally:
+        monkeypatch.undo()
+        importlib.reload(c)
+
+
+def test_device_claim_empty_or_blank_falls_back_to_the_default(clean_env, monkeypatch):
+    import backend.config as c
+    try:
+        assert _device_settings(monkeypatch, DEVICE_ACCESS_CLAIM="").DEVICE_ACCESS_CLAIM == "common_name"
+        assert _device_settings(monkeypatch, DEVICE_ACCESS_CLAIM="  ").DEVICE_ACCESS_CLAIM == "common_name"
+        assert _device_settings(monkeypatch, DEVICE_ACCESS_CLAIM=" sub ").DEVICE_ACCESS_CLAIM == "sub"
+    finally:
+        monkeypatch.undo()
+        importlib.reload(c)
+
+
+def test_device_settings_are_read_and_the_base_url_is_normalised(clean_env, monkeypatch):
+    import backend.config as c
+    try:
+        c = _device_settings(monkeypatch, PUBLIC_BASE_URL=" https://my-ai.example.com/ ", SYNC_ACCESS_CLIENT_ID="id.access",
+                             SYNC_ACCESS_CLIENT_SECRET=" s3 ", RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE="3")
+        assert c.PUBLIC_BASE_URL == "https://my-ai.example.com"
+        assert c.SYNC_ACCESS_CLIENT_ID == "id.access" and c.SYNC_ACCESS_CLIENT_SECRET == "s3"
+        assert c.RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE == 3
+    finally:
+        monkeypatch.undo()
+        importlib.reload(c)
+
+
+def test_empty_pairing_settings_do_not_fail_validation():
+    from backend.config import validate_auth_config
+    with _auth(PUBLIC_BASE_URL="", SYNC_ACCESS_CLIENT_ID="", SYNC_ACCESS_CLIENT_SECRET="", DEVICE_ACCESS_CLAIM="common_name"):
+        validate_auth_config()
+
+
+@pytest.mark.parametrize("url", ["https://my-ai.example.com", "https://my-ai.example.com:8443", "http://localhost:5000",
+                                 "http://127.0.0.1", "http://[::1]:5000"])
+def test_valid_public_base_urls(url):
+    from backend.config import validate_auth_config
+    with _auth(PUBLIC_BASE_URL=url):
+        validate_auth_config()
+
+
+@pytest.mark.parametrize("url", ["http://my-ai.example.com", "my-ai.example.com", "https://my-ai.example.com/app",
+                                 "https://my-ai.example.com?x=1", "https://a b.example.com", "ftp://x.example.com",
+                                 "https://", "https://me@my-ai.example.com", "https://my-ai.example.com:port"])
+def test_invalid_public_base_urls_name_the_variable(url):
+    from backend.config import validate_auth_config
+    with _auth(PUBLIC_BASE_URL=url), pytest.raises(ValueError, match="PUBLIC_BASE_URL"):
+        validate_auth_config()
+
+
+def test_device_claim_with_whitespace_is_rejected():
+    from backend.config import validate_auth_config
+    with _auth(DEVICE_ACCESS_CLAIM="common name"), pytest.raises(ValueError, match="DEVICE_ACCESS_CLAIM"):
+        validate_auth_config()
+
+
+def test_pairing_settings_are_not_needed_with_the_static_provider():
+    from backend.config import validate_auth_config
+    with _auth(AUTH_PROVIDER="static", AUTH_STATIC_EMAIL="a@x.io", CF_ACCESS_TEAM_DOMAIN="", CF_ACCESS_AUD="",
+               PUBLIC_BASE_URL=""):
+        validate_auth_config()
+
+
+# --- sync pull limits ---
+
+def test_sync_pull_limits_default_and_env_override(clean_env, monkeypatch):
+    import backend.config as c
+    try:
+        for key in ("SYNC_PULL_DEFAULT_LIMIT", "SYNC_PULL_MAX_LIMIT"):
+            monkeypatch.delenv(key, raising=False)
+        importlib.reload(c)
+        assert (c.SYNC_PULL_DEFAULT_LIMIT, c.SYNC_PULL_MAX_LIMIT) == (200, 500)
+        monkeypatch.setenv("SYNC_PULL_DEFAULT_LIMIT", "50")
+        monkeypatch.setenv("SYNC_PULL_MAX_LIMIT", "80")
+        importlib.reload(c)
+        assert (c.SYNC_PULL_DEFAULT_LIMIT, c.SYNC_PULL_MAX_LIMIT) == (50, 80)
+    finally:
+        monkeypatch.undo()
+        importlib.reload(c)
+
+
+# --- sync push limits ---
+
+_PUSH_DEFAULTS = {
+    "SYNC_PUSH_MAX_BODY_BYTES": 8 * 1024 * 1024, "SYNC_PUSH_MAX_CHATS": 100, "SYNC_PUSH_MAX_MESSAGES": 500,
+    "SYNC_PUSH_MAX_ENTITIES": 500, "SYNC_MESSAGE_MAX_BYTES": 1024 * 1024, "SYNC_PUSH_RETENTION_DAYS": 30,
+    "SYNC_CLOCK_SKEW_MS": 300000,
+}
+
+
+def test_sync_push_limits_default_and_env_override(clean_env, monkeypatch):
+    import backend.config as c
+    try:
+        for key in _PUSH_DEFAULTS:
+            monkeypatch.delenv(key, raising=False)
+        importlib.reload(c)
+        assert {key: getattr(c, key) for key in _PUSH_DEFAULTS} == _PUSH_DEFAULTS
+        monkeypatch.setenv("SYNC_PUSH_MAX_CHATS", "7")
+        monkeypatch.setenv("SYNC_PUSH_RETENTION_DAYS", "2")
+        importlib.reload(c)
+        assert (c.SYNC_PUSH_MAX_CHATS, c.SYNC_PUSH_RETENTION_DAYS) == (7, 2)
+    finally:
+        monkeypatch.undo()
+        importlib.reload(c)
+
+
+# --- per-user settings and MCP definition limits ---
+
+def test_user_data_limits_default_and_env_override(clean_env, monkeypatch):
+    import backend.config as c
+    keys = ("USER_SETTING_VALUE_MAX_BYTES", "USER_SETTINGS_MAX", "USER_MCP_SERVERS_MAX")
+    try:
+        for key in keys:
+            monkeypatch.delenv(key, raising=False)
+        importlib.reload(c)
+        assert (c.USER_SETTING_VALUE_MAX_BYTES, c.USER_SETTINGS_MAX, c.USER_MCP_SERVERS_MAX) == (65536, 500, 50)
+        monkeypatch.setenv("USER_SETTING_VALUE_MAX_BYTES", "10")
+        monkeypatch.setenv("USER_SETTINGS_MAX", "3")
+        monkeypatch.setenv("USER_MCP_SERVERS_MAX", "2")
+        importlib.reload(c)
+        assert (c.USER_SETTING_VALUE_MAX_BYTES, c.USER_SETTINGS_MAX, c.USER_MCP_SERVERS_MAX) == (10, 3, 2)
+    finally:
+        monkeypatch.undo()
+        importlib.reload(c)
+
+
+def test_user_content_limits_default_and_env_override(clean_env, monkeypatch):
+    import backend.config as c
+    keys = ("USER_CONTENT_NAME_MAX_CHARS", "USER_CONTENT_TEXT_MAX_BYTES")
+    try:
+        for key in keys:
+            monkeypatch.delenv(key, raising=False)
+        importlib.reload(c)
+        assert (c.USER_CONTENT_NAME_MAX_CHARS, c.USER_CONTENT_TEXT_MAX_BYTES) == (200, 262144)
+        monkeypatch.setenv("USER_CONTENT_NAME_MAX_CHARS", "5")
+        monkeypatch.setenv("USER_CONTENT_TEXT_MAX_BYTES", "10")
+        importlib.reload(c)
+        assert (c.USER_CONTENT_NAME_MAX_CHARS, c.USER_CONTENT_TEXT_MAX_BYTES) == (5, 10)
+    finally:
+        monkeypatch.undo()
+        importlib.reload(c)
+def _reload_config(env):
+    import backend.config as cfg
+    with patch.dict(os.environ, env):
+        return importlib.reload(cfg)
+
+
+@pytest.fixture
+def restore_config():
+    yield
+    import backend.config as cfg
+    importlib.reload(cfg)
+
+
+def test_sync_blob_max_bytes_default(restore_config):
+    env = {k: v for k, v in os.environ.items() if k != "SYNC_BLOB_MAX_BYTES"}
+    with patch.dict(os.environ, env, clear=True):
+        import backend.config as cfg
+        importlib.reload(cfg)
+        assert cfg.SYNC_BLOB_MAX_BYTES == 25 * 1024 * 1024
+
+
+def test_sync_blob_max_bytes_override(restore_config):
+    assert _reload_config({"SYNC_BLOB_MAX_BYTES": "1234"}).SYNC_BLOB_MAX_BYTES == 1234
+
+
+@pytest.mark.parametrize("value", ["0", "-5", "abc", "1.5"])
+def test_sync_blob_max_bytes_invalid_raises(restore_config, value):
+    with pytest.raises(ValueError):
+        _reload_config({"SYNC_BLOB_MAX_BYTES": value})
+
+
+def test_blob_storage_path_under_data_dir(restore_config, tmp_path):
+    cfg = _reload_config({"DATA_DIR": str(tmp_path)})
+    assert cfg.BLOB_STORAGE_PATH == os.path.join(str(tmp_path), "blobs")
+    assert os.path.isdir(cfg.BLOB_STORAGE_PATH)

@@ -75,3 +75,42 @@ def test_portal_vnc_auth_header_is_empty_without_a_key():
     for key in ("", None):
         with patch("backend.mcp_client.get_secret", return_value=key):
             assert portal_vnc_auth_header() == {}
+
+
+# --- per-user MCP definitions (stored metadata only) ---
+
+def test_get_user_mcp_definitions_returns_only_the_callers_clean_live_definitions_and_opens_no_client():
+    import json
+    from backend import mcp_client
+    from backend.database.wrapper.tests.sync_helpers import migrated_db
+    with migrated_db() as wrapper, patch("backend.mcp_client.db", wrapper), patch("backend.mcp_client.MCPClient") as client_class:
+        mine = wrapper.create_mcp_server("user-a", {"name": "Mine", "url": "https://h/sse", "args": ["-y"]})
+        gone = wrapper.create_mcp_server("user-a", {"name": "Gone", "url": "https://h/gone"})
+        wrapper.create_mcp_server("user-b", {"name": "Theirs", "url": "https://h/theirs"})
+        wrapper.delete_mcp_server("user-a", gone["uuid"])
+        from backend.database.db_layer import make_connection
+        conn = make_connection()
+        conn.execute("UPDATE mcp_servers SET command = 'npx --token', args = ? WHERE uuid = ?", (json.dumps(["zq-SECRET"]), mine["uuid"]))
+        conn.commit()
+        conn.close()
+        assert mcp_client.get_user_mcp_definitions("user-a") == [
+            {"uuid": mine["uuid"], "name": "Mine", "url": "https://h/sse", "command": None, "args": [], "enabled": True}]
+        client_class.assert_not_called()
+
+
+def test_nothing_but_the_routes_and_mcp_client_reads_user_definitions():
+    """The getters return stored, unsanitised text; only the routes, `mcp_client` and the mixins' own tests may call them."""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    allowed = {"backend/user_data/router.py", "backend/mcp_client.py", "backend/database/wrapper/mcp_server_ops.py",
+               "backend/database/wrapper/user_settings_ops.py", "backend/database/db_wrapper.py"}
+    pattern = re.compile(r"\b(list_mcp_servers|get_mcp_server|get_user_settings)\b")
+    offenders = []
+    for path in [root / "app.py", *(root / "backend").rglob("*.py")]:
+        rel = path.relative_to(root).as_posix()
+        if "/tests/" in rel or rel in allowed or rel.endswith("conftest.py"):
+            continue
+        if pattern.search(path.read_text(encoding="utf-8")):
+            offenders.append(rel)
+    assert offenders == []

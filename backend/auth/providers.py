@@ -1,7 +1,7 @@
 """Identity providers: turn request headers into a verified identity."""
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Mapping, Optional
+from typing import List, Mapping, Optional
 
 import jwt
 
@@ -11,7 +11,8 @@ from backend.logging import log_event
 ACCESS_JWT_HEADER = "Cf-Access-Jwt-Assertion"
 JWKS_TIMEOUT_SECONDS = 5
 JWKS_LIFESPAN_SECONDS = 300
-REQUIRED_CLAIMS = ["exp", "iat", "iss", "aud", "email"]
+BASE_CLAIMS = ["exp", "iat", "iss", "aud"]
+REQUIRED_CLAIMS = [*BASE_CLAIMS, "email"]
 
 
 @dataclass(frozen=True)
@@ -41,25 +42,40 @@ class CloudflareAccessProvider(IdentityProvider):
             timeout=JWKS_TIMEOUT_SECONDS,
         )
 
-    def authenticate(self, headers: Mapping[str, str]) -> Optional[Identity]:
+    def verify_claims(self, headers: Mapping[str, str], required: List[str]) -> Optional[dict]:
+        """
+        Verify the Access JWT (RS256, `aud`, `iss` pinned) and return its claims, or None when it is absent or invalid.
+
+        Args:
+            headers: The request headers.
+            required: Claims that must be present (`exp`, `iat`, `iss` and `aud` at least).
+
+        Returns:
+            The decoded claims, or None (the reason is logged as `auth_jwks_error` or `auth_rejected`).
+        """
         token = headers.get(ACCESS_JWT_HEADER)
         if not token:
             return None
         try:
             key = self.jwks_client.get_signing_key_from_jwt(token)
-            claims = jwt.decode(
+            return jwt.decode(
                 token,
                 key.key,
                 algorithms=["RS256"],
                 audience=self.audience,
                 issuer=self.issuer,
-                options={"require": REQUIRED_CLAIMS},
+                options={"require": required},
             )
         except (jwt.PyJWKClientConnectionError, jwt.PyJWKSetError, OSError, ValueError) as e:
             log_event("auth_jwks_error", {"reason": type(e).__name__})
             return None
         except jwt.PyJWTError as e:
             log_event("auth_rejected", {"reason": type(e).__name__})
+            return None
+
+    def authenticate(self, headers: Mapping[str, str]) -> Optional[Identity]:
+        claims = self.verify_claims(headers, REQUIRED_CLAIMS)
+        if claims is None:
             return None
         email = claims.get("email")
         if not isinstance(email, str) or not email.strip():
