@@ -5,18 +5,18 @@ chat blocks and entity items in one transaction and store the response under the
 Decisions are `backend/sync/forks.py` (pure); the SQL is `backend/database/sync_push_tx.py`. This module only drives them, in request order.
 """
 import json
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 from backend.database import db, sync_log
 from backend.database.sync_push_tx import PushTransaction
 from backend.sync import forks, server_hooks
+from backend.sync.entities import ENTITY_APPLIERS
 from backend.sync.errors import SyncRequestError
 from backend.sync.push_parse import ENTITY_LISTS, Block, canonical_hash, parse_push
 
-# Entity item appliers by list name: `applier(tx, user_id, device_id, items, now_ms) -> list of item results`, called inside the push
-# transaction (a failure rolls the chat blocks back too). Empty here: skills, personas, memories, settings and MCP definitions register
-# theirs when their stories land, and until then their items are answered `rejected` / `not_supported`.
-ENTITY_APPLIERS: Dict[str, Callable[..., List[Dict[str, Any]]]] = {}
+# `ENTITY_APPLIERS` (list name to `applier(tx, user_id, device_id, items, now_ms) -> item results`, called inside the push transaction) is
+# built in `entities.py` from its `SPECS`; a list without an applier (skills, personas and memories until their story lands) is answered
+# `rejected` / `not_supported`.
 
 
 def _replay(stored: Tuple[str, str], digest: str) -> Dict[str, Any]:

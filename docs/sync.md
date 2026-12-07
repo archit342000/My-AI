@@ -27,8 +27,8 @@ Not synced (server-internal): files and collections, artifacts, sub-agent rows, 
 
 ## rev and tombstones
 
-- `rev` is an integer starting at 1, +1 on every accepted write of that row. Only the server assigns it, in the same transaction as the write.
-- `deleted_at` (epoch ms, null when live) marks a tombstone. The row is kept and still pulled. Tombstones are never purged in v1 and are terminal: no undelete (create a new uuid). Exception: a setting has no uuid, so a push of `fields` for a tombstoned `key` revives it (rev + 1, `deleted_at` null) when its `at` is newer than the tombstone's.
+- `rev` is an integer starting at 1, +1 on every accepted write of that row that changes a stored value (a write of an equal value only moves the field stamp, as for chat metadata and for settings and MCP definitions, `docs/user-data.md`). Only the server assigns it, in the same transaction as the write.
+- `deleted_at` (epoch ms, null when live) marks a tombstone. The row is kept and still pulled. Tombstones are never purged in v1 and are terminal: no undelete (create a new uuid). Exception: a setting has no uuid, so a web write for a tombstoned `key`, or a push of `fields` whose `at` is newer than the tombstone's, revives it (rev + 1, `deleted_at` null, the old value and stamps dropped, one log row); an older `at` is `ignored` with `entity_deleted`.
 - Deleting a chat tombstones the chat and all its live messages in one transaction (each gets a rev bump and a log row). A tombstone beats any concurrent edit.
 - The server writes nothing into a tombstoned chat: a running turn is stopped when its chat is deleted, and Stop rollbacks, web edits and turn writes to it are refused.
 - `chats.history_rev` bumps on any change to a chat's live message set other than a pure append (tombstone, in-place edit, truncation, regenerate, Stop rollback). Appends and metadata changes do not bump it.
@@ -36,7 +36,7 @@ Not synced (server-internal): files and collections, artifacts, sub-agent rows, 
 ## Change log and cursor
 
 Table `sync_changes`: `seq` (monotonic), `user_id`, `entity`, `ref` (uuid, or a setting's key), `chat_uuid` (messages), `rev`, `origin_device_id`,
-`changed_at`, `nonce`. One row per accepted write, written in the same transaction as the write; SQLite has one writer, so seq order is commit order.
+`changed_at`, `nonce`. One row per accepted write that changes a stored value, written in the same transaction as the write; SQLite has one writer, so seq order is commit order.
 The migration seeds one row per existing live row (chats first, then their messages, then skills, personas, memories), so a new device's first pull is the same call as any other.
 
 - `nonce` is 8 random bytes (hex), made when the row is inserted.
@@ -115,7 +115,7 @@ Server turns write rows the device has not pulled, so the head then differs from
 
 - Block result: `chat_uuid`, `outcome` (`created`, `appended`, `forked`, `unchanged`, `deleted`, `chat_deleted`, `exists_elsewhere`, `rejected` with `code`), `history_rev` and `head_uuid` of that chat as it is now, `accepted` (message `uuid`, `ord`, `rev`; for `forked` the rows in the fork), `moved_to` (exists_elsewhere; the device pulls it), `id` (created; equals the uuid), `fork` (forked).
 - For `forked` the device re-homes its unsynced messages onto `fork.uuid`, stores only the fork's `head_uuid` and `history_rev` as that chat's base (never the top-level ones, which describe the original it has not pulled), remaps `parent_uuid` and `tombstones` of queued entries through `prefix`, and works in `fork.id`. A base is read when a push is built, not when a message is queued.
-- Item result: `ref`, `outcome` (`accepted`, `ignored`, `tombstoned`, `rejected`), `rev`, and `reason` when ignored (`name_conflict`, `entity_deleted`) or rejected (`not_supported`: the server has no handler for that list yet).
+- Item result: `ref`, `outcome` (`accepted`, `ignored`, `tombstoned`, `rejected`), `rev`, and `reason` when ignored (`name_conflict`, `entity_deleted`) or rejected (`not_supported`: the server has no handler for that list yet), or `code` when rejected for the item itself (`invalid_request`, `field_too_large`, `uuid_conflict`; nothing of it is written). An item whose fields all lose the comparison is `accepted` with the server's `rev`; the device sees the winner through pull. Deleting an unknown or already deleted item is `tombstoned`.
 - A failure while applying (`5xx`) rolls the whole push back and stores nothing under the `push_id`; the client replays the same `push_id`.
 
 ## Replay

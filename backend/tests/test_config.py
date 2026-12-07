@@ -310,3 +310,23 @@ def test_sync_push_limits_default_and_env_override(clean_env, monkeypatch):
     finally:
         monkeypatch.undo()
         importlib.reload(c)
+
+
+# --- per-user settings and MCP definition limits ---
+
+def test_user_data_limits_default_and_env_override(clean_env, monkeypatch):
+    import backend.config as c
+    keys = ("USER_SETTING_VALUE_MAX_BYTES", "USER_SETTINGS_MAX", "USER_MCP_SERVERS_MAX")
+    try:
+        for key in keys:
+            monkeypatch.delenv(key, raising=False)
+        importlib.reload(c)
+        assert (c.USER_SETTING_VALUE_MAX_BYTES, c.USER_SETTINGS_MAX, c.USER_MCP_SERVERS_MAX) == (65536, 500, 50)
+        monkeypatch.setenv("USER_SETTING_VALUE_MAX_BYTES", "10")
+        monkeypatch.setenv("USER_SETTINGS_MAX", "3")
+        monkeypatch.setenv("USER_MCP_SERVERS_MAX", "2")
+        importlib.reload(c)
+        assert (c.USER_SETTING_VALUE_MAX_BYTES, c.USER_SETTINGS_MAX, c.USER_MCP_SERVERS_MAX) == (10, 3, 2)
+    finally:
+        monkeypatch.undo()
+        importlib.reload(c)

@@ -19,3 +19,10 @@ def test_database_wrapper_instantiation():
 
 def test_db_singleton():
     assert isinstance(db_wrapper.db, db_wrapper.DatabaseWrapper)
+
+
+def test_wrapper_exposes_the_user_settings_and_mcp_server_methods():
+    wrapper = db_wrapper.DatabaseWrapper()
+    for name in ("get_user_settings", "set_user_setting", "delete_user_setting", "list_mcp_servers", "get_mcp_server",
+                 "create_mcp_server", "update_mcp_server", "delete_mcp_server"):
+        assert callable(getattr(wrapper, name)), name

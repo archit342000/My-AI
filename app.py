@@ -47,6 +47,7 @@ from backend.tools.router import tools_bp
 from backend.files.router import files_bp
 from backend.logging.router import logs_bp
 from backend.models import models_bp
+from backend.user_data.router import user_data_bp
 
 # _agent_callbacks moved to ChatHandler
 
@@ -66,6 +67,7 @@ app.register_blueprint(files_bp, url_prefix='/api/files')
 app.register_blueprint(models_bp, url_prefix='/api/models')
 app.register_blueprint(devices_bp, url_prefix='/api/devices')
 app.register_blueprint(sync_bp, url_prefix='/api/sync')
+app.register_blueprint(user_data_bp, url_prefix='/api/user')
 
 from flask_sock import Sock
 import websocket as ws_client

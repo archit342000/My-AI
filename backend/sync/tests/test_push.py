@@ -208,9 +208,11 @@ def test_old_push_rows_are_purged_by_the_next_new_push_and_an_expired_replay_is_
 
 def test_entity_items_are_not_supported_until_an_applier_registers(db):
     item = {"uuid": new_uuid7(), "fields": {}}
-    out = go(push(entities={"skills": [item], "settings": [{"key": "theme"}]}))[0]["entities"]
+    memory = {"uuid": new_uuid7(), "fields": {}}
+    out = go(push(entities={"skills": [item], "memories": [memory], "personas": [{"uuid": "p"}]}))[0]["entities"]
     assert out == {"skills": [{"ref": item["uuid"], "outcome": "rejected", "reason": "not_supported"}],
-                   "settings": [{"ref": "theme", "outcome": "rejected", "reason": "not_supported"}]}
+                   "personas": [{"ref": "p", "outcome": "rejected", "reason": "not_supported"}],
+                   "memories": [{"ref": memory["uuid"], "outcome": "rejected", "reason": "not_supported"}]}
 
 
 def test_a_registered_applier_runs_inside_the_transaction_and_its_failure_rolls_back_the_chats(db):

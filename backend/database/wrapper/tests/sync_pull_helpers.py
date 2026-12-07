@@ -1,4 +1,4 @@
-"""Helpers of the sync pull tests: rows of settings and MCP servers (their CRUD is another story) and a full column set."""
+"""Helpers of the sync pull tests: raw rows of settings and MCP servers (inserted directly, as a restore or hand edit would) and a full column set."""
 import json
 import uuid
 

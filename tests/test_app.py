@@ -98,6 +98,7 @@ def _cloudflare_provider():
 @pytest.mark.parametrize("path", [
     '/api/me',
     '/api/sync/pull',
+    '/api/user/settings',
     '/',
     '/some_static_file.js',
     '/api/tools/code-execution/ws',
@@ -904,3 +905,8 @@ def test_other_bearers_and_the_static_provider_keep_the_browser_path(client, dev
          patch('app.db.get_user_by_email', return_value=ADMIN_ROW):
         response = client.get('/api/me', headers={"Authorization": "Bearer mai_dev_" + "A" * 43})
     assert response.status_code == 200 and response.get_json()["role"] == "admin"
+
+
+def test_the_user_data_blueprint_is_registered_under_api_user():
+    rules = {rule.rule for rule in flask_app.app.url_map.iter_rules()}
+    assert {"/api/user/settings", "/api/user/settings/<key>", "/api/user/mcp-servers", "/api/user/mcp-servers/<uuid>"} <= rules

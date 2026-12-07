@@ -245,10 +245,21 @@ def test_a_database_error_is_500_server_error_and_is_logged(db, client):
 
 def test_corrupt_json_in_a_column_is_a_500_not_a_masked_value(db, client):
     db.add_skill("s1", "one", "d", "i", A["id"])
+    chat_id = "c-corrupt"
+    db.ensure_chat_exists(chat_id, A["id"])
+    db.add_message(chat_id, "assistant", "hi")
+    write("UPDATE messages SET tool_calls = '{broken' WHERE chat_id = ?", (chat_id,))
+    response = pull(client)
+    assert response.status_code == 500 and response.get_json()["code"] == "server_error"
+
+
+def test_a_corrupt_setting_is_pulled_blank_not_a_500(db, client):
+    """The one exception to the rule above: settings and MCP definitions are blanked on read so one bad row cannot stop a sync."""
     put_setting(A["id"], "bad", 1)
     write("UPDATE user_settings SET value = '{broken' WHERE key = 'bad'")
     response = pull(client)
-    assert response.status_code == 500 and response.get_json()["code"] == "server_error"
+    assert response.status_code == 200
+    assert [(c["key"], c["value"]) for c in response.get_json()["changes"]] == [("bad", None)]
 
 
 # --- POST /api/sync/push ---------------------------------------------------------------------------------------------

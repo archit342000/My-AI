@@ -98,7 +98,7 @@ The web shows an `incomplete` or `failed` reply as such. A device edit is a tomb
 
 ### setting (table `user_settings`)
 
-Identity is `key` (per user), no uuid. Pulled and pushed as an entity item keyed by `key`.
+Identity is `key` (per user), no uuid. Pulled and pushed as an entity item keyed by `key`; a deleted key is revived by a later write (`docs/sync.md`, "rev and tombstones"). A key that names a credential (`password`, `token`, `api_key`, ...), or a `value` holding a credential-named object key, is refused and never pulled with its value: `docs/user-data.md`.
 
 | Wire field | Type | Column | Sync |
 |------------|------|--------|------|
@@ -110,7 +110,7 @@ Identity is `key` (per user), no uuid. Pulled and pushed as an entity item keyed
 
 ### mcp_server (table `mcp_servers`)
 
-No environment or credential is synced: a definition holds only what is needed to name and reach the server.
+No environment or credential is synced: a definition holds only what is needed to name and reach the server. A push item with a credential field (`headers`, `env`, `api_key`, ...), a URL with user-info or a credential parameter, or a credential token in `command` or `args` is `rejected` (`invalid_request`); a stored value that breaks these rules is blanked on pull. A definition needs a `url` or a `command` (`docs/user-data.md`).
 
 | Wire field | Type | Column | Sync |
 |------------|------|--------|------|

@@ -118,6 +118,11 @@ SYNC_PUSH_MAX_ENTITIES = int(os.getenv("SYNC_PUSH_MAX_ENTITIES", "500"))
 SYNC_MESSAGE_MAX_BYTES = int(os.getenv("SYNC_MESSAGE_MAX_BYTES", str(1024 * 1024)))
 SYNC_PUSH_RETENTION_DAYS = int(os.getenv("SYNC_PUSH_RETENTION_DAYS", "30"))
 SYNC_CLOCK_SKEW_MS = int(os.getenv("SYNC_CLOCK_SKEW_MS", str(5 * 60 * 1000)))
+# Per-user settings and MCP server definitions (`docs/user-data.md`): bytes of one setting value (serialised JSON), and live settings
+# and definitions one user may hold (a write over a cap is refused, an update or a delete still works).
+USER_SETTING_VALUE_MAX_BYTES = int(os.getenv("USER_SETTING_VALUE_MAX_BYTES", "65536"))
+USER_SETTINGS_MAX = int(os.getenv("USER_SETTINGS_MAX", "500"))
+USER_MCP_SERVERS_MAX = int(os.getenv("USER_MCP_SERVERS_MAX", "50"))
 CHROMA_PATH = get_secret("CHROMA_PATH", os.path.abspath(os.path.join(DATA_DIR, "chroma_db")))
 
 # Ensure persistence directories exist

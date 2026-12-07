@@ -13,6 +13,7 @@
 | `logging/` | Structured event auditing and performance tracking. |
 | `models/` | Model lifecycle management and configuration. |
 | `rag/` | Knowledge retrieval and vector store coordination. |
+| `user_data/` | A user's own settings and MCP server definitions (`/api/user`): rules, credential refusal and blanking, routes (`docs/user-data.md`). |
 | `sync/` | Device sync routes (`/api/sync`): pull of a user's changes and push of a device's outbox. |
 | `task_manager/` | Asynchronous background task execution. |
 | `tools/` | Capability definitions and tool implementation registry. |
@@ -23,7 +24,7 @@
 | `config.py` | Central configuration hub (env/secrets/timeouts). | `DATA_DIR`, `AI_URL`, `TIMEOUTS` |
 | `error_handling.py` | Resilience patterns (Retry, Jitter, Circuit Breaker). | `CircuitBreaker`, `execute_with_retry` |
 | `file_types.py` | Exhaustive registry of supported file and code extensions. | `EXHAUSTIVE_TEXT_EXTENSIONS` |
-| `mcp_client.py` | Client for Model Context Protocol (MCP) tool servers. | `MCPClient` |
+| `mcp_client.py` | Client for Model Context Protocol (MCP) tool servers; `get_user_mcp_definitions` reads a user's stored definitions (metadata only, no connection). | `MCPClient`, `get_user_mcp_definitions` |
 
 ## 🧪 Testing
 | Test File | Scope |

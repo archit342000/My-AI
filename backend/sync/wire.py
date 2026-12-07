@@ -5,7 +5,9 @@ Nothing outside `WIRE_COLUMNS` reaches the wire, so a column added to a table la
 internal pointer) is not sent until it is listed here and in the doc.
 """
 import json
-from typing import Any, Dict, List, Tuple
+from typing import Any, Callable, Dict, List, Tuple
+
+from backend.user_data.public import public_mcp, public_setting
 
 # kinds: plain (as stored), bool (0/1 to false/true), ms (seconds as REAL to epoch milliseconds), json (a JSON text column, parsed),
 # optional (plain, but the field is left out when null: the doc says "absent means ..."), attachments (a JSON list cut to its
@@ -88,8 +90,27 @@ def _convert(kind: str, value: Any) -> Any:
     return value
 
 
+def _clean_setting(row: Dict[str, Any]) -> Dict[str, Any]:
+    clean, value = public_setting(row["key"], row["value"])
+    return {**row, "value": json.dumps(value) if clean else None}
+
+
+def _clean_mcp(row: Dict[str, Any]) -> Dict[str, Any]:
+    shown = public_mcp(row)
+    return {**row, "name": shown["name"], "url": shown["url"], "command": shown["command"], "args": json.dumps(shown["args"]),
+            "enabled": int(shown["enabled"])}
+
+
+# Rows that carry no credential by rule are blanked, never repaired, before they are shown: a setting whose key or value breaks the
+# rules goes out with a null value, an MCP definition field that breaks them goes out empty (`backend/user_data/public.py`). Run on the
+# raw row, before the JSON columns are parsed, so unparsable text never raises here.
+SANITIZERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {"setting": _clean_setting, "mcp_server": _clean_mcp}
+
+
 def to_wire(entity: str, row: Dict[str, Any]) -> Dict[str, Any]:
     """The wire object of a row of `entity` (`entity` first, then the fields of `WIRE_COLUMNS`); other row keys are ignored."""
+    if entity in SANITIZERS:
+        row = SANITIZERS[entity](row)
     out: Dict[str, Any] = {"entity": entity}
     for wire, source, kind in WIRE_COLUMNS[entity]:
         value = row[source]

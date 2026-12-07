@@ -95,8 +95,8 @@ def test_null_stays_null_and_optional_fields_are_left_out_when_null():
 def test_invalid_json_raises():
     with pytest.raises(ValueError):
         wire.to_wire("message", {**ROWS["message"], "tool_calls": "{not json"})
-    with pytest.raises(ValueError):
-        wire.to_wire("setting", {**ROWS["setting"], "value": "oops"})
+    # settings and MCP definitions are the exception: a stored value that does not parse is blanked, never raised (`backend/user_data/public.py`)
+    assert wire.to_wire("setting", {**ROWS["setting"], "value": "oops"})["value"] is None
 
 
 def test_a_missing_column_raises_instead_of_being_papered_over():
@@ -122,3 +122,20 @@ def test_attachments_that_are_not_a_list_of_objects_raise():
 
 def test_a_null_timestamp_is_zero_milliseconds():
     assert wire.to_wire("skill", {**ROWS["skill"], "timestamp": None})["updated_at"] == 0
+
+
+def test_poisoned_setting_and_mcp_rows_are_blanked_with_the_exact_key_sets():
+    setting = wire.to_wire("setting", {**ROWS["setting"], "key": "password", "value": '"zq-SECRET-1"'})
+    assert setting["value"] is None and set(setting) == set(wire.to_wire("setting", ROWS["setting"]))
+    nested = wire.to_wire("setting", {**ROWS["setting"], "value": '{"a": [{"token": "zq-SECRET-2"}]}'})
+    assert nested["value"] is None
+    server = wire.to_wire("mcp_server", {**ROWS["mcp_server"], "url": "https://u:zq-SECRET-3@h/", "command": "npx --token",
+                                         "args": '["zq-SECRET-4"]', "name": "n" * 300})
+    assert (server["url"], server["command"], server["args"], server["name"], server["enabled"]) == (None, None, [], "", False)
+    assert set(server) == set(wire.to_wire("mcp_server", ROWS["mcp_server"]))
+    assert "zq-SECRET" not in json.dumps([setting, nested, server])
+
+
+def test_clean_setting_and_mcp_rows_are_unchanged_by_the_sanitiser():
+    assert wire.to_wire("setting", ROWS["setting"])["value"] == json.loads(ROWS["setting"]["value"])
+    assert wire.to_wire("mcp_server", ROWS["mcp_server"])["args"] == json.loads(ROWS["mcp_server"]["args"])
