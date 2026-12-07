@@ -1,10 +1,12 @@
 import os
 import json
-from flask import Blueprint, request, Response
+from flask import Blueprint, request, Response, jsonify
 import requests
 
 from backend import config
 from backend.auth.context import forbid_non_admin
+from backend.logging.logger import error_detail, log_event
+from backend.providers.registry import STATUS_VALUES, has_enabled_llamacpp, list_model_entries
 
 models_bp = Blueprint('models', __name__)
 
@@ -53,14 +55,64 @@ DEFAULT_HARDCODED_CONFIG = {
 # Never sent upstream: the caller's identity and session.
 _NOT_FORWARDED_HEADERS = {'host', 'cookie', 'authorization', 'cf-access-jwt-assertion'}
 
+
+def _live_llamacpp_status():
+    """
+    The live llama.cpp model status from the inference proxy: `{model id: status value}`, or None when it cannot be read.
+
+    This is the one boundary that is tolerated: a proxy that is down must not hide the remote providers' models, so the
+    failure is logged (with its detail) and the list reports llama.cpp models as `unloaded`. An entry with a missing or
+    unknown status counts as `unloaded` and is logged too.
+    """
+    url = f"{config.AI_PROXY_URL.rstrip('/')}/api/models/"
+    try:
+        response = requests.get(url, timeout=config.MODEL_LIST_LIVE_TIMEOUT_SECONDS)
+        if response.status_code != 200:
+            raise ValueError(f"unexpected status {response.status_code}")
+        body = response.json()
+        rows = body.get('data') if isinstance(body, dict) else None
+        if not isinstance(rows, list):
+            raise ValueError("response has no data list")
+    except (requests.RequestException, ValueError) as e:
+        log_event('model_list_live_status_failed', {'error_detail': error_detail(e)})
+        return None
+    live = {}
+    for row in rows:
+        model_id = row.get('id') if isinstance(row, dict) else None
+        if not isinstance(model_id, str) or not model_id:
+            log_event('model_list_live_status_skipped', {'reason': 'entry without a string id'})
+            continue
+        status = row.get('status')
+        value = status.get('value') if isinstance(status, dict) else None
+        if value not in STATUS_VALUES:
+            log_event('model_list_live_status_unknown', {'model_id': model_id})
+            value = 'unloaded'
+        live[model_id] = value
+    return live
+
+
+@models_bp.route('', methods=['GET'])
+@models_bp.route('/', methods=['GET'], endpoint='list_models_slash')
+def list_models():
+    """
+    `GET /api/models`: the model list of the contract in `docs/standards/api.md`, open to every signed-in user.
+
+    Registry models (enabled providers and models) with the live llama.cpp status merged in; a llama.cpp model the live
+    server has but the registry lacks is listed too. OPTIONS and HEAD on this path are answered here, like GET.
+    """
+    live = _live_llamacpp_status() if has_enabled_llamacpp() else None  # no llama.cpp provider: do not wait on the proxy
+    return jsonify({'data': list_model_entries(live, load_model_config())})
+
+
+# The root paths keep their non-GET methods pass-through; GET and OPTIONS there belong to `list_models`.
 @models_bp.route('/<path:path>', methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'])
-@models_bp.route('/', defaults={'path': ''}, endpoint='pass_through_slash', methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'])
-@models_bp.route('', defaults={'path': ''}, methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'])
+@models_bp.route('/', defaults={'path': ''}, endpoint='pass_through_slash', methods=['POST', 'PUT', 'DELETE'], provide_automatic_options=False)
+@models_bp.route('', defaults={'path': ''}, methods=['POST', 'PUT', 'DELETE'], provide_automatic_options=False)
 def pass_through(path):
     """
     Stateless pass-through forwarding /api/models requests to the proxy microservice.
 
-    Reading the model list (GET) is open to every user; loading, unloading and any other change is admin only. The
+    GET on the other `/api/models/*` paths (for example `/config`) is open to every user; loading, unloading and any other change is admin only. The
     caller's identity (the Access JWT, cookies, Authorization) is never forwarded: the proxy uses its own keys.
     """
     if request.method not in ('GET', 'HEAD'):

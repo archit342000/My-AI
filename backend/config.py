@@ -97,6 +97,7 @@ MAX_SEARCH_RESULTS = 5
 # =============================================================================
 TIMEOUT_LLM_ASYNC = None           # Parallel AI generation tasks
 TIMEOUT_EMBEDDING = int(os.getenv("TIMEOUT_EMBEDDING", 1800))       # Max seconds for an embedding request
+MODEL_LIST_LIVE_TIMEOUT_SECONDS = 5  # Max seconds GET /api/models waits for the inference proxy's live model status
 INFERENCE_PARALLELISM = int(os.getenv("INFERENCE_PARALLELISM", 1)) # Max concurrent LLM requests
 TIMEOUT_TAVILY_SEARCH_ASYNC = 60   # Async search
 TIMEOUT_MCP_TOOL_CALL = int(os.getenv("TIMEOUT_MCP_TOOL_CALL", 300))    # Max seconds for any MCP tool call (e.g. Playwright deep scrape)

@@ -32,7 +32,8 @@ from backend.tools.implementations.run_slot import RunQueueFull, RunQueueTimeout
 from backend.auth.providers import get_provider
 from backend.database.init_db import init_db
 from backend.providers.crypto import check_provider_secret
-from backend.models import get_embedding_model
+from backend.models import get_embedding_model, load_model_config
+from backend.providers.registry import seed_llamacpp_provider
 from backend.file_system import (
     FileSystemChannelManager, file_system_bp
 )
@@ -45,6 +46,7 @@ from backend.tools.router import tools_bp
 from backend.files.router import files_bp
 from backend.logging.router import logs_bp
 from backend.models import models_bp
+from backend.providers.router import providers_bp
 
 # _agent_callbacks moved to ChatHandler
 
@@ -62,6 +64,7 @@ app.register_blueprint(file_system_bp, url_prefix='/api/file_systems')
 app.register_blueprint(logs_bp, url_prefix='/api/logs')
 app.register_blueprint(files_bp, url_prefix='/api/files')
 app.register_blueprint(models_bp, url_prefix='/api/models')
+app.register_blueprint(providers_bp, url_prefix='/api/providers')
 
 from flask_sock import Sock
 import websocket as ws_client
@@ -292,6 +295,7 @@ config.validate_auth_config()
 init_db()
 check_provider_secret()  # stops startup when a stored provider key cannot be decrypted (no try/except on purpose)
 embedding_model = get_embedding_model()
+seed_llamacpp_provider(load_model_config())  # once, from the config get_embedding_model just cached; no try/except on purpose
 
 # Initialize RAGManager for Research and File RAG (singleton) via provider
 rag_manager = RAGProvider.get_manager(

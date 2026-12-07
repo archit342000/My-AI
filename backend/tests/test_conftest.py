@@ -27,3 +27,13 @@ def test_login_as_sets_g_user_and_the_context_and_resets_it(login_as, user_a, us
     client.get("/who")
     assert seen[-1] == (user_b["id"], user_b["id"])
     assert state["user"] == user_b
+
+
+def test_provider_db_is_a_temporary_database_and_leaves_data_dir_alone(provider_db, tmp_path):
+    import os
+    from backend import config
+    before = set(os.listdir(config.DATA_DIR))
+    provider = provider_db.create_provider("p", "openai", "https://example.test")
+    assert provider_db.get_provider(provider["id"])["name"] == "p"
+    assert (tmp_path / "providers_test.db").exists()
+    assert set(os.listdir(config.DATA_DIR)) == before

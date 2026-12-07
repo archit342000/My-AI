@@ -6,7 +6,7 @@ Client code lives in `frontend/src/api/`.
 ## Structure
 
 - One blueprint per domain, in that domain's `router.py`, registered in `app.py` with a URL prefix:
-  `/api/sync` and `/api/devices` (device sync, `docs/sync.md`), `/api/chats`, `/api/tools`, `/api/file_systems`, `/api/files`, `/api/logs`, `/api/models`, `/api` (personas, skills), `/v1/chat` (OpenAI-compatible).
+  `/api/sync` and `/api/devices` (device sync, `docs/sync.md`), `/api/chats`, `/api/tools`, `/api/file_systems`, `/api/files`, `/api/logs`, `/api/models`, `/api/providers`, `/api` (personas, skills), `/v1/chat` (OpenAI-compatible).
 - Routes stay thin: parse and validate input, call the domain code, shape the response. Business logic lives outside the router.
 - Resources are plural nouns (`/chats`, `/skills/<id>`). Use `GET` read, `POST` create/action, `PUT` replace, `PATCH` partial update, `DELETE` remove.
   Action endpoints are `POST /<resource>/<id>/<verb>` (for example `/chats/<id>/stop`).
@@ -18,11 +18,44 @@ Client code lives in `frontend/src/api/`.
 - JSON in, JSON out (`jsonify`). Field names are `snake_case` on the server; the typed client in `frontend/src/api/` maps them.
 - Success returns the resource or `{"success": true}`; creates return the new resource.
 - Status codes: `200` ok, `400` invalid input, `401` not authenticated (set by `authenticate_request`), `403` forbidden operation (also an unknown or inactive user),
-  `404` not found (also another user's chat or workspace, so ids are not confirmed), `409` conflict (a chat's turn has not ended in time to delete it), `413` upload too large, `429` over the caller's turn limit (with a `Retry-After` header in seconds), `500` unexpected failure, `503` a feature is not configured (sync pairing).
+  `404` not found (also another user's chat or workspace, so ids are not confirmed), `409` conflict (a chat's turn has not ended in time to delete it; a provider or model name or routing id already in use), `413` upload too large, `429` over the caller's turn limit (with a `Retry-After` header in seconds), `500` unexpected failure, `503` a feature is not configured (sync pairing).
 - Error body is `{"error": "<short message>"}`. The sync routes (`/api/sync`, `/api/devices`) add a machine `code` and optional `details` (codes in `docs/sync.md`). The personas and skills routes also include `"success": false`; keep that there for
   compatibility but use the plain form elsewhere. Do not return stack traces or `str(e)` of internal exceptions from new code; the wording rules for every user-facing message are in `docs/standards/errors-and-logging.md`.
 - Validate before acting, and fail with `400` (not a partial write).
 - Routes that read a JSON body use `read_json_object` (`backend/utils.py`): a missing, malformed or non-object body is `400 {"error": "Request body must be a JSON object"}` (the personas and skills routes add `"success": false`), never Flask's HTML 400/415 page or a 500. Pass `required=False` only when every field is optional: an absent body (nothing, `null`, `[]`) is then accepted as `{}`, while a malformed or non-object body is still a 400.
+
+## Model list (`GET /api/models`)
+
+The one list every client (React, legacy UI, Android, My-AI) builds its model picker from. Open to every signed-in user; never carries a key or an address.
+`tests/fixtures/models_response.json` is a concrete response that other repos copy; `backend/models/tests/test_models.py` checks the real endpoint against it.
+Load, unload and every other `/api/models/*` path are unchanged (pass-through; load and unload are admin only). OPTIONS and HEAD on the list root are answered by the list route, like GET.
+
+```json
+{"data": [{"id": "OpenAI/gpt-5", "object": "model", "provider": {"id": "<32 hex>", "name": "OpenAI", "kind": "openai"}, "model": "gpt-5",
+           "context_window": 400000, "capabilities": {"vision": true, "tools": true, "thinking": false}, "status": {"value": "available"}}]}
+```
+
+- `id` is the routing id a client sends as the chat's model: the model id itself for `llamacpp` models (stored chats keep working), `<provider name>/<model id>` for every other kind.
+  Clients treat it as an opaque string and never parse it; the server looks it up exactly. Provider names have no `/`, and a write that would make two models share an id is `409`.
+  Renaming a provider changes its models' ids, so chats that stored the old id fail with the missing-model error.
+- `provider.kind` is `llamacpp`, `openai` or `anthropic`; `model` is the id the upstream knows; `object` is always `"model"`.
+- `context_window` is the usable window in tokens, or `null` when unknown (not guessed). It is the server's registry value and is not the same as Edge AI Core's `context_length`.
+- `capabilities` always has `vision`, `tools` and `thinking` (booleans); embedding models add `embedding: true`.
+- `status.value` is `loaded`, `loading`, `unloaded` or `available`. Only `llamacpp` models can be loaded, loading or unloaded; other kinds are always `available`.
+  When the inference proxy cannot be read (logged), every `llamacpp` model is `unloaded` so the remote providers' models stay listable; treat `unloaded` as "loadable, may fail".
+- Only enabled providers and enabled models are listed, `llamacpp` first, then providers by name, models by id. A model the live llama.cpp server reports but the registry lacks is listed too under `llamacpp`
+  with its bare id and the window from the proxy config's `model_metadata` (else `null`), all capabilities false unless that metadata says so; a registry row for the same id always wins (even a disabled one, which hides it).
+- Clients ignore fields they do not know. `data[].id` and `status.value` keep their earlier meaning, so the web picker needed no change.
+
+## Providers (`/api/providers`, admin only)
+
+Reads included (`base_url` is admin data): everyone else gets `403`. A provider is `{id, name, kind, base_url, enabled, has_key, created_at, updated_at, models}`; a key is write-only and no response carries it.
+
+- `GET /api/providers`, `GET|PATCH|DELETE /api/providers/<id>`; `POST /api/providers` takes `name`, `kind`, `base_url`, optional `enabled`. `kind` is fixed after creation. At most one `llamacpp` provider exists, and the name `llamacpp` is reserved for it (`409`).
+- `PUT /api/providers/<id>/key` with `{"key": "..."}` stores the key (encrypted); `DELETE /api/providers/<id>/key` removes it. A `key` in any other body is `400`; so is any unknown field.
+- `GET|POST /api/providers/<id>/models` (`model_id`, optional `context_window` as a positive integer or `null`, `capabilities`, `enabled`); `PATCH|DELETE /api/providers/<id>/models/<model id>` (ids contain `/`; an absent field is left alone, `context_window: null` clears it, a sent `capabilities` object replaces the whole map).
+- Live llama.cpp status is always read from the inference proxy (`AI_PROXY_URL`); the `llamacpp` provider's `base_url` is informational until the engine uses it.
+- The `llamacpp` provider and its models are created once at first start from the proxy's model config and are never re-added after an admin removes or edits them.
 
 ## Workspace files: versions and running a file
 

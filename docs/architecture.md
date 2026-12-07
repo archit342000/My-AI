@@ -45,7 +45,8 @@ Protocol: `tavily_mcp` (search), `playwright_mcp` (browsing/scraping) and
 | `backend/file_system/` | Virtualized per-chat file system with versioning |
 | `backend/files/` | Uploaded-file processing and extraction |
 | `backend/inference/` | LLM and embedding API client |
-| `backend/models/` | Model lifecycle and configuration |
+| `backend/models/` | Model lifecycle and configuration; the `/api/models` list |
+| `backend/providers/` | Provider registry: key encryption, the model-list contract, the admin `/api/providers` API |
 | `backend/rag/` | Retrieval and vector store coordination |
 | `backend/task_manager/` | Background task execution |
 | `backend/auth/` | Identity providers (Cloudflare Access JWT), current user, user CLI |

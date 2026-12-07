@@ -84,3 +84,20 @@ def owner_db(user_a):
         mock.get_workspace_owner.return_value = user_a["id"]
         mock.ensure_chat_exists.return_value = user_a["id"]
         yield mock
+
+
+@pytest.fixture
+def provider_db(tmp_path):
+    """
+    A working `db` on a temporary database file (tables created by `init_db()`), for the provider registry tests.
+
+    It patches the three `DB_PATH` names the database layer reads, so the real `DATA_DIR` is never touched.
+    """
+    from backend.database import db
+    from backend.database.init_db import init_db
+    path = str(tmp_path / "providers_test.db")
+    with patch("backend.database.db_layer.DB_PATH", path), \
+         patch("backend.database.init_db.DB_PATH", path), \
+         patch("backend.database.db_wrapper.DB_PATH", path):
+        init_db()
+        yield db

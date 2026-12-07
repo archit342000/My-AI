@@ -197,3 +197,8 @@ def test_provider_key_secret_is_empty_when_unset_and_stripped_when_set(clean_env
         assert backend.config.PROVIDER_KEY_SECRET_MIN_LENGTH == 32
     finally:
         importlib.reload(backend.config)
+
+
+def test_model_list_live_timeout_is_five_seconds():
+    import backend.config
+    assert backend.config.MODEL_LIST_LIVE_TIMEOUT_SECONDS == 5

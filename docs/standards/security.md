@@ -38,7 +38,7 @@
   `backend/auth/context.py`): non-admins get `403 {"error": "Forbidden"}` with no side effect.
   - Routes: system, agent and browser settings (`/api/tools/config/*`, GET too, since they hold the git allow-list and runner limits),
     the whole logs blueprint (`/api/logs/*`, via a `before_request` using `forbid_non_admin`, so new routes are covered; it includes the
-    raw database tables), model load, unload and every non-GET `/api/models` call (reading the model list stays open), and `/legacy/*` (with `FRONTEND=legacy` the same static files are the main UI for every user, a deployment choice; the data routes behind them stay checked).
+    raw database tables), the whole providers blueprint (`/api/providers/*`, same `before_request`; keys are write-only and no response, log or list carries one), model load, unload and every non-GET `/api/models` call (reading the model list stays open; OPTIONS and HEAD on the list root are answered by the list route, like GET), and `/legacy/*` (with `FRONTEND=legacy` the same static files are the main UI for every user, a deployment choice; the data routes behind them stay checked).
   - The model pass-through never forwards the caller's identity: `Host`, `Cookie`, `Authorization` and `Cf-Access-Jwt-Assertion`
     are dropped for every method.
   - Tools: set `admin_only=True` on a `ToolSpec` that reaches host-wide state (today `git_agent`, `execute_git`, `install_packages`).
