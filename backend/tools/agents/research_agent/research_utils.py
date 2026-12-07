@@ -8,7 +8,7 @@ import time
 import httpx
 import logging
 from typing import Dict, Any, List, Optional, AsyncGenerator
-from backend.error_handling import CircuitOpenError
+from backend.error_handling import CircuitOpenError, ProviderError
 from backend.logging import log_event, log_tool_call
 from backend import config
 from .prompts import RESEARCH_VISION_PROMPT
@@ -91,6 +91,8 @@ async def _stream_research_call(
     yield {"type": "result", "data": full_text}
 
 def _is_transient_error(e):
+    if isinstance(e, ProviderError):
+        return e.retryable
     if isinstance(e, (httpx.NetworkError, httpx.TimeoutException, asyncio.TimeoutError, CircuitOpenError)):
         return True
     if isinstance(e, (json.JSONDecodeError, UnicodeDecodeError)):

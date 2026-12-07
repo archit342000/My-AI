@@ -5,18 +5,22 @@ import asyncio
 import os
 import logging
 import re
+import contextlib
 from typing import List, Dict, Any, Optional, AsyncGenerator, Union
 from functools import lru_cache
 from backend import config
 from backend.logging import log_llm_call, log_event, log_embedding_call, error_detail
 from backend.utils import merge_tool_call_deltas
+from backend.error_handling import ProviderError
+from backend.providers.routing import ChatTarget, resolve_chat_target
 
 logger = logging.getLogger(__name__)
 
 class InferenceEngine:
     """
     Client-side forwarder wrapper for LLM inference and embeddings.
-    Always routes requests directly to the standalone proxy.
+    Routes a chat's model through the provider registry: llama.cpp models (and any model the registry does not know) go to
+    the standalone proxy, models of an OpenAI-compatible provider go directly to that provider (`backend/providers/routing.py`).
     """
     
     _instance = None
@@ -69,7 +73,7 @@ class InferenceEngine:
         **params
     ) -> Dict[str, Any]:
         """
-        Runs local compression, applies client-side retries, and forwards blocking completions to the proxy.
+        Runs local compression, applies client-side retries, and forwards blocking completions to the routing target (the proxy or a registered provider).
         """
         if chat_id and not params.get("skip_compression"):
             from backend.inference.compression import check_and_trigger_compression
@@ -87,14 +91,13 @@ class InferenceEngine:
             params = params.copy()
             params.pop("skip_compression", None)
 
+        target = await self._resolve_target(model, chat_id)
         attempts = 0
         max_attempts = config.LLM_RETRY_COUNT
 
         while attempts < max_attempts:
             attempts += 1
             start_time = time.time()
-            
-            endpoint = f"{self.proxy_url}/api/models/v1/chat/completions"
 
             payload = {
                 "model": model,
@@ -109,9 +112,18 @@ class InferenceEngine:
             if chat_template_kwargs:
                 payload["chat_template_kwargs"] = chat_template_kwargs
 
+            payload = target.prepare(payload)
+
             try:
-                response = await self._request("POST", endpoint, payload, self.timeout_llm)
-                data = response.json()
+                request_kwargs = {"target": target} if target.wraps_errors else {}
+                response = await self._request("POST", target.url, payload, self.timeout_llm, **request_kwargs)
+                try:
+                    raw_data = response.json()
+                except ValueError:
+                    if not target.wraps_errors:
+                        raise
+                    raise target.unreadable_error() from None
+                data = target.parse_json(raw_data)
                 msg = data.get("choices", [{}])[0].get("message", {})
                 
                 content = msg.get("content") or ""
@@ -147,7 +159,7 @@ class InferenceEngine:
                     chat_id=chat_id, 
                     duration=time.time() - start_time, 
                     call_type="engine_blocking",
-                    timings=data.get("timings"),
+                    timings=data.get("timings") or ({"usage": target.usage} if target.usage else None),
                     tool_calls=tool_calls,
                     parsed_response=content,
                     raw_response=raw_text
@@ -155,6 +167,10 @@ class InferenceEngine:
                 
                 return data
             except Exception as e:
+                if isinstance(e, ProviderError):
+                    self._log_provider_error(e, chat_id, target)
+                    if not e.retryable:
+                        raise
                 if attempts < max_attempts:
                     log_event("inference_chat_retry_error", {"error": error_detail(e), "attempt": attempts, "chat_id": chat_id})
                     await asyncio.sleep(config.LLM_RETRY_DELAY)
@@ -171,7 +187,7 @@ class InferenceEngine:
         **params
     ) -> AsyncGenerator[str, None]:
         """
-        Runs local compression, applies client-side retries/redaction, and streams completions from the proxy.
+        Runs local compression, applies client-side retries/redaction, and streams completions from the routing target (the proxy or a registered provider).
         """
         if chat_id and not params.get("skip_compression"):
             from backend.inference.compression import check_and_trigger_compression
@@ -189,6 +205,7 @@ class InferenceEngine:
             params = params.copy()
             params.pop("skip_compression", None)
 
+        target = await self._resolve_target(model, chat_id)
         attempts = 0
         max_attempts = config.LLM_RETRY_COUNT
         
@@ -209,8 +226,8 @@ class InferenceEngine:
             sorted_tool_calls = None
             timings = None
             start_time = time.time()
-            
-            endpoint = f"{self.proxy_url}/api/models/v1/chat/completions"
+            target.usage = None
+            emitted = False
 
             payload = {
                 "model": model,
@@ -225,40 +242,52 @@ class InferenceEngine:
             if chat_template_kwargs:
                 payload["chat_template_kwargs"] = chat_template_kwargs
 
+            payload = target.prepare(payload)
+
             try:
-                headers = self._get_headers()
+                headers = target.headers
                 timeout = httpx.Timeout(self.timeout_llm, read=config.TIMEOUT_LLM_STREAM_READ)
                 
-                async with httpx.AsyncClient(timeout=timeout) as client:
-                    async with client.stream("POST", endpoint, json=payload, headers=headers) as response:
-                        response.raise_for_status()
-                        async for line in response.aiter_lines():
-                            if not line or not line.startswith("data: "):
-                                continue
-                            if line == "data: [DONE]":
-                                break
-                            try:
-                                chunk = json.loads(line[6:])
-                                raw_chunks.append(chunk)
-                                if "timings" in chunk:
-                                    timings = chunk["timings"]
-                                choices = chunk.get("choices", [])
-                                if choices:
-                                    delta = choices[0].get("delta", {})
-                                    if "content" in delta and delta["content"] is not None:
-                                        full_content += delta["content"]
-                                    if "reasoning_content" in delta and delta["reasoning_content"] is not None:
-                                        full_reasoning += delta["reasoning_content"]
-                                    if "tool_calls" in delta and delta["tool_calls"] is not None:
-                                        for tc_delta in delta["tool_calls"]:
-                                            idx = tc_delta.get("index", 0)
-                                            if idx not in tool_calls:
-                                                tool_calls[idx] = tc_delta.copy()
-                                            else:
-                                                merge_tool_call_deltas(tool_calls[idx], tc_delta)
-                            except Exception as parse_err:
-                                logger.debug("Failed to parse SSE line: %s, error: %s", line, parse_err, exc_info=True)
-                            yield line
+                try:
+                    async with httpx.AsyncClient(timeout=timeout) as client:
+                        async with client.stream("POST", target.url, json=payload, headers=headers) as response:
+                            if target.wraps_errors and response.status_code >= 300:
+                                raise target.error_for(response.status_code, await response.aread())
+                            if not target.wraps_errors:
+                                response.raise_for_status()
+                            async with contextlib.aclosing(target.lines(response)) as lines:
+                                async for line in lines:
+                                    if not line or not line.startswith("data: "):
+                                        continue
+                                    if line == "data: [DONE]":
+                                        break
+                                    try:
+                                        chunk = json.loads(line[6:])
+                                        raw_chunks.append(chunk)
+                                        if "timings" in chunk:
+                                            timings = chunk["timings"]
+                                        choices = chunk.get("choices", [])
+                                        if choices:
+                                            delta = choices[0].get("delta", {})
+                                            if "content" in delta and delta["content"] is not None:
+                                                full_content += delta["content"]
+                                            if "reasoning_content" in delta and delta["reasoning_content"] is not None:
+                                                full_reasoning += delta["reasoning_content"]
+                                            if "tool_calls" in delta and delta["tool_calls"] is not None:
+                                                for tc_delta in delta["tool_calls"]:
+                                                    idx = tc_delta.get("index", 0)
+                                                    if idx not in tool_calls:
+                                                        tool_calls[idx] = tc_delta.copy()
+                                                    else:
+                                                        merge_tool_call_deltas(tool_calls[idx], tc_delta)
+                                    except Exception as parse_err:
+                                        logger.debug("Failed to parse SSE line: %s, error: %s", line, parse_err, exc_info=True)
+                                    emitted = True
+                                    yield line
+                except (httpx.HTTPError, httpx.InvalidURL):
+                    if not target.wraps_errors:
+                        raise
+                    raise target.connection_error() from None
                 
                 sorted_tool_calls = [tool_calls[i] for i in sorted(tool_calls.keys())] if tool_calls else None
                 is_valid, repaired_tcs = self._is_generation_valid(full_content, sorted_tool_calls)
@@ -278,6 +307,12 @@ class InferenceEngine:
                 break
 
             except Exception as e:
+                if isinstance(e, ProviderError):
+                    self._log_provider_error(e, chat_id, target)
+                    if not e.retryable or attempts >= max_attempts:
+                        if emitted:
+                            yield f"data: {json.dumps({'__redact__': True, 'message': e.message})}\n\n"
+                        raise
                 if attempts < max_attempts:
                     log_event("inference_stream_retry_error", {"error": error_detail(e), "attempt": attempts, "chat_id": chat_id})
                     yield f"data: {json.dumps({'__redact__': True, 'message': 'The model did not respond. Trying again…'})}\n\n"
@@ -304,7 +339,7 @@ class InferenceEngine:
                         chat_id=chat_id, 
                         duration=time.time() - start_time, 
                         call_type="engine_stream",
-                        timings=timings,
+                        timings=timings or ({"usage": target.usage} if target.usage else None),
                         tool_calls=sorted_tool_calls,
                         parsed_response=full_content,
                         raw_response=raw_text
@@ -377,7 +412,34 @@ class InferenceEngine:
                 "model": model_name
             })
 
-    async def _request(self, method: str, url: str, payload: dict, timeout: float) -> httpx.Response:
+    async def _resolve_target(self, model: str, chat_id: Optional[str]) -> ChatTarget:
+        """The provider or proxy target for this model. A provider failure is logged and re-raised; other errors propagate."""
+        try:
+            return await resolve_chat_target(model, self.proxy_url, self._get_headers())
+        except ProviderError as e:
+            self._log_provider_error(e, chat_id)
+            raise
+
+    def _log_provider_error(self, e: ProviderError, chat_id: Optional[str], target: Optional[ChatTarget] = None):
+        """Log a provider failure: its fixed message and detail (status, allow-listed codes). Never upstream text or the key."""
+        log_event("provider_request_error", {
+            "provider": getattr(target, "provider_name", None),
+            "detail": e.detail,
+            "error": error_detail(e),
+            "retryable": e.retryable,
+            "chat_id": chat_id,
+        })
+
+    async def _request(self, method: str, url: str, payload: dict, timeout: float, *, target: Optional[ChatTarget] = None) -> httpx.Response:
+        if target is not None:
+            try:
+                async with httpx.AsyncClient(timeout=timeout) as client:
+                    response = await client.request(method, url, headers=target.headers, json=payload)
+            except (httpx.HTTPError, httpx.InvalidURL):
+                raise target.connection_error() from None
+            if response.status_code >= 300:
+                raise target.error_for(response.status_code, response.content)
+            return response
         headers = self._get_headers()
         async with httpx.AsyncClient(timeout=timeout) as client:
             kwargs = {"json": payload} if payload is not None else {}

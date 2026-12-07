@@ -37,3 +37,18 @@ def test_provider_db_is_a_temporary_database_and_leaves_data_dir_alone(provider_
     assert provider_db.get_provider(provider["id"])["name"] == "p"
     assert (tmp_path / "providers_test.db").exists()
     assert set(os.listdir(config.DATA_DIR)) == before
+
+
+def test_registry_lookup_is_a_miss_without_provider_db():
+    from backend.providers import registry
+    assert registry.resolve_routing_id("anything") is None
+    from unittest.mock import Mock
+    assert isinstance(registry.resolve_routing_id, Mock)
+
+
+def test_registry_lookup_is_real_with_provider_db(provider_db):
+    from backend.providers import registry
+    provider = provider_db.create_provider("Acme", "openai", "https://api.acme.test/v1")
+    provider_db.upsert_provider_model(provider["id"], "m1", 100, {})
+    assert registry.resolve_routing_id("Acme/m1")[1]["model_id"] == "m1"
+    assert registry.resolve_routing_id("nope") is None

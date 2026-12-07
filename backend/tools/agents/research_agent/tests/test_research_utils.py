@@ -66,6 +66,11 @@ def test_is_transient_error():
     assert _is_transient_error(ValueError("fatal error")) is False
     assert _is_transient_error(Exception("unknown")) is True
 
+def test_is_transient_error_follows_a_provider_errors_retryable_flag():
+    from backend.error_handling import ProviderError
+    assert _is_transient_error(ProviderError("OpenAI: the API key was rejected.", retryable=False)) is False
+    assert _is_transient_error(ProviderError("OpenAI: rate limit reached.", retryable=True)) is True
+
 def test_strip_invalid_citations():
     text = "Valid [1] and invalid [99]."
     valid_ids = {1}

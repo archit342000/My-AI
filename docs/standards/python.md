@@ -32,7 +32,7 @@ General rules (venv, config, `db`, logging, errors) are in `docs/standards/codin
 
 - Every call to the LLM, embeddings, search or browsing goes through `backend/error_handling.py` (retry, jitter, circuit breaker).
 - Set an explicit timeout on every network call. Never rely on the library default.
-- Read configuration and secrets only through `backend/config.py` (`get_secret`). No `os.getenv` elsewhere, no hardcoded URLs or keys.
+- Read configuration and secrets only through `backend/config.py` (`get_secret`). No `os.getenv` elsewhere, no hardcoded URLs or keys. The one stored-secret exception is the provider-key registry, read only by `backend/providers/crypto.py`.
 
 ## Errors and logging
 

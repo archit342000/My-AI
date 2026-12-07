@@ -278,6 +278,9 @@ RETRY_COUNT = int(os.getenv("RETRY_COUNT", 2))
 LLM_RETRY_COUNT = int(os.getenv("LLM_RETRY_COUNT", 3))
 LLM_RETRY_DELAY = float(os.getenv("LLM_RETRY_DELAY", 0.5))
 
+# Seconds the SSRF check waits for DNS when a provider URL is resolved (model-provider calls)
+PROVIDER_URL_CHECK_TIMEOUT_SECONDS = float(os.getenv("PROVIDER_URL_CHECK_TIMEOUT_SECONDS", 5))
+
 # =============================================================================
 # VALIDATION CONFIGURATION (TEMPORARY FOR FRONTEND OVERHAUL)
 # =============================================================================

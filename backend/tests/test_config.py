@@ -202,3 +202,20 @@ def test_provider_key_secret_is_empty_when_unset_and_stripped_when_set(clean_env
 def test_model_list_live_timeout_is_five_seconds():
     import backend.config
     assert backend.config.MODEL_LIST_LIVE_TIMEOUT_SECONDS == 5
+
+
+def test_provider_url_check_timeout_defaults_to_five_and_reads_the_environment():
+    import importlib
+    import os
+    from unittest.mock import patch
+    import backend.config
+    try:
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PROVIDER_URL_CHECK_TIMEOUT_SECONDS", None)
+            importlib.reload(backend.config)
+            assert backend.config.PROVIDER_URL_CHECK_TIMEOUT_SECONDS == 5
+        with patch.dict(os.environ, {"PROVIDER_URL_CHECK_TIMEOUT_SECONDS": "2.5"}):
+            importlib.reload(backend.config)
+            assert backend.config.PROVIDER_URL_CHECK_TIMEOUT_SECONDS == 2.5
+    finally:
+        importlib.reload(backend.config)

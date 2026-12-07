@@ -15,6 +15,21 @@ def _reset_rate_limiters():
     yield
 
 
+@pytest.fixture(autouse=True)
+def _registry_miss_unless_provider_db(request):
+    """
+    Chat routing reads the provider registry; tests that run the real engine without a database would read the real one.
+
+    Unless a test uses `provider_db`, `resolve_routing_id` is patched to a registry miss (the llama.cpp proxy path, no
+    database read). A test that wants real routing requests `provider_db`.
+    """
+    if "provider_db" in request.fixturenames:
+        yield
+        return
+    with patch("backend.providers.registry.resolve_routing_id", return_value=None):
+        yield
+
+
 @pytest.fixture
 def user_a():
     """A regular user."""

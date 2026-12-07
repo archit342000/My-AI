@@ -2,10 +2,10 @@
 
 ## Secrets
 
-- Read secrets only through `get_secret` in `backend/config.py` (Docker secret file first, then environment variable).
+- Read secrets only through `get_secret` in `backend/config.py` (Docker secret file first, then environment variable). Provider API keys are the one exception: they live encrypted in the registry and are read only by `backend/providers/crypto.py`.
 - `.env`, `.env.*` and `secrets/` are gitignored and in `.dockerignore`. Never commit keys, tokens or passwords.
 - Never log, echo or return secrets, API keys or auth tokens.
-- Model-provider API keys live only encrypted (AES-256-GCM, `v1.` token) in `providers.key_encrypted`, under the `PROVIDER_KEY_SECRET` Docker secret. Only `backend/providers/crypto.py` decrypts them; they are never returned, logged, synced or put in an exception text (errors carry fixed messages). A fetch of a provider `base_url` needs the SSRF check first.
+- Model-provider API keys live only encrypted (AES-256-GCM, `v1.` token) in `providers.key_encrypted`, under the `PROVIDER_KEY_SECRET` Docker secret. Only `backend/providers/crypto.py` decrypts them; they are never returned, logged, synced or put in an exception text (errors carry fixed messages). A provider call needs the SSRF check first (`backend/providers/url_check.py`, no opt-out), the key goes only into the `Authorization` header, and provider error text is never shown or logged. A DNS rebind between the address check and the connect is an accepted residual (the address is admin-set and redirects are not followed).
 
 ## Authentication
 

@@ -673,3 +673,31 @@ def test_an_unreadable_registry_raises_instead_of_restarting_the_numbers(mock_db
     mock_db.get_collections.return_value = [{"collection_type": "source_registry", "items": items}]
     with pytest.raises(ValueError):
         handler._load_source_registry()
+
+
+@pytest.mark.anyio
+async def test_a_provider_error_in_a_background_turn_sends_its_own_readable_message(mock_db, mock_task_manager):
+    from backend.error_handling import ProviderError
+    handler = ChatHandler("test")
+    error = ProviderError("OpenAI: the API key was rejected.")
+    with patch("backend.chat.handler.TurnHandler.handle_turn", side_effect=error), patch("backend.chat.handler.log_event"):
+        chunks = [c async for c in handler._run_background_turn(user_message={"id": 1}, model_name="m")]
+    assert chunks == ['data: {"error": "OpenAI: the API key was rejected."}\n\n']
+
+
+@pytest.mark.anyio
+async def test_a_provider_error_in_tool_execution_sends_its_own_readable_message(mock_db, mock_task_manager):
+    from backend.error_handling import ProviderError
+    handler = ChatHandler("test")
+    mock_task_manager.is_interrupted.return_value = False
+    mock_db.get_last_assistant_message.return_value = {"id": 2, "tool_calls": [{"id": "tc1", "function": {"name": "t", "arguments": "{}"}}]}
+    mock_db.get_chat.return_value = {"last_assistant_id": 2}
+
+    async def boom(*args, **kwargs):
+        raise ProviderError("OpenAI: rate limit reached. Wait a moment and try again.", retryable=True)
+        yield
+
+    handler.tool_handler.handle_tool_calls = MagicMock(side_effect=boom)
+    with patch("backend.chat.handler.log_event"):
+        chunks = [c async for c in handler._handle_tool_execution(parent_message_id=1, parent_type="main")]
+    assert chunks == ['data: {"error": "OpenAI: rate limit reached. Wait a moment and try again."}\n\n']

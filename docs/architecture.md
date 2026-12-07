@@ -9,7 +9,7 @@ a vector store, and isolated MCP tool containers behind a React chat UI (see `do
 |-------|-----------|
 | Frontend | React 19, TypeScript, Vite (`frontend/`); legacy vanilla UI kept at `/legacy/` for one release |
 | Backend | Python 3.12, Flask |
-| Inference | External llama.cpp server (OpenAI-compatible), reached through `inference_proxy` |
+| Inference | External llama.cpp server (OpenAI-compatible), reached through `inference_proxy`; models of registered OpenAI-compatible providers are called directly (`backend/providers/routing.py`) |
 | Vector DB | ChromaDB |
 | Storage | SQLite |
 
@@ -18,7 +18,7 @@ a vector store, and isolated MCP tool containers behind a React chat UI (see `do
 Inference is external. The llama.cpp server lives in a separate repository.
 
 1. This codebase contains no logic for starting, managing, or deploying the inference server.
-2. The app only consumes the inference API, via URLs and keys in `secrets/`.
+2. The app only consumes inference APIs: the llama.cpp server via URLs and keys in `secrets/`, and registered model providers via addresses and keys stored encrypted in the database.
 3. Adding inference orchestration (Docker services, model loaders, and so on) here violates the architecture.
 
 ## Request flow
@@ -44,9 +44,9 @@ Protocol: `tavily_mcp` (search), `playwright_mcp` (browsing/scraping) and
 | `backend/database/` | SQLite access layer and caching (`db`) |
 | `backend/file_system/` | Virtualized per-chat file system with versioning |
 | `backend/files/` | Uploaded-file processing and extraction |
-| `backend/inference/` | LLM and embedding API client |
+| `backend/inference/` | LLM and embedding API client; routes a chat model to llama.cpp or a provider |
 | `backend/models/` | Model lifecycle and configuration; the `/api/models` list |
-| `backend/providers/` | Provider registry: key encryption, the model-list contract, the admin `/api/providers` API |
+| `backend/providers/` | Provider registry: key encryption, the model-list contract, the admin `/api/providers` API, chat routing and the OpenAI-compatible client |
 | `backend/rag/` | Retrieval and vector store coordination |
 | `backend/task_manager/` | Background task execution |
 | `backend/auth/` | Identity providers (Cloudflare Access JWT), current user, user CLI |
@@ -64,4 +64,4 @@ Each component directory has a short `README.md` with its purpose and local cons
   (`db`, task manager, RAG managers).
 - External calls (LLM, search, browsing) go through `backend/error_handling.py`
   (retry, jitter, circuit breaker).
-- Secrets are read with `get_secret`, which works with Docker Secrets and environment variables.
+- Secrets are read with `get_secret`, which works with Docker Secrets and environment variables. Provider API keys are stored encrypted in the database and read only by `backend/providers/crypto.py`.
