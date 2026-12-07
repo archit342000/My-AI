@@ -81,8 +81,15 @@ class ChatHandler:
         if chat_metadata.get('resume_suppressed'):
             resume_needed = False
                 
+        # A fork's `forked_from` is the original's sync uuid; the browser opens chats by `id`, so resolve it here.
+        forked_from = chat_metadata.get('forked_from')
+        forked_from_id = (
+            db.get_live_chat_id_by_uuid(chat_metadata.get('user_id'), forked_from) if forked_from else None
+        )
+
         return {
             **chat_metadata,
+            "forked_from_id": forked_from_id,
             "messages": messages,
             "resume_needed": resume_needed,
             "is_running": is_running,

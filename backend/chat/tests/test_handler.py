@@ -43,6 +43,40 @@ def test_chat_handler_get_history(mock_db, mock_task_manager):
     assert history["resume_needed"] is True
     assert history["research_state"] == "none"
 
+def test_get_history_resolves_the_original_of_a_fork_to_its_rest_id(mock_db, mock_task_manager):
+    mock_db.get_woven_history.return_value = []
+    mock_db.get_chat.return_value = {"id": "fork-1", "user_id": "user-a", "forked_from": "orig-uuid"}
+    mock_task_manager.is_task_running.return_value = False
+    mock_db.get_live_chat_id_by_uuid.return_value = "orig-1"
+
+    history = ChatHandler("fork-1").get_history()
+
+    mock_db.get_live_chat_id_by_uuid.assert_called_once_with("user-a", "orig-uuid")
+    assert history["forked_from"] == "orig-uuid" and history["forked_from_id"] == "orig-1"
+
+
+def test_get_history_keeps_forked_from_but_gives_no_id_when_the_original_is_gone(mock_db, mock_task_manager):
+    mock_db.get_woven_history.return_value = []
+    mock_db.get_chat.return_value = {"id": "fork-1", "user_id": "user-a", "forked_from": "orig-uuid"}
+    mock_task_manager.is_task_running.return_value = False
+    mock_db.get_live_chat_id_by_uuid.return_value = None
+
+    history = ChatHandler("fork-1").get_history()
+
+    assert history["forked_from"] == "orig-uuid" and history["forked_from_id"] is None
+
+
+def test_get_history_of_an_ordinary_chat_has_no_origin_and_runs_no_lookup(mock_db, mock_task_manager):
+    mock_db.get_woven_history.return_value = []
+    mock_db.get_chat.return_value = {"id": "c", "user_id": "user-a", "forked_from": None}
+    mock_task_manager.is_task_running.return_value = False
+
+    history = ChatHandler("c").get_history()
+
+    mock_db.get_live_chat_id_by_uuid.assert_not_called()
+    assert history["forked_from_id"] is None
+
+
 @pytest.mark.anyio
 async def test_process_message_reattach(mock_db, mock_task_manager, mock_response_cache):
     chat_id = "test_chat"
