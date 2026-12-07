@@ -45,4 +45,4 @@
 *   **Testing:** 
     - **Local:** Specialized unit tests are located in `tests/` within this directory.
       - **Run Command:** `EMBEDDING_URL="http://mock" AI_URL="http://mock" ./venv/bin/python3 -m pytest backend/chat/tests/`
-    - **Integration:** See project-level `tests/` directory for full system integration tests.
+    - **Integration:** See project-level `tests/` directory for full system integration tests. `tests/test_gateway_acceptance.py` holds one end-to-end test per model-gateway criterion against fake providers (no live key).

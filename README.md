@@ -1,7 +1,7 @@
 # 🌌 My-AI v5.0.0
 
 
-A high-performance, Multi-Agent AI Workspace natively powered by [llama.cpp](https://github.com/ggerganov/llama.cpp) for deep autonomy and statful collaboration. My-AI seamlessly unifies specialized agents for research, autonomous web browsing, file attachments, and long-term semantic memory with a virtualized agentic file system, creating a premium chat interface running entirely on local hardware. The multi-agent orchestration offloads complex tasks to transient agents, thus preserving the context window. This allows for long conversations without the AI losing coherence. 
+A high-performance, Multi-Agent AI Workspace powered by [llama.cpp](https://github.com/ggerganov/llama.cpp) or by OpenAI-compatible and Anthropic providers (keys held on the server) for deep autonomy and statful collaboration. My-AI seamlessly unifies specialized agents for research, autonomous web browsing, file attachments, and long-term semantic memory with a virtualized agentic file system, creating a premium chat interface running entirely on local hardware. The multi-agent orchestration offloads complex tasks to transient agents, thus preserving the context window. This allows for long conversations without the AI losing coherence. 
 
 ## ✨ Core Logic & Features
 
@@ -20,7 +20,7 @@ A high-performance, Multi-Agent AI Workspace natively powered by [llama.cpp](htt
 
 ## 🛠️ Technical Specifications
 
-*   **Inference Engine**: [llama.cpp](https://github.com/ggerganov/llama.cpp) (Server Mode)
+*   **Inference Engine**: [llama.cpp](https://github.com/ggerganov/llama.cpp) (Server Mode) and, per admin-registered provider, OpenAI-compatible or Anthropic APIs (`backend/providers/README.md`)
 *   **Retrieval**: **Hybrid Search** leveraging **ChromaDB** (Vector) and **BM25** (Lexical).
 *   **Persistent Storage**: **SQLite** for conversation metadata and history.
 *   **Research Infrastructure**: 
@@ -31,7 +31,7 @@ A high-performance, Multi-Agent AI Workspace natively powered by [llama.cpp](htt
 
 ## 📋 Prerequisites
 
-*   **llama.cpp Server**: Must be running and accessible (default port `8080`).
+*   **llama.cpp Server**: Must be running and accessible (default port `8080`) for local models; providers need only an admin-entered key.
 *   **Recommended Models** (as defined in `backend/models/config.json`):
     *   **Reasoning/Chat (Main/Research)**: `NVIDIA/NVIDIA-Nemotron-3-Nano-30B-A3B-UD-Q4_K_XL`
     *   **Coding**: `Qwen/Qwen3-Coder-Next-UD-Q4_K_XL`

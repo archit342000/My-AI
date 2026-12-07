@@ -11,7 +11,7 @@
 | `files/` | User-uploaded file processing and content extraction. |
 | `inference/` | Unified interface for LLM and embedding APIs. |
 | `logging/` | Structured event auditing and performance tracking. |
-| `models/` | Model lifecycle management and configuration. |
+| `models/` | Model lifecycle pass-through, configuration, the `GET /api/models` list and the missing-model check. |
 | `providers/` | Model-provider support: encrypted API keys, the model list contract, admin API and chat routing to providers and request translation to Anthropic. |
 | `rag/` | Knowledge retrieval and vector store coordination. |
 | `task_manager/` | Asynchronous background task execution. |

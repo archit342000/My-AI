@@ -1,6 +1,6 @@
 # Architecture
 
-My-AI is a Flask application that orchestrates a local llama.cpp inference server,
+My-AI is a Flask application that orchestrates a local llama.cpp inference server or registered OpenAI-compatible and Anthropic providers,
 a vector store, and isolated MCP tool containers behind a React chat UI (see `docs/frontend.md`).
 
 ## Stack
@@ -15,7 +15,7 @@ a vector store, and isolated MCP tool containers behind a React chat UI (see `do
 
 ## Project boundaries
 
-Inference is external. The llama.cpp server lives in a separate repository.
+Inference is external. The llama.cpp server lives in a separate repository; hosted providers are third parties.
 
 1. This codebase contains no logic for starting, managing, or deploying the inference server.
 2. The app only consumes inference APIs: the llama.cpp server via URLs and keys in `secrets/`, and registered model providers via addresses and keys stored encrypted in the database.
