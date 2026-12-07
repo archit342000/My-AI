@@ -128,6 +128,11 @@ export interface ChatDetail extends ChatSummary {
   message_order_map?: string;
   /** True when a turn was interrupted and can be continued (false while one runs or after a stop). */
   resume_needed?: boolean;
+  /** Sync identity and fork origin: `forked_from` is the original's uuid, `forked_from_id` its chat id (null once it is deleted). */
+  uuid?: Nullable<string>;
+  forked_from?: Nullable<string>;
+  forked_from_id?: Nullable<string>;
+  fork_point?: Nullable<string>;
   file_system_mode?: number;
   /** The chat's own settings, as the server stores them (numbers 0/1 for flags; "None" for unset). */
   persona_id?: Nullable<string>;

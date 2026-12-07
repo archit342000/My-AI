@@ -4,7 +4,7 @@
 
 - Read secrets only through `get_secret` in `backend/config.py` (Docker secret file first, then environment variable).
 - `.env`, `.env.*` and `secrets/` are gitignored and in `.dockerignore`. Never commit keys, tokens or passwords.
-- Never log, echo or return secrets, API keys or auth tokens.
+- Never log, echo or return secrets, API keys or auth tokens. The one exception is the pairing response (`POST /api/devices`), which returns the device token and the service-token secret once, to the authenticated browser session, and is never logged; the web UI keeps it only while the pairing dialog shows it.
 
 ## Authentication
 
