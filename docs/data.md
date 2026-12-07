@@ -131,7 +131,11 @@ BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: skills.name'); END;
 
 ## Backup and restore
 
-- Back up by stopping the app (or at least pausing writes) and copying the whole `DATA_DIR`. Copying `chats.db` alone while the app
-  runs can capture an inconsistent state; use `sqlite3 chats.db ".backup <file>"` for a live copy.
+- Back up by stopping the app (or at least pausing writes) and copying the whole `DATA_DIR`: database, `files/`, `blobs/` and `chroma_db/` belong together. Copying `chats.db` alone while the app
+  runs can capture an inconsistent state; `sqlite3 chats.db ".backup <file>"` is a live copy of the database only (good for the migration test above, not a deploy backup).
 - Restore by stopping the app, replacing `DATA_DIR`, and starting it; `init_db()` migrates older databases forward.
+- A restore returns everything to backup time, including the sync state: `devices` (a device revoked after the backup works again, one paired after it is gone), `attachment_blobs` with the blob files, and `sync_changes`.
+  Note the device list before restoring; afterwards revoke again the devices that were revoked, and pair again the ones that are missing, from the browser (`docs/cloudflare-access.md`).
+- A phone whose device row survived the restore and that pulled past the backup point gets `409 cursor_invalid` on its next pull (its cursor names a log row the restored history does not have, or one with another `nonce`) and resyncs from the start in snapshot mode, dropping rows the restored history lacks and keeping its unpushed outbox (`docs/sync.md`). A phone paired after the backup gets `401` until it is paired again.
+- Tombstones and blobs are kept indefinitely (no purge or garbage collection in v1), so the database and `blobs/` only grow.
 - Log files are safe to delete or rotate; everything else is user data.

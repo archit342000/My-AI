@@ -25,7 +25,6 @@
 ## Conventions
 - The cursor is `<seq>.<check>` of the last log row sent (`"0"` from the start); the server keeps no cursor state. `seq` is global, so a cursor is valid for any user, and every query filters the caller's `user_id`: a client keeps one cursor per account and drops it when the account changes. A cursor from another database history is `409 cursor_invalid`.
 - Add a field to the wire in `wire.py` and `docs/sync-entities.md` together; `tests/test_wire.py` compares them.
-- `limit` below 1 (or not a whole number) is `400 invalid_request`; the contract only names the non-integer case. Settings and MCP definitions are pulled like any entity (their writers, web and push, log them); message `attachments` carry no `sha256` until the blob story maps them.
+- `limit` below 1 (or not a whole number) is `400 invalid_request`; the contract only names the non-integer case. Settings and MCP definitions are pulled like any entity (their writers, web and push, log them); a message's `attachments` carry the `sha256` of its blob when the file was linked at send time (`backend/files/blob_link.py`).
 - A JSON column that does not parse is a `500 server_error` (logged), never a masked value. The exception is settings and MCP definitions: `wire.SANITIZERS` blank a stored field that breaks the credential rules or does not parse (logged as `user_data_sanitized_error`), so one corrupt row cannot stop a user's sync (`docs/user-data.md`).
-- Blobs are never shared across users (a global dedupe would be an existence oracle). Blobs are not deleted with messages and there is no quota yet. `backend/files/blob_link.py` links web-uploaded files to blobs at send time.
-- Test commands: `docs/standards/testing.md`.
+- Blobs are never shared across users (a global dedupe would be an existence oracle). Blobs are not deleted with messages and there is no quota yet. - Test commands: `docs/standards/testing.md`.

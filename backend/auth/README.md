@@ -26,11 +26,7 @@ Pairing: `PUBLIC_BASE_URL` (an `https://host[:port]` origin; `http://` only for 
 *   Users live in the `users` table (`backend/database/wrapper/user_ops.py`).
 
 ## 🔎 Verifying the service-token claim
-The claim set of a Cloudflare Access service-token JWT is not verified here; `common_name` is expected, not confirmed.
-1.  Create an Access service token and a Service Auth policy on the application.
-2.  Call `https://<host>/api/me` with the `CF-Access-Client-Id` and `CF-Access-Client-Secret` headers and a valid `Authorization: Bearer` device token.
-3.  If it is refused `401`, read `auth_rejected` with `MissingServiceClaim` in the day's `*_events.jsonl` log: `claim_names` lists the claims the token carries. Set `DEVICE_ACCESS_CLAIM` to the one that identifies the token.
-4.  Optional cross-check: with `curl -i` the response sets a `CF_Authorization` cookie whose payload (the middle base64url part) lists the claims.
+The claim set of a Cloudflare Access service-token JWT is not verified; `common_name` is expected, not confirmed. The owner's procedure (the `auth_rejected` event with `MissingServiceClaim` lists `claim_names`; then set `DEVICE_ACCESS_CLAIM`) is in `docs/cloudflare-access.md`, part 4.
 
 ## 🧪 Testing
 *   `tests/test_rate_limit.py`, `tests/test_providers.py`, `tests/test_context.py`, `tests/test_cli.py`, `tests/test_devices.py`, `tests/test_router.py` (all under `backend/auth/tests/`); device auth through the app is in `tests/test_app.py`.
