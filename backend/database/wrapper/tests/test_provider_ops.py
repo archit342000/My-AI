@@ -263,3 +263,44 @@ def test_provider_rows_are_not_in_the_sync_log(db):
     assert conn.execute("SELECT COUNT(*) FROM sync_changes").fetchone()[0] == 0
     assert conn.execute("SELECT key_encrypted FROM providers WHERE id = ?", (p["id"],)).fetchone()[0] == TOKEN
     conn.close()
+
+
+# --- apply_provider_model_refresh ---
+
+def _refresh_provider(db):
+    p = _make(db)
+    db.upsert_provider_model(p["id"], "hand", 4096, {"tools": False}, enabled=False)
+    db.upsert_provider_model(p["id"], "nul", None, {"vision": True}, enabled=True)
+    return p
+
+
+def _add(model_id, window=None, enabled=False):
+    return {"model_id": model_id, "context_window": window, "capabilities": {"tools": True}, "enabled": enabled}
+
+
+def test_refresh_inserts_new_rows_and_fills_only_null_windows(db):
+    p = _refresh_provider(db)
+    added, updated = db.apply_provider_model_refresh(p["id"], [_add("new", 99), _add("hand", 1, True)],
+                                                     [("nul", 8000), ("hand", 5)])
+    assert (added, updated) == (["new"], ["nul"])
+    rows = {m["model_id"]: m for m in db.list_provider_models(p["id"])}
+    assert rows["new"]["context_window"] == 99 and rows["new"]["enabled"] is False
+    assert rows["nul"]["context_window"] == 8000 and rows["nul"]["capabilities"] == {"vision": True} and rows["nul"]["enabled"] is True
+    assert rows["hand"]["context_window"] == 4096 and rows["hand"]["enabled"] is False and rows["hand"]["capabilities"] == {"tools": False}
+    assert db.apply_provider_model_refresh(p["id"], [_add("new", 99)], [("nul", 8000)]) == ([], [])
+
+
+def test_refresh_is_all_or_nothing_and_rejects_bad_values(db):
+    p = _refresh_provider(db)
+    before = db.list_provider_models(p["id"])
+    for adds, sets in (([_add("ok"), {"model_id": "bad", "context_window": 0, "capabilities": {}, "enabled": True}], []),
+                       ([_add("ok")], [("nul", -1)]), ([_add("ok"), _add("  ")], [])):
+        with pytest.raises(ValueError):
+            db.apply_provider_model_refresh(p["id"], adds, sets)
+        assert db.list_provider_models(p["id"]) == before
+
+
+def test_refresh_for_an_unknown_provider_raises_and_writes_nothing(db):
+    with pytest.raises(ValueError, match="unknown provider"):
+        db.apply_provider_model_refresh("missing", [_add("x")], [])
+    assert db.list_provider_models() == []

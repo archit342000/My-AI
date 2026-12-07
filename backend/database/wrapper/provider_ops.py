@@ -307,6 +307,55 @@ class ProviderOpsMixin:
             raise
         return self._get_provider_model(provider_id, model_id)
 
+    def apply_provider_model_refresh(self, provider_id: str, adds: list, window_sets: list) -> tuple:
+        """
+        Apply a model refresh in one `BEGIN IMMEDIATE` transaction and return `(added ids, updated ids)`.
+
+        `adds` are dicts with `model_id`, `context_window`, `capabilities` and `enabled`; each is inserted with
+        `ON CONFLICT DO NOTHING`, so a row that exists already (an admin's, or a concurrent refresh's) is never overwritten.
+        `window_sets` are `(model_id, window)` pairs applied only where the stored window is still null. The returned lists
+        hold only rows that really changed. A bad value raises `ValueError` and nothing is written; an unknown provider
+        raises `ValueError("unknown provider")`.
+        """
+        now = time.time()
+        added, updated = [], []
+        conn = make_connection()
+        try:
+            c = conn.cursor()
+            c.execute("BEGIN IMMEDIATE")
+            try:
+                for row in adds:
+                    model_id = _valid_model_id(row["model_id"])
+                    cur = c.execute(
+                        "INSERT INTO provider_models (provider_id, model_id, context_window, capabilities, enabled, "
+                        "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(provider_id, model_id) DO NOTHING",
+                        (provider_id, model_id, _valid_context_window(row.get("context_window")),
+                         _valid_capabilities(row.get("capabilities")), 1 if row.get("enabled") else 0, now, now))
+                    if cur.rowcount > 0:
+                        added.append(model_id)
+                for model_id, window in window_sets:
+                    if _valid_context_window(window) is None:
+                        raise ValueError("context_window must be a positive integer")
+                    cur = c.execute("UPDATE provider_models SET context_window = ?, updated_at = ? "
+                                    "WHERE provider_id = ? AND model_id = ? AND context_window IS NULL",
+                                    (window, now, provider_id, _valid_model_id(model_id)))
+                    if cur.rowcount > 0:
+                        updated.append(model_id)
+                conn.commit()
+            except BaseException:
+                conn.rollback()
+                raise
+        except sqlite3.IntegrityError:
+            raise ValueError("unknown provider") from None
+        except ValueError:
+            raise
+        except Exception as e:
+            logger.error(f"ProviderOpsMixin.apply_provider_model_refresh error: {type(e).__name__}")
+            raise
+        finally:
+            conn.close()
+        return added, updated
+
     def delete_provider_model(self, provider_id: str, model_id: str) -> bool:
         """Delete one model of a provider. Returns False if there is none."""
         try:

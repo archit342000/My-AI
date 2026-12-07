@@ -289,6 +289,14 @@ LLM_RETRY_DELAY = float(os.getenv("LLM_RETRY_DELAY", 0.5))
 # Seconds the SSRF check waits for DNS when a provider URL is resolved (model-provider calls)
 PROVIDER_URL_CHECK_TIMEOUT_SECONDS = float(os.getenv("PROVIDER_URL_CHECK_TIMEOUT_SECONDS", 5))
 
+# Admin test and model-refresh calls to a provider: per-request timeout, deadline for fetching all pages, response size cap
+# in bytes, and the most pages / models one refresh accepts (more is refused and nothing is written).
+PROVIDER_PROBE_TIMEOUT_SECONDS = float(os.getenv("PROVIDER_PROBE_TIMEOUT_SECONDS", 15))
+PROVIDER_PROBE_DEADLINE_SECONDS = float(os.getenv("PROVIDER_PROBE_DEADLINE_SECONDS", 60))
+PROVIDER_PROBE_MAX_BYTES = int(os.getenv("PROVIDER_PROBE_MAX_BYTES", 5_000_000))
+PROVIDER_REFRESH_MAX_PAGES = int(os.getenv("PROVIDER_REFRESH_MAX_PAGES", 10))
+PROVIDER_REFRESH_MAX_MODELS = int(os.getenv("PROVIDER_REFRESH_MAX_MODELS", 2000))
+
 # =============================================================================
 # VALIDATION CONFIGURATION (TEMPORARY FOR FRONTEND OVERHAUL)
 # =============================================================================

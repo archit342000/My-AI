@@ -234,3 +234,21 @@ def test_anthropic_defaults_have_values_and_read_the_environment():
         assert backend.config.ANTHROPIC_DEFAULT_MAX_TOKENS == 1234
         assert backend.config.ANTHROPIC_DEFAULT_THINKING_BUDGET == 2048
     importlib.reload(backend.config)
+
+
+def test_provider_probe_constants_have_defaults_and_read_the_environment():
+    import backend.config
+    names = {"PROVIDER_PROBE_TIMEOUT_SECONDS": (15, "2.5", 2.5), "PROVIDER_PROBE_DEADLINE_SECONDS": (60, "9", 9),
+             "PROVIDER_PROBE_MAX_BYTES": (5_000_000, "1000", 1000), "PROVIDER_REFRESH_MAX_PAGES": (10, "3", 3),
+             "PROVIDER_REFRESH_MAX_MODELS": (2000, "50", 50)}
+    try:
+        for name, (default, raw, parsed) in names.items():
+            with patch.dict(os.environ, {}, clear=False):
+                os.environ.pop(name, None)
+                importlib.reload(backend.config)
+                assert getattr(backend.config, name) == default
+            with patch.dict(os.environ, {name: raw}):
+                importlib.reload(backend.config)
+                assert getattr(backend.config, name) == parsed
+    finally:
+        importlib.reload(backend.config)

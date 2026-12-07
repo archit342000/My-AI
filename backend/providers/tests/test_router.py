@@ -1,11 +1,13 @@
 """The admin `/api/providers` API: CRUD for providers and models, write-only keys, admin-only access."""
 import json
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from flask import Flask
 
+from backend.providers import probe
 from backend.providers.router import providers_bp
+from backend.providers.tests.fake_models_server import FakeModelsServer, Reply
 
 SECRET = "s" * 40
 KEY = "sk-distinctive-plaintext-key-0123456789"
@@ -225,3 +227,102 @@ def test_a_padded_duplicate_name_is_a_409_not_a_400(client):
     other = _create(client, "Other").get_json()["id"]
     assert client.patch(f"/api/providers/{other}", json={"name": " OPENAI "}).status_code == 409
     assert client.patch(f"/api/providers/{other}", json={"name": " Renamed "}).get_json()["name"] == "Renamed"
+
+
+# --- test and refresh routes ---
+
+@pytest.fixture
+def fake_provider():
+    with FakeModelsServer() as server, patch("backend.providers.routing.check_provider_url", new=AsyncMock()):
+        yield server
+
+
+def _with_fake(client, fake_provider, kind="openai", name="Acme", key=True):
+    base = fake_provider.base_url if kind == "openai" else fake_provider.root
+    pid = _create(client, name, kind=kind, base_url=base).get_json()["id"]
+    if key:
+        client.put(f"/api/providers/{pid}/key", json={"key": KEY})
+    return pid
+
+
+def test_test_route_happy_paths_and_a_refusing_provider(client, fake_provider):
+    pid = _with_fake(client, fake_provider)
+    fake_provider.enqueue(Reply(json={"data": [{"id": "a"}]}), Reply(status=401, json={"error": {"message": KEY}}))
+    ok = client.post(f"/api/providers/{pid}/test")
+    assert ok.status_code == 200 and ok.get_json() == {"ok": True, "message": "Acme accepted the request.", "model_count": 1}
+    refused = client.post(f"/api/providers/{pid}/test", json={})
+    assert refused.status_code == 200 and refused.get_json()["ok"] is False and "Acme" in refused.get_json()["message"]
+    for response in (ok, refused):
+        assert KEY not in response.get_data(as_text=True) and KEY not in str(response.headers)
+        assert fake_provider.base_url not in response.get_data(as_text=True)
+
+
+def test_test_route_anthropic_and_disabled_provider(client, fake_provider):
+    pid = _with_fake(client, fake_provider, "anthropic", "Claude")
+    client.patch(f"/api/providers/{pid}", json={"enabled": False})
+    assert client.post(f"/api/providers/{pid}/test").get_json()["ok"] is True
+
+
+def test_test_and_refresh_unknown_provider_and_bad_bodies(client, fake_provider):
+    assert client.post("/api/providers/nope/test").status_code == 404
+    assert client.post("/api/providers/nope/refresh").status_code == 404
+    pid = _with_fake(client, fake_provider)
+    for body in ({"x": 1}, {"enable_new": 1}, {"enable_new": "true"}, {"enable_new": None}, {"enable_new": True, "x": 1}):
+        assert client.post(f"/api/providers/{pid}/refresh", json=body).status_code == 400, body
+    assert client.post(f"/api/providers/{pid}/test", json={"x": 1}).status_code == 400
+    assert client.post(f"/api/providers/{pid}/refresh", data="not json").status_code == 400
+    assert client.post(f"/api/providers/{pid}/refresh", json=[1]).status_code == 400
+    assert fake_provider.requests == []
+
+
+def test_refresh_route_end_to_end_with_a_hand_edited_window(client, fake_provider):
+    pid = _with_fake(client, fake_provider)
+    fake_provider.enqueue(Reply(json={"data": [{"id": "m1"}, {"id": "org/m2", "context_window": 1000}]}),
+                          Reply(json={"data": [{"id": "m1", "context_window": 777}, {"id": "org/m2", "context_window": 5}]}))
+    first = client.post(f"/api/providers/{pid}/refresh")
+    body = first.get_json()
+    assert first.status_code == 200 and body["ok"] is True and body["added"] == ["m1", "org/m2"] and body["unchanged"] == 0
+    assert [m["enabled"] for m in body["models"]] == [False, False] and body["skipped"] == 0
+    assert client.patch(f"/api/providers/{pid}/models/m1", json={"context_window": 4096, "enabled": True}).status_code == 200
+    second = client.post(f"/api/providers/{pid}/refresh", json={"enable_new": True}).get_json()
+    assert second["added"] == [] and second["updated"] == []
+    shown = {m["model_id"]: m for m in client.get(f"/api/providers/{pid}").get_json()["models"]}
+    assert shown["m1"]["context_window"] == 4096 and shown["org/m2"]["context_window"] == 1000
+    assert KEY not in json.dumps(body) + json.dumps(second)
+
+
+def test_refresh_failure_is_200_with_ok_false_and_writes_nothing(client, fake_provider):
+    pid = _with_fake(client, fake_provider, key=False)
+    fake_provider.enqueue(Reply(status=429, json={}))
+    response = client.post(f"/api/providers/{pid}/refresh")
+    assert response.status_code == 200
+    assert response.get_json() == {"ok": False, "message": "Acme: rate limit reached. Wait a moment and try again.", "retryable": True}
+    assert client.get(f"/api/providers/{pid}/models").get_json()["models"] == []
+
+
+def test_refresh_of_llamacpp_is_a_400_and_its_test_uses_the_proxy(client, fake_provider):
+    pid = _create(client, "llamacpp", kind="llamacpp", base_url="http://proxy").get_json()["id"]
+    response = client.post(f"/api/providers/{pid}/refresh")
+    assert response.status_code == 400 and response.get_json() == {"error": "Refresh is not available for this provider type."}
+    fake_provider.enqueue(Reply(json={"data": []}))
+    with patch("backend.config.AI_PROXY_URL", fake_provider.root):
+        assert client.post(f"/api/providers/{pid}/test").get_json()["ok"] is True
+    assert [r["path"] for r in fake_provider.requests] == ["/api/models/"]
+
+
+def test_refresh_of_a_provider_deleted_meanwhile_is_404(client, fake_provider, provider_db):
+    pid = _with_fake(client, fake_provider)
+    with patch.object(probe, "refresh_models", side_effect=probe.ProviderGoneError()):
+        assert client.post(f"/api/providers/{pid}/refresh").status_code == 404
+
+
+def test_the_new_routes_are_403_for_a_user_and_call_nothing(app, login_as, user_a, provider_db):
+    pid = provider_db.create_provider("p", "openai", "https://x.test")["id"]
+    login_as(app, user_a)
+    client = app.test_client()
+    with patch("backend.providers.router.probe") as probe_mock:
+        for action in ("test", "refresh"):
+            response = client.post(f"/api/providers/{pid}/{action}", json={})
+            assert response.status_code == 403 and response.get_json() == {"error": "Forbidden"}
+        probe_mock.check_connection.assert_not_called()
+        probe_mock.refresh_models.assert_not_called()

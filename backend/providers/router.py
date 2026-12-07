@@ -4,8 +4,10 @@ Admin API for the provider registry: `/api/providers` (providers, their models a
 Every route is admin only (reads too: `base_url` is admin data). Keys are set and cleared only through
 `PUT|DELETE /api/providers/<id>/key`, so no request writes two things; a response carries `has_key`, never a key.
 Request bodies are parsed by the Pydantic models below (unknown fields are a `400`); the semantic rules (name, URL, window,
-capability values) stay in the database wrapper. Error bodies are fixed messages; detail goes to the log.
+capability values) stay in the database wrapper. `POST .../test` and `POST .../refresh` call the provider (`probe.py`); a provider
+that refuses is still `200` with `ok: false` and a fixed message. Error bodies are fixed messages; detail goes to the log.
 """
+import asyncio
 from typing import Optional
 
 from flask import Blueprint, jsonify
@@ -14,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from backend.auth.context import forbid_non_admin
 from backend.database import db
 from backend.logging.logger import error_detail, log_event
-from backend.providers import registry
+from backend.providers import probe, registry
 from backend.providers.crypto import ProviderKeyError, clear_provider_key, set_provider_key
 from backend.utils import read_json_object
 
@@ -25,6 +27,7 @@ INVALID_SETTINGS = "Invalid provider settings. Check the name, address and model
 KEY_REJECTED = "The key was rejected or key encryption is not set up."
 NOT_FOUND = "Provider not found."
 MODEL_NOT_FOUND = "Model not found."
+REFRESH_UNAVAILABLE = "Refresh is not available for this provider type."
 
 
 class _Body(BaseModel):
@@ -61,6 +64,14 @@ class PatchModelBody(_Body):
     enabled: bool = True
 
 
+class ProbeBody(_Body):
+    """The test route takes no fields."""
+
+
+class RefreshBody(_Body):
+    enable_new: bool = False
+
+
 @providers_bp.before_request
 def admin_only():
     """The registry holds provider addresses and keys: admin only, for every current and future route."""
@@ -71,9 +82,9 @@ def _error(message: str, status: int):
     return jsonify({"error": message}), status
 
 
-def _parse(body_class):
-    """The request body as a `body_class`, or `(None, error response)`."""
-    data, error = read_json_object()
+def _parse(body_class, required: bool = True):
+    """The request body as a `body_class`, or `(None, error response)`. `required=False` accepts an absent body."""
+    data, error = read_json_object(required=required)
     if error:
         return None, error
     try:
@@ -192,6 +203,35 @@ def delete_key(provider_id):
     if not clear_provider_key(provider_id):
         return _error(NOT_FOUND, 404)
     return jsonify(db.get_provider(provider_id))
+
+
+@providers_bp.route('/<provider_id>/test', methods=['POST'])
+async def test_provider(provider_id):
+    """One cheap authenticated call to the provider; always `200` for a known provider, `ok` says whether it accepted."""
+    _, error = _parse(ProbeBody, required=False)
+    if error:
+        return error
+    provider = await asyncio.to_thread(db.get_provider, provider_id)
+    if provider is None:
+        return _error(NOT_FOUND, 404)
+    return jsonify(await probe.check_connection(provider))
+
+
+@providers_bp.route('/<provider_id>/refresh', methods=['POST'])
+async def refresh_provider_models(provider_id):
+    """Fetch the provider's model list and merge it into the registry (never overwrites an admin's edits)."""
+    body, error = _parse(RefreshBody, required=False)
+    if error:
+        return error
+    provider = await asyncio.to_thread(db.get_provider, provider_id)
+    if provider is None:
+        return _error(NOT_FOUND, 404)
+    if provider["kind"] == registry.LLAMACPP_KIND:
+        return _error(REFRESH_UNAVAILABLE, 400)
+    try:
+        return jsonify(await probe.refresh_models(provider, body.enable_new))
+    except probe.ProviderGoneError:
+        return _error(NOT_FOUND, 404)
 
 
 @providers_bp.route('/<provider_id>/models', methods=['GET'])

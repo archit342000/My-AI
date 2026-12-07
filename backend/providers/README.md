@@ -13,7 +13,9 @@
 | `anthropic_errors.py` | Pure: error type and status to fixed sentences, the upstream message only classified (`prompt is too long`, `credit balance`, thinking `signature`) and dropped, `request_id` kept in the log detail. | `error_for`, `parse_error_payload` |
 | `anthropic_request.py` | Pure `to_anthropic_request()`: the engine chat payload to an Anthropic Messages request body (no network, no SDK). Raises `AnthropicRequestError` for anything not representable. | `to_anthropic_request`, `AnthropicRequestError` |
 | `url_check.py` | The SSRF check for a provider address (http(s) only, no credentials, every resolved address public), with no opt-out; local servers use kind `llamacpp`. Tests patch `backend.providers.routing.check_provider_url` instead of reaching loopback. | `check_provider_url` |
-| `router.py` | Admin-only `/api/providers` blueprint: providers, their models, and `PUT\|DELETE .../key` (keys write-only; responses carry `has_key`). Request bodies are Pydantic models that forbid unknown fields. | `providers_bp` |
+| `model_fetch.py` | Pure: parses OpenAI-compatible (`GET <base>/models`) and Anthropic (`GET /v1/models`, paged) lists into `FetchedModel`s (a window only when reported as a positive integer: `context_window`, `context_length`, `max_model_len`, or `max_input_tokens`; Anthropic reports `vision` and `thinking`, no `tools` flag), and `plan_refresh`, the merge rules. | `parse_openai_models`, `parse_anthropic_page`, `plan_refresh` |
+| `probe.py` | The only I/O of test and refresh: one `httpx` list call per page (timeout, size cap, deadline, no redirects, no retry) after the chat path's SSRF and key checks; fixed readable results; the refresh write is one transaction (`db.apply_provider_model_refresh`). | `check_connection`, `refresh_models`, `fetch_provider_models`, `apply_refresh` |
+| `router.py` | Admin-only `/api/providers` blueprint: providers, their models, `PUT\|DELETE .../key` (keys write-only; responses carry `has_key`), `POST .../test` and `POST .../refresh`. Request bodies are Pydantic models that forbid unknown fields. | `providers_bp` |
 
 ## 🧪 Testing
 | Test File | Scope |
@@ -25,13 +27,19 @@
 | `tests/test_anthropic_stream.py`, `test_anthropic_errors.py`, `test_anthropic_target.py` | Recorded event fixtures (`tests/fixtures/anthropic_stream/`), the error table, URL and headers, replay window, binding retry, stream cut. |
 | `tests/fake_anthropic.py`, `test_fake_anthropic.py`, `test_anthropic_live.py` | A threaded fake Anthropic server for the engine and pipeline tests; a live smoke test that is skipped unless `ANTHROPIC_API_KEY` is set (model from `ANTHROPIC_SMOKE_MODEL`). |
 | `tests/fake_openai.py`, `test_fake_openai.py` | A threaded fake OpenAI server used by the engine and pipeline tests. |
-| `tests/test_router.py` | CRUD, write-only keys (never in a response, log or row), unknown fields, conflicts, `403` for non-admins. |
+| `tests/test_model_fetch.py`, `test_probe.py`, `fake_models_server.py`, `test_fake_models_server.py` | Parsers and merge rules, the test and refresh calls against a threaded fake provider (requests, paging, caps, errors, no key or upstream text anywhere), the fake itself. |
+| `tests/test_router.py` | CRUD, write-only keys (never in a response, log or row), unknown fields, conflicts, `403` for non-admins, the test and refresh routes (`200` with `ok: false`, `llamacpp` refresh `400`, `404`). |
 
 *   **Run Tests:** `EMBEDDING_URL="http://mock" AI_URL="http://mock" AI_API_KEY="dummy" PYTHONPATH=. ./venv/bin/python -m pytest backend/providers/`
 
 ## 🧩 Architectural Context
 *   The database wrapper (`backend/database/wrapper/provider_ops.py`) stores and returns only the ciphertext token; this module is the only plaintext handler. `get_provider_key` is for the code that calls a provider and its result is never sent to a client.
 *   Storage layout and the lost-secret recovery: `docs/data.md`.
+
+## Test and refresh (`probe.py`)
+*   **Test:** one list call proves address, key and protocol (`anthropic`: `limit=1`). A failed test or refresh is `200` with `ok: false` and a fixed sentence; a 404 means a wrong address (the unknown-model sentence is never used for a list call). An `openai` base address includes the version path (`https://api.openai.com/v1`); an `anthropic` one is the host.
+*   **Refresh merge:** new ids are added disabled (unless `enable_new`) with the reported window (else null) and flags (`tools` true, `vision` and `thinking` false when not reported); an existing id gets a window only if stored null; capabilities and `enabled` are never touched; ids the provider stopped listing are reported as `missing`, never removed; an id whose routing id would collide is skipped.
+*   **Limits (`backend/config.py`):** `PROVIDER_PROBE_TIMEOUT_SECONDS`, `PROVIDER_PROBE_DEADLINE_SECONDS`, `PROVIDER_PROBE_MAX_BYTES`, `PROVIDER_REFRESH_MAX_PAGES`, `PROVIDER_REFRESH_MAX_MODELS`.
 
 ## Anthropic request translation (`anthropic_request.py`)
 *   **Flow:** the payload `InferenceEngine` builds after `_normalize_messages` (model without routing prefix, messages, optional parameters) goes in; a plain JSON-serializable dict comes out and the input is never mutated.

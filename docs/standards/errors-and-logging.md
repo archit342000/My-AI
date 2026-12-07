@@ -5,7 +5,7 @@
 - Raise specific exceptions (`ValueError`, `CircuitOpenError`, a project exception); avoid bare `Exception` in new code.
 - Catch only what you can handle at that layer. Otherwise log with context and re-raise. Never `except: pass`, and never return
   `None` or `[]` to hide a failure.
-- External calls (LLM, embeddings, search, browsing) use `backend/error_handling.py`: retries with jitter and a circuit breaker.
+- External calls (LLM, embeddings, search, browsing) use `backend/error_handling.py`: retries with jitter and a circuit breaker (the admin provider probe is the one exception: one call per list page, no retry or breaker). A parse failure of a provider body logs only the exception class, never `error_detail` of the exception (it can quote the input).
   Callers must handle `CircuitOpenError`.
 - Routes convert failures into the error body and status codes in `docs/standards/api.md`. Streams send `data: {"error": ...}` and end.
 - Tools return text beginning `Error`/`Failed` for expected failures so the agent can recover (`docs/tools.md`).
