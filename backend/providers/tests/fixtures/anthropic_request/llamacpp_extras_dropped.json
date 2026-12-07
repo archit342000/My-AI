@@ -1,0 +1,48 @@
+{
+  "description": "Sampling and llama.cpp controls are accepted and never sent.",
+  "request": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 1000,
+    "temperature": 0.2,
+    "top_p": 0.9,
+    "top_k": 40,
+    "min_p": 0.05,
+    "presence_penalty": 0.1,
+    "frequency_penalty": 0.1,
+    "seed": 7,
+    "stream_options": {
+      "include_usage": true
+    },
+    "tool_call_parser": "gemma4",
+    "thinking_profile": "x",
+    "skip_compression": true,
+    "chat_template_kwargs": {
+      "enable_thinking": true
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "expected": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 1000,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hi"
+          }
+        ]
+      }
+    ],
+    "thinking": {
+      "type": "adaptive",
+      "display": "summarized"
+    }
+  }
+}

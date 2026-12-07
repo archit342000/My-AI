@@ -2,9 +2,10 @@
 
 ## Secrets
 
-- Read secrets only through `get_secret` in `backend/config.py` (Docker secret file first, then environment variable).
+- Read secrets only through `get_secret` in `backend/config.py` (Docker secret file first, then environment variable). Provider API keys are the one exception: they live encrypted in the registry and are read only by `backend/providers/crypto.py`.
 - `.env`, `.env.*` and `secrets/` are gitignored and in `.dockerignore`. Never commit keys, tokens or passwords.
 - Never log, echo or return secrets, API keys or auth tokens. The one exception is the pairing response (`POST /api/devices`), which returns the device token and the service-token secret once, to the authenticated browser session, and is never logged; the web UI keeps it only while the pairing dialog shows it.
+- Model-provider API keys live only encrypted (AES-256-GCM, `v1.` token) in `providers.key_encrypted`, under the `PROVIDER_KEY_SECRET` Docker secret. Only `backend/providers/crypto.py` decrypts them; they are never returned, logged, synced or put in an exception text (errors carry fixed messages). A provider call needs the SSRF check first (`backend/providers/url_check.py`, no opt-out), the key goes only into the `Authorization` header, and provider error text is never shown or logged. The admin test and refresh calls (`backend/providers/probe.py`) follow the same rule: the SSRF check first, the key only in the provider's auth header, no redirects followed, a size cap and a deadline. A DNS rebind between the address check and the connect is an accepted residual (the address is admin-set and redirects are not followed).
 
 ## Authentication
 
@@ -46,7 +47,7 @@
   `backend/auth/context.py`): non-admins get `403 {"error": "Forbidden"}` with no side effect.
   - Routes: system, agent and browser settings (`/api/tools/config/*`, GET too, since they hold the git allow-list and runner limits),
     the whole logs blueprint (`/api/logs/*`, via a `before_request` using `forbid_non_admin`, so new routes are covered; it includes the
-    raw database tables), model load, unload and every non-GET `/api/models` call (reading the model list stays open), and `/legacy/*` (with `FRONTEND=legacy` the same static files are the main UI for every user, a deployment choice; the data routes behind them stay checked).
+    raw database tables), the whole providers blueprint (`/api/providers/*`, same `before_request`; keys are write-only and no response, log or list carries one), model load, unload and every non-GET `/api/models` call (reading the model list stays open; OPTIONS and HEAD on the list root are answered by the list route, like GET), and `/legacy/*` (with `FRONTEND=legacy` the same static files are the main UI for every user, a deployment choice; the data routes behind them stay checked).
   - The model pass-through never forwards the caller's identity: `Host`, `Cookie`, `Authorization` and `Cf-Access-Jwt-Assertion`
     are dropped for every method.
   - Tools: set `admin_only=True` on a `ToolSpec` that reaches host-wide state (today `git_agent`, `execute_git`, `install_packages`).

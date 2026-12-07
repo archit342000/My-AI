@@ -1,0 +1,11 @@
+{
+ "lines": [
+  "data: {\"id\": \"msg_01\", \"object\": \"chat.completion.chunk\", \"model\": \"claude-sonnet-5\", \"choices\": [{\"index\": 0, \"delta\": {\"tool_calls\": [{\"index\": 0, \"id\": \"toolu_X\", \"type\": \"function\", \"function\": {\"name\": \"write_file\", \"arguments\": \"\"}}]}, \"finish_reason\": null}]}",
+  "data: {\"id\": \"msg_01\", \"object\": \"chat.completion.chunk\", \"model\": \"claude-sonnet-5\", \"choices\": [{\"index\": 0, \"delta\": {\"tool_calls\": [{\"index\": 0, \"function\": {\"arguments\": \"{\\\"path\\\": \\\"a\"}}]}, \"finish_reason\": null}]}"
+ ],
+ "raises": {
+  "message": "Claude: the answer was cut off before the tool call finished. Try a shorter request.",
+  "retryable": false,
+  "detail": "stop_reason=max_tokens"
+ }
+}

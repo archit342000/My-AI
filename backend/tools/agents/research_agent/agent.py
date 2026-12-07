@@ -90,6 +90,7 @@ class ResearchAgent:
         if m.get("tool_call_id"): msg["tool_call_id"] = m["tool_call_id"]
         if m.get("name"): msg["name"] = m["name"]
         if m.get("reasoning_content"): msg["reasoning_content"] = m["reasoning_content"]
+        if m.get("anthropic_thinking"): msg["anthropic_thinking"] = m["anthropic_thinking"]
         return msg
 
     def _safe_json_loads(self, data: str, fallback: Any = None) -> Any:

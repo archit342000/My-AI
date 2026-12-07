@@ -185,12 +185,18 @@ class ArtifactOpsMixin(BaseMixin):
 
                     # Aggregate content
                     thinking_parts, content_parts, tool_calls_parts, tool_result_parts = [], [], [], []
+                    signed_blocks = []
                     for row in chunks:
                         c_type, content = row.get('chunk_type'), row.get('content') or ''
                         if c_type == 'thinking': thinking_parts.append(content)
                         elif c_type == 'content': content_parts.append(content)
                         elif c_type == 'tool_call': tool_calls_parts.append(content)
                         elif c_type == 'tool_result': tool_result_parts.append(content)
+                        elif c_type == 'anthropic_thinking':
+                            blocks = json.loads(content)  # a malformed chunk raises: the flush rolls back and returns False
+                            if not isinstance(blocks, list) or not all(isinstance(b, dict) for b in blocks):
+                                raise ValueError("anthropic_thinking chunk is not a list of blocks")
+                            signed_blocks.extend(blocks)
 
                     thinking_text = ''.join(thinking_parts).strip()
                     content_text = ''.join(content_parts).strip()
@@ -212,6 +218,7 @@ class ArtifactOpsMixin(BaseMixin):
                         except: continue
 
                     stored_tool_calls = json.dumps(list(merged_tool_calls.values())) if merged_tool_calls else None
+                    stored_thinking_blocks = json.dumps(signed_blocks) if signed_blocks else None
                     new_message_ids = []
                     last_asst_id = None
 
@@ -222,10 +229,10 @@ class ArtifactOpsMixin(BaseMixin):
                             raise sync_log.ChatDeleted(f"chat {chat_id} is deleted")
                         c.execute('''
                             INSERT INTO messages (chat_id, role, content, timestamp, model, tool_calls, parent_id, reasoning_content,
-                                                  uuid, status) 
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                                  anthropic_thinking, uuid, status) 
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ''', (chat_id, 'assistant', content_text, first_ts, model, stored_tool_calls, actual_parent_id, thinking_text,
-                              new_uuid7(), status))
+                              stored_thinking_blocks, new_uuid7(), status))
                         last_asst_id = c.lastrowid
                         new_message_ids.append(last_asst_id)
 
@@ -271,9 +278,9 @@ class ArtifactOpsMixin(BaseMixin):
                         seq = (c.fetchone()[0] or 0) + 1
 
                         c.execute('''
-                            INSERT INTO sub_agent_messages (chat_id, parent_message_id, parent_type, agent_name, sequence_order, role, content, tool_calls, model, timestamp, reasoning_content) 
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        ''', (chat_id, actual_parent_id, actual_parent_type, agent_name, seq, 'assistant', content_text, stored_tool_calls, model, first_ts, thinking_text))
+                            INSERT INTO sub_agent_messages (chat_id, parent_message_id, parent_type, agent_name, sequence_order, role, content, tool_calls, model, timestamp, reasoning_content, anthropic_thinking) 
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ''', (chat_id, actual_parent_id, actual_parent_type, agent_name, seq, 'assistant', content_text, stored_tool_calls, model, first_ts, thinking_text, stored_thinking_blocks))
 
                         for tr in tool_result_parts:
                             seq += 1

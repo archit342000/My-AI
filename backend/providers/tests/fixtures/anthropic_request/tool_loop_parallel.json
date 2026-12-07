@@ -1,0 +1,123 @@
+{
+  "description": "Two parallel calls with streaming index keys; one tool answer has empty content.",
+  "request": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 1000,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Weather in Paris and Rome?"
+      },
+      {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {
+            "id": "call_a",
+            "type": "function",
+            "function": {
+              "name": "get_weather",
+              "arguments": "{\"city\":\"Paris\"}"
+            },
+            "index": 0
+          },
+          {
+            "id": "call_b",
+            "type": "function",
+            "function": {
+              "name": "get_weather",
+              "arguments": "{\"city\":\"Rome\"}"
+            },
+            "index": 1
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "call_a",
+        "name": "get_weather",
+        "content": "Sunny"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "call_b",
+        "name": "get_weather",
+        "content": ""
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "get_weather"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 1000,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Weather in Paris and Rome?"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "call_a",
+            "name": "get_weather",
+            "input": {
+              "city": "Paris"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "call_b",
+            "name": "get_weather",
+            "input": {
+              "city": "Rome"
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "call_a",
+            "content": "Sunny"
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "call_b"
+          }
+        ]
+      }
+    ],
+    "thinking": {
+      "type": "adaptive",
+      "display": "summarized"
+    },
+    "tools": [
+      {
+        "name": "get_weather",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    ],
+    "tool_choice": {
+      "type": "auto"
+    }
+  }
+}

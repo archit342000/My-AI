@@ -53,6 +53,8 @@ class MessageOpsMixin(BaseMixin):
                     d["content"] = _parse_json_field(d.get("content"))
                     if "tool_calls" in d and d.get("tool_calls"):
                         d["tool_calls"] = _parse_json_field(d.get("tool_calls"))
+                    if d.get("anthropic_thinking"):
+                        d["anthropic_thinking"] = _parse_json_field(d["anthropic_thinking"])
                     rows.append(d)
                 return rows
             finally:
@@ -108,6 +110,8 @@ class MessageOpsMixin(BaseMixin):
                     d["content"] = _parse_json_field(d.get("content"))
                     if "tool_calls" in d and d.get("tool_calls"):
                         d["tool_calls"] = _parse_json_field(d.get("tool_calls"))
+                    if d.get("anthropic_thinking"):
+                        d["anthropic_thinking"] = _parse_json_field(d["anthropic_thinking"])
                     if d.get("attachments"):
                         d["attachments"] = _parse_json_field(d["attachments"])
                     rows.append(d)

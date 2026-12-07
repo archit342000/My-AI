@@ -67,7 +67,7 @@ A React build missing from `dist/` returns 503 with the build command.
   storage), then renders the app. A 401 shows "Your session has expired." with a Reload button (full page from the gate,
   banner from `RootLayout` for a later request); a 403 shows a toast and still throws `ApiError`.
 - **Admin gating:** the UI hides what the server refuses for a user (`useIsAdmin()`): the Logs link and page, the System link, the
-  admin-only parts of Settings (model loading, agents, runner, git agent: GitHub token and allowed git commands), the Git agent toggle
+  admin-only parts of Settings (model loading, providers, agents, runner, git agent: GitHub token and allowed git commands), the Git agent toggle
   (a user's `gitMode` stays off) and the browser portal button. This is convenience only; the server enforces it.
 
 ## Conventions
@@ -147,7 +147,7 @@ to exit, so a slower exit still ends in the refusal toast with the reply and tex
 recovers. A chat whose stop was answered a moment ago (or that has a stopped row) is not reattached to, even if the refetch still says it is running. Each repeated attempt after a stop uses one of the user's turns per minute (the server counts a request refused as "in progress"), so a repeat that fails 5 times costs 5; and a turn another tab starts during that short window is attached when the chat next refetches.
 
 Settings is a full-screen page (`features/settings/SettingsPage.tsx`; the navigation and Files panels step aside while it is open), opened with `?settings=<part>` on whatever page is
-underneath, so the chat stays mounted and its own settings are not reset (`/settings[/:section]` redirects there). Parts: Chat, Models,
+underneath, so the chat stays mounted and its own settings are not reset (`/settings[/:section]` redirects there). Parts: Chat, Models, Providers,
 Personas, Skills, Memory, Devices, Agents, System. A change saves by itself and the header's light says "Saved" (`lib/save-light.ts`); only list
 items (personas, skills, memory, agents) and the GitHub token have a Save button. Outside a chat the Chat part edits the store's `defaults`
 (`setDefaults`), so the next new chat starts from them; in an open chat it edits that chat's values. "Delete all chats" (any user, behind a
@@ -158,6 +158,9 @@ Devices (`sections/DevicesSection.tsx`) lists the caller's paired phones with Re
 result lives only in the create mutation (`useCreateDevice`: `gcTime: 0`, `reset()` on close; closing is refused while it runs); the secret rules are in
 `docs/standards/security.md`. The QR is drawn by `lib/qr.ts` (`qrcode-generator` gives the squares, one SVG path, no `innerHTML`). A forked chat's header links to its
 original (`features/chat/ForkOrigin.tsx`): `GET /api/chats/<id>` returns `forked_from_id`, the original's chat id, because `forked_from` is a sync uuid.
+Providers (admin) adds and edits providers, enables or disables them and their models, sets or removes a key, tests, refreshes models and edits each model's window and capabilities; a key is
+write-only: held only in the form's state and sent in the key request. Every write to an existing provider goes through `useProviderWrite`, which holds the provider until the
+list is read again. The model picker (`lib/model-options.ts`) groups by provider with window and capabilities; Load and Unload are llama.cpp only.
 
 The thought box is a timeline: one box per assistant turn with its entries along a line in the order they happened: thoughts as plain text, each tool call as one row that folds open (status light, plain name, what it was asked; inside, what was sent and what came back), event dividers, and a box per sub-agent run holding that agent's own entries. Built by `lib/thought-timeline.ts` from the turn's steps, drawn by `ThoughtBox`, `TimelineEntry` and `ThoughtFullView` ("Open bigger": a window with every entry open). The header says "Thinking…" with the newest event or running tool for as long as the turn streams, and "Thought process" after. Whether a box is open is kept in `state/thought-store.ts` by `chatId:ordinal` (the number of user turns up to the one it answers), so it stays open when the live reply is replaced by the saved one; deleting a turn forgets the chat's open boxes. A turn with nothing to show has no box. The retry notice is fixed text with a spinner; the server's message is not shown.
 

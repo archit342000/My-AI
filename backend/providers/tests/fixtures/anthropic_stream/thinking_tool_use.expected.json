@@ -1,0 +1,17 @@
+{
+ "lines": [
+  "data: {\"id\": \"msg_01\", \"object\": \"chat.completion.chunk\", \"model\": \"claude-sonnet-5\", \"choices\": [{\"index\": 0, \"delta\": {\"reasoning_content\": \"Need the weather.\"}, \"finish_reason\": null}]}",
+  "data: {\"id\": \"msg_01\", \"object\": \"chat.completion.chunk\", \"model\": \"claude-sonnet-5\", \"choices\": [{\"index\": 0, \"delta\": {\"anthropic_thinking\": [{\"type\": \"thinking\", \"thinking\": \"Need the weather.\", \"signature\": \"sigTOOL==\"}]}, \"finish_reason\": null}]}",
+  "data: {\"id\": \"msg_01\", \"object\": \"chat.completion.chunk\", \"model\": \"claude-sonnet-5\", \"choices\": [{\"index\": 0, \"delta\": {\"tool_calls\": [{\"index\": 0, \"id\": \"toolu_T\", \"type\": \"function\", \"function\": {\"name\": \"get_weather\", \"arguments\": \"\"}}]}, \"finish_reason\": null}]}",
+  "data: {\"id\": \"msg_01\", \"object\": \"chat.completion.chunk\", \"model\": \"claude-sonnet-5\", \"choices\": [{\"index\": 0, \"delta\": {\"tool_calls\": [{\"index\": 0, \"function\": {\"arguments\": \"{\\\"city\\\":\\\"Rome\\\"}\"}}]}, \"finish_reason\": null}]}",
+  "data: {\"id\": \"msg_01\", \"object\": \"chat.completion.chunk\", \"model\": \"claude-sonnet-5\", \"choices\": [{\"index\": 0, \"delta\": {}, \"finish_reason\": \"tool_calls\"}]}",
+  "data: [DONE]"
+ ],
+ "usage": {
+  "prompt_tokens": 25,
+  "completion_tokens": 40,
+  "total_tokens": 65,
+  "prompt_n": 25,
+  "predicted_n": 40
+ }
+}

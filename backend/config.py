@@ -28,6 +28,13 @@ ADMIN_EMAIL = get_secret("ADMIN_EMAIL", "").strip().lower()
 # Email used by the static provider; defaults to the admin.
 AUTH_STATIC_EMAIL = get_secret("AUTH_STATIC_EMAIL", "").strip().lower() or ADMIN_EMAIL
 
+# Secret that encrypts model-provider API keys at rest (backend/providers/crypto.py). It must be at least
+# PROVIDER_KEY_SECRET_MIN_LENGTH characters (the length is checked, not the strength: generate it with
+# `openssl rand -base64 32`), is checked when a key is stored or read (so the Python process starts without it while no key
+# is stored; Docker Compose still needs the secret file to exist) and must be backed up separately from DATA_DIR.
+PROVIDER_KEY_SECRET = get_secret("PROVIDER_KEY_SECRET", "").strip()
+PROVIDER_KEY_SECRET_MIN_LENGTH = 32
+
 AUTH_PROVIDERS = ("cloudflare_access", "static")
 
 # Phone pairing (docs/sync-device.md). The pairing payload carries the public base URL and the Cloudflare Access
@@ -135,6 +142,14 @@ os.makedirs(os.path.join(DATA_DIR, "logs", "general"), exist_ok=True)
 os.makedirs(os.path.join(DATA_DIR, "tasks"), exist_ok=True)
 
 # =============================================================================
+# ANTHROPIC PROVIDER (request translation defaults)
+# ANTHROPIC_DEFAULT_MAX_TOKENS: max_tokens sent when a request does not set one (the Messages API requires it).
+# ANTHROPIC_DEFAULT_THINKING_BUDGET: thinking budget for older Claude models that still take budget_tokens.
+# =============================================================================
+ANTHROPIC_DEFAULT_MAX_TOKENS = int(os.getenv("ANTHROPIC_DEFAULT_MAX_TOKENS", 32000))
+ANTHROPIC_DEFAULT_THINKING_BUDGET = int(os.getenv("ANTHROPIC_DEFAULT_THINKING_BUDGET", 8000))
+
+# =============================================================================
 # SEARCH (Tavily API)
 # =============================================================================
 # TAVILY_API_KEY is loaded from environment/secrets for documentation compliance
@@ -148,6 +163,7 @@ MAX_SEARCH_RESULTS = 5
 # =============================================================================
 TIMEOUT_LLM_ASYNC = None           # Parallel AI generation tasks
 TIMEOUT_EMBEDDING = int(os.getenv("TIMEOUT_EMBEDDING", 1800))       # Max seconds for an embedding request
+MODEL_LIST_LIVE_TIMEOUT_SECONDS = 5  # Max seconds GET /api/models waits for the inference proxy's live model status
 INFERENCE_PARALLELISM = int(os.getenv("INFERENCE_PARALLELISM", 1)) # Max concurrent LLM requests
 TIMEOUT_TAVILY_SEARCH_ASYNC = 60   # Async search
 TIMEOUT_MCP_TOOL_CALL = int(os.getenv("TIMEOUT_MCP_TOOL_CALL", 300))    # Max seconds for any MCP tool call (e.g. Playwright deep scrape)
@@ -177,13 +193,28 @@ RESEARCH_CONTENT_CHUNK_LIMIT = 15000
 # =============================================================================
 # RAG & EMBEDDINGS
 # =============================================================================
-try:
-    from backend.models import get_embedding_model
-    EMBEDDING_MODEL = get_embedding_model()
-    if not isinstance(EMBEDDING_MODEL, str):
-        EMBEDDING_MODEL = "embeddinggemma/embeddinggemma-300M-Q8_0"
-except Exception:
-    EMBEDDING_MODEL = "embeddinggemma/embeddinggemma-300M-Q8_0"
+_DEFAULT_EMBEDDING_MODEL = "embeddinggemma/embeddinggemma-300M-Q8_0"
+
+
+def __getattr__(name):
+    """
+    Resolve `EMBEDDING_MODEL` on first use (PEP 562), not at import.
+
+    It comes from the proxy's model config through `backend.models`, which imports the database layer; resolving it at
+    import made every module that only needs a constant from here (the sync and user-data validators) pull in the database.
+    """
+    if name != "EMBEDDING_MODEL":
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    try:
+        from backend.models import get_embedding_model
+        value = get_embedding_model()
+        if not isinstance(value, str):
+            value = _DEFAULT_EMBEDDING_MODEL
+    except Exception:
+        value = _DEFAULT_EMBEDDING_MODEL
+    globals()["EMBEDDING_MODEL"] = value
+    return value
+
 
 RAG_MIN_SEMANTIC_SCORE = 0.40      # Minimum cosine similarity for retrieval (post-RRF)
 RAG_FETCH_MULTIPLIER = 2           # Overfetch ratio for re-ranking
@@ -327,6 +358,17 @@ RETRY_COUNT = int(os.getenv("RETRY_COUNT", 2))
 # LLM-specific retries (for reasoning-only or malformed tool calls)
 LLM_RETRY_COUNT = int(os.getenv("LLM_RETRY_COUNT", 3))
 LLM_RETRY_DELAY = float(os.getenv("LLM_RETRY_DELAY", 0.5))
+
+# Seconds the SSRF check waits for DNS when a provider URL is resolved (model-provider calls)
+PROVIDER_URL_CHECK_TIMEOUT_SECONDS = float(os.getenv("PROVIDER_URL_CHECK_TIMEOUT_SECONDS", 5))
+
+# Admin test and model-refresh calls to a provider: per-request timeout, deadline for fetching all pages, response size cap
+# in bytes, and the most pages / models one refresh accepts (more is refused and nothing is written).
+PROVIDER_PROBE_TIMEOUT_SECONDS = float(os.getenv("PROVIDER_PROBE_TIMEOUT_SECONDS", 15))
+PROVIDER_PROBE_DEADLINE_SECONDS = float(os.getenv("PROVIDER_PROBE_DEADLINE_SECONDS", 60))
+PROVIDER_PROBE_MAX_BYTES = int(os.getenv("PROVIDER_PROBE_MAX_BYTES", 5_000_000))
+PROVIDER_REFRESH_MAX_PAGES = int(os.getenv("PROVIDER_REFRESH_MAX_PAGES", 10))
+PROVIDER_REFRESH_MAX_MODELS = int(os.getenv("PROVIDER_REFRESH_MAX_MODELS", 2000))
 
 # =============================================================================
 # VALIDATION CONFIGURATION (TEMPORARY FOR FRONTEND OVERHAUL)

@@ -1,0 +1,28 @@
+{
+  "description": "An unknown model id gets neither thinking nor effort.",
+  "request": {
+    "model": "claude-future-9",
+    "max_tokens": 1000,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "expected": {
+    "model": "claude-future-9",
+    "max_tokens": 1000,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hi"
+          }
+        ]
+      }
+    ]
+  }
+}

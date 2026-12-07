@@ -6,6 +6,7 @@ import type { IconName } from '../../components/icons/icon-paths';
 export const SETTINGS_SECTIONS = [
   { id: 'chat', label: 'Chat', icon: 'message-square', admin: false },
   { id: 'models', label: 'Models', icon: 'chip', admin: true },
+  { id: 'providers', label: 'Providers', icon: 'list', admin: true },
   { id: 'personas', label: 'Personas', icon: 'user', admin: false },
   { id: 'skills', label: 'Skills', icon: 'zap', admin: false },
   { id: 'memory', label: 'Memory', icon: 'bookmark', admin: false },

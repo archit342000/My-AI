@@ -76,6 +76,30 @@ function SelectHarness({ searchable = false }: { searchable?: boolean }) {
   );
 }
 
+describe('Select option detail', () => {
+  it('stacks the detail under the label, and keeps the old markup without it', async () => {
+    render(
+      <Select
+        aria-label="Model"
+        value="a"
+        onChange={() => undefined}
+        options={[
+          { value: 'a', label: 'Alpha', detail: '8K context · tools' },
+          { value: 'b', label: 'Beta' },
+        ]}
+      />,
+    );
+    await userEvent.click(screen.getByRole('combobox', { name: 'Model' }));
+    const listbox = screen.getByRole('listbox');
+    const alpha = within(listbox).getByRole('option', { name: /Alpha/ });
+    expect(alpha.querySelector('.ui-select__option-detail')).toHaveTextContent(
+      '8K context · tools',
+    );
+    const beta = within(listbox).getByRole('option', { name: /Beta/ });
+    expect(beta.querySelector('.ui-select__option-text')).toBeNull();
+  });
+});
+
 describe('Select', () => {
   it('opens a listbox with grouped options and selects with Enter', async () => {
     render(<SelectHarness />);

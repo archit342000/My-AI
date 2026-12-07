@@ -382,3 +382,71 @@ def test_blob_storage_path_under_data_dir(restore_config, tmp_path):
     cfg = _reload_config({"DATA_DIR": str(tmp_path)})
     assert cfg.BLOB_STORAGE_PATH == os.path.join(str(tmp_path), "blobs")
     assert os.path.isdir(cfg.BLOB_STORAGE_PATH)
+def test_provider_key_secret_is_empty_when_unset_and_stripped_when_set(clean_env):
+    import backend.config
+    try:
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PROVIDER_KEY_SECRET", None)
+            importlib.reload(backend.config)
+            assert backend.config.PROVIDER_KEY_SECRET == ""
+        with patch.dict(os.environ, {"PROVIDER_KEY_SECRET": "  " + "s" * 40 + "\n"}):
+            importlib.reload(backend.config)
+            assert backend.config.PROVIDER_KEY_SECRET == "s" * 40
+        assert backend.config.PROVIDER_KEY_SECRET_MIN_LENGTH == 32
+    finally:
+        importlib.reload(backend.config)
+
+
+def test_model_list_live_timeout_is_five_seconds():
+    import backend.config
+    assert backend.config.MODEL_LIST_LIVE_TIMEOUT_SECONDS == 5
+
+
+def test_provider_url_check_timeout_defaults_to_five_and_reads_the_environment():
+    import importlib
+    import os
+    from unittest.mock import patch
+    import backend.config
+    try:
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PROVIDER_URL_CHECK_TIMEOUT_SECONDS", None)
+            importlib.reload(backend.config)
+            assert backend.config.PROVIDER_URL_CHECK_TIMEOUT_SECONDS == 5
+        with patch.dict(os.environ, {"PROVIDER_URL_CHECK_TIMEOUT_SECONDS": "2.5"}):
+            importlib.reload(backend.config)
+            assert backend.config.PROVIDER_URL_CHECK_TIMEOUT_SECONDS == 2.5
+    finally:
+        importlib.reload(backend.config)
+
+
+def test_anthropic_defaults_have_values_and_read_the_environment():
+    import backend.config
+    with patch.dict(os.environ, {}, clear=False):
+        os.environ.pop("ANTHROPIC_DEFAULT_MAX_TOKENS", None)
+        os.environ.pop("ANTHROPIC_DEFAULT_THINKING_BUDGET", None)
+        importlib.reload(backend.config)
+        assert backend.config.ANTHROPIC_DEFAULT_MAX_TOKENS == 32000
+        assert backend.config.ANTHROPIC_DEFAULT_THINKING_BUDGET == 8000
+    with patch.dict(os.environ, {"ANTHROPIC_DEFAULT_MAX_TOKENS": "1234", "ANTHROPIC_DEFAULT_THINKING_BUDGET": "2048"}):
+        importlib.reload(backend.config)
+        assert backend.config.ANTHROPIC_DEFAULT_MAX_TOKENS == 1234
+        assert backend.config.ANTHROPIC_DEFAULT_THINKING_BUDGET == 2048
+    importlib.reload(backend.config)
+
+
+def test_provider_probe_constants_have_defaults_and_read_the_environment():
+    import backend.config
+    names = {"PROVIDER_PROBE_TIMEOUT_SECONDS": (15, "2.5", 2.5), "PROVIDER_PROBE_DEADLINE_SECONDS": (60, "9", 9),
+             "PROVIDER_PROBE_MAX_BYTES": (5_000_000, "1000", 1000), "PROVIDER_REFRESH_MAX_PAGES": (10, "3", 3),
+             "PROVIDER_REFRESH_MAX_MODELS": (2000, "50", 50)}
+    try:
+        for name, (default, raw, parsed) in names.items():
+            with patch.dict(os.environ, {}, clear=False):
+                os.environ.pop(name, None)
+                importlib.reload(backend.config)
+                assert getattr(backend.config, name) == default
+            with patch.dict(os.environ, {name: raw}):
+                importlib.reload(backend.config)
+                assert getattr(backend.config, name) == parsed
+    finally:
+        importlib.reload(backend.config)

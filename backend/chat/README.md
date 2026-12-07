@@ -33,12 +33,13 @@
     2. **Orchestration:** `ChatHandler` initiates a background task.
     3. **Execution:** `TurnHandler` wraps the turn logic, ensuring serial execution.
     4. **Inference & Tools:** `ChatHandler` streams from `InferenceEngine`. If tool calls are detected, `ToolHandler` executes them, potentially delegating to `AgentHandler` for sub-agent flows.
-    5. **Streaming:** Chunks are delivered to the client via a response cache and SSE.
+    5. **Streaming:** Chunks are delivered to the client via a response cache and SSE. A chunk with `anthropic_thinking` (the signed thinking blocks of an Anthropic model, `SSEEventType.ANTHROPIC_THINKING`) is cached and stored with the assistant row but never forwarded; `ChatHandler.get_history` removes the key from every message, sub-agent row and active-turn chunk it returns, as copies.
     6. **Edits:** `PUT /api/chats/<id>/messages/<id>` edits user messages only (403 otherwise) and merges the new text into the stored content with `merge_edited_user_content`, so images and the attachment note survive; the client then regenerates with `POST /api/chats/<id>/resume`.
 
 ## 🛠️ Usage & Conventions
 *   **Patterns:** 
     - **Delegation:** `ChatHandler` acts as a facade, delegating specific responsibilities to `ToolHandler` and `AgentHandler`.
+    - **Model check:** `_run_background_turn` calls `ensure_model_available` first, so a new turn or a resume on a missing, removed or disabled model ends with an SSE error naming it, before any turn work. Resume no longer falls back to a default model: with none known the no-model error is sent.
     - **Serial Execution:** `TurnHandler` prevents race conditions by ensuring only one assistant turn runs at a time for a given chat.
     - **Anchoring:** Messages are "woven" together using parent IDs to maintain strict hierarchy (especially for sub-agents).
 *   **Stop and delete:** `POST /<id>/stop` waits for the turn's worker to exit before rolling back and answers `stopped: true|false`. `DELETE /<id>` and `DELETE /` (clear all) stop the caller's running turns first and answer `409` without deleting when one has not ended within `TASK_STOP_WAIT_SECONDS` (contract in `docs/standards/api.md`).
@@ -46,3 +47,4 @@
     - **Local:** Specialized unit tests are located in `tests/` within this directory.
       - **Run Command:** `EMBEDDING_URL="http://mock" AI_URL="http://mock" ./venv/bin/python3 -m pytest backend/chat/tests/`
     - **Integration:** See project-level `tests/` directory for full system integration tests.
+    - **Gateway acceptance:** `tests/test_gateway_acceptance.py` holds one end-to-end test per model-gateway criterion against fake providers (no live key).

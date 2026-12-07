@@ -1,0 +1,10 @@
+{
+ "lines": [
+  "data: {\"id\": \"msg_01\", \"object\": \"chat.completion.chunk\", \"model\": \"claude-sonnet-5\", \"choices\": [{\"index\": 0, \"delta\": {\"content\": \"Partial\"}, \"finish_reason\": null}]}"
+ ],
+ "raises": {
+  "message": "Claude is unavailable right now. Try again later.",
+  "retryable": true,
+  "detail": "status=stream type=overloaded_error"
+ }
+}

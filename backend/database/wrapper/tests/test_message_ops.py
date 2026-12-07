@@ -453,3 +453,21 @@ def test_a_tombstoned_chat_refuses_edit_delete_and_clear(sdb):
     sdb.delete_message("c1", first)
     sdb.clear_messages("c1")
     assert len(log_rows()) == count
+def test_get_messages_parses_anthropic_thinking_and_keeps_a_non_json_string(temp_db):
+    db = temp_db
+    chat_id = "parse_signed"
+    db.ensure_chat_exists(chat_id, "u1")
+    from backend.database.db_layer import make_connection
+    conn = make_connection()
+    try:
+        blocks = [{"type": "thinking", "thinking": "t", "signature": "s"}]
+        conn.execute("INSERT INTO messages (chat_id, role, content, anthropic_thinking) VALUES (?, 'assistant', 'a', ?)", (chat_id, json.dumps(blocks)))
+        conn.execute("INSERT INTO messages (chat_id, role, content, anthropic_thinking) VALUES (?, 'assistant', 'b', 'garbled')", (chat_id,))
+        conn.execute("INSERT INTO messages (chat_id, role, content) VALUES (?, 'user', 'c')", (chat_id,))
+        conn.commit()
+    finally:
+        conn.close()
+    from backend.database.cache_layer import cache_layer
+    cache_layer.invalidate("messages", f"chat:{chat_id}")
+    rows = db.get_messages(chat_id)
+    assert rows[0]["anthropic_thinking"] == blocks and rows[1]["anthropic_thinking"] == "garbled" and rows[2]["anthropic_thinking"] is None

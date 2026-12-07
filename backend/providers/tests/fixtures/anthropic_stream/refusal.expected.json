@@ -1,0 +1,8 @@
+{
+ "lines": [],
+ "raises": {
+  "message": "Claude: the model declined this request.",
+  "retryable": false,
+  "detail": "stop_reason=refusal"
+ }
+}

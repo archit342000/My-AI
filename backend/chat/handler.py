@@ -15,7 +15,8 @@ from backend.database import db, response_cache
 from backend.logging import log_event, error_detail
 from backend.task_manager import task_manager
 from backend import config
-from backend.error_handling import USER_STREAM_ERROR
+from backend.error_handling import user_stream_error
+from backend.models import ensure_model_available
 
 logger = logging.getLogger(__name__)
 
@@ -43,13 +44,36 @@ class ChatHandler:
         # The chat's numbered sources: loaded by `_run_background_turn` for a main turn; sub-agents' handlers keep None
         self.source_registry = None
 
+    @staticmethod
+    def _without_anthropic_thinking(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """
+        New message dicts without the opaque `anthropic_thinking` blocks (stored rows, nested sub-agent rows and the chunks of
+        an active turn), so they never reach the client. Builds new dicts and lists: the cache returns objects by reference.
+        """
+        key = SSEEventType.ANTHROPIC_THINKING.value
+        cleaned = []
+        for message in messages:
+            if not isinstance(message, dict):
+                cleaned.append(message)
+                continue
+            item = {k: v for k, v in message.items() if k != key}
+            if isinstance(item.get("sub_agent_history"), list):
+                item["sub_agent_history"] = [
+                    {k: v for k, v in sub.items() if k != key} if isinstance(sub, dict) else sub
+                    for sub in item["sub_agent_history"]
+                ]
+            if isinstance(item.get("chunks"), list):
+                item["chunks"] = [c for c in item["chunks"] if not (isinstance(c, dict) and c.get("chunk_type") == key)]
+            cleaned.append(item)
+        return cleaned
+
     def get_history(self) -> Dict[str, Any]:
         """
         Retrieves the full message history and determines if the chat was interrupted.
         Returns: {"messages": List[Dict], "resume_needed": bool}
         """
         # Use woven history for full turn-anchored reconstruction
-        messages = db.get_woven_history(self.chat_id)
+        messages = self._without_anthropic_thinking(db.get_woven_history(self.chat_id))
         
         chat_metadata = db.get_chat(self.chat_id) or {}
         
@@ -100,7 +124,7 @@ class ChatHandler:
         self, 
         files: Optional[List[Dict]] = None, 
         user_message: Optional[Dict] = None,
-        model: str = "gpt-4o",
+        model: Optional[str] = None,
         **kwargs
     ) -> AsyncGenerator[str, None]:
         """
@@ -243,6 +267,7 @@ class ChatHandler:
         self.source_registry = self._load_source_registry()
 
         try:
+            await asyncio.to_thread(ensure_model_available, model_name)
             # Run via the TurnHandler to ensure serial execution even in background
             async for chunk in TurnHandler.handle_turn(
                 chat_id=self.chat_id,
@@ -261,7 +286,7 @@ class ChatHandler:
             logger.error(f"Terminal error in background turn for {self.chat_id}: {e}", exc_info=True)
             log_event("chat_background_turn_error", {"chat_id": self.chat_id, "error": error_detail(e)})
             # Yield error to client if they are listening
-            yield f"data: {json.dumps({'error': USER_STREAM_ERROR})}\n\n"
+            yield f"data: {json.dumps({'error': user_stream_error(e)})}\n\n"
 
     def _load_source_registry(self):
         """
@@ -579,6 +604,20 @@ class ChatHandler:
                         logger.error(f"[TOOL_DELTA] Error aggregating tool call delta: {e}. Raw content: {parsed.content}")
                     continue  # Do NOT yield raw tool_call fragments to the client.
 
+                # Signed thinking blocks are opaque replay state: cached (so a redact retry deletes them with the rest of
+                # the turn and the flush stores them) but never forwarded to the client.
+                if parsed and parsed.type == SSEEventType.ANTHROPIC_THINKING:
+                    self.cache.add_sse_chunk(
+                        chat_id=self.chat_id,
+                        parent_message_id=last_user_ptr if parent_type == "main" else agent_parent_message_id,
+                        parent_type=parent_type,
+                        chunk_index=self.chunk_index,
+                        chunk_type=parsed.type.value,
+                        content=parsed.content
+                    )
+                    self.chunk_index += 1
+                    continue
+
                 # Forward everything else (content, reasoning, etc.) to the client.
                 # INJECTION: Ensure parent_type is included in the raw JSON payload for the frontend
                 if parent_type and parent_type != "main":
@@ -853,7 +892,7 @@ class ChatHandler:
         except Exception as e:
             logger.error(f"Error executing tool calls: {e}", exc_info=True)
             log_event("chat_tool_execution_error", {"chat_id": self.chat_id, "error": error_detail(e)})
-            yield f"data: {json.dumps({'error': USER_STREAM_ERROR})}\n\n"
+            yield f"data: {json.dumps({'error': user_stream_error(e)})}\n\n"
 
     def _try_resume_pending_tools(self, last_user_ptr, agent_parent_id, parent_type):
         """
@@ -979,7 +1018,9 @@ class ChatHandler:
                 return SSEEvent(type=SSEEventType.REDACT, content=data.get("message", ""))
                 
             delta = data.get("choices", [{}])[0].get("delta", {})
-            
+
+            if delta.get("anthropic_thinking") is not None:
+                return SSEEvent(type=SSEEventType.ANTHROPIC_THINKING, content=json.dumps(delta["anthropic_thinking"]))
             if "role" in delta and delta["role"] == "event":
                 return SSEEvent(type=SSEEventType.EVENT, content=delta.get("content", ""))
             if "reasoning_content" in delta and delta["reasoning_content"] is not None:

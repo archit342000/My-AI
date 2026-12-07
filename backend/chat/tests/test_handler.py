@@ -707,3 +707,285 @@ def test_an_unreadable_registry_raises_instead_of_restarting_the_numbers(mock_db
     mock_db.get_collections.return_value = [{"collection_type": "source_registry", "items": items}]
     with pytest.raises(ValueError):
         handler._load_source_registry()
+
+
+@pytest.mark.anyio
+async def test_a_provider_error_in_a_background_turn_sends_its_own_readable_message(mock_db, mock_task_manager):
+    from backend.error_handling import ProviderError
+    handler = ChatHandler("test")
+    error = ProviderError("OpenAI: the API key was rejected.")
+    with patch("backend.chat.handler.TurnHandler.handle_turn", side_effect=error), patch("backend.chat.handler.log_event"):
+        chunks = [c async for c in handler._run_background_turn(user_message={"id": 1}, model_name="m")]
+    assert chunks == ['data: {"error": "OpenAI: the API key was rejected."}\n\n']
+
+
+@pytest.mark.anyio
+async def test_a_provider_error_in_tool_execution_sends_its_own_readable_message(mock_db, mock_task_manager):
+    from backend.error_handling import ProviderError
+    handler = ChatHandler("test")
+    mock_task_manager.is_interrupted.return_value = False
+    mock_db.get_last_assistant_message.return_value = {"id": 2, "tool_calls": [{"id": "tc1", "function": {"name": "t", "arguments": "{}"}}]}
+    mock_db.get_chat.return_value = {"last_assistant_id": 2}
+
+    async def boom(*args, **kwargs):
+        raise ProviderError("OpenAI: rate limit reached. Wait a moment and try again.", retryable=True)
+        yield
+
+    handler.tool_handler.handle_tool_calls = MagicMock(side_effect=boom)
+    with patch("backend.chat.handler.log_event"):
+        chunks = [c async for c in handler._handle_tool_execution(parent_message_id=1, parent_type="main")]
+    assert chunks == ['data: {"error": "OpenAI: rate limit reached. Wait a moment and try again."}\n\n']
+
+
+# ---- signed Anthropic thinking blocks: parse, cache without forwarding, strip on read ------------------------------
+
+SIGNED = [{"type": "thinking", "thinking": "t", "signature": "SIGNATURE-SECRET=="}]
+SIGNED_LINE = 'data: ' + json.dumps({"choices": [{"index": 0, "delta": {"anthropic_thinking": SIGNED}}]})
+
+
+def test_parse_sse_delta_returns_the_anthropic_thinking_type_with_the_json_text_and_leaves_the_others_unchanged():
+    from backend.chat.models import SSEEventType
+    handler = ChatHandler("test")
+    parsed = handler._parse_sse_delta(SIGNED_LINE)
+    assert parsed.type == SSEEventType.ANTHROPIC_THINKING and json.loads(parsed.content) == SIGNED
+    assert handler._parse_sse_delta('data: {"choices": [{"delta": {"content": "hi"}}]}').type == SSEEventType.CONTENT
+    assert handler._parse_sse_delta('data: {"choices": [{"delta": {"anthropic_thinking": null}}]}') is None
+
+
+@pytest.mark.anyio
+async def test_a_signed_block_is_cached_but_never_forwarded_and_a_redact_retry_clears_it(mock_db, mock_task_manager, mock_response_cache):
+    handler = ChatHandler("test")
+    mock_task_manager.is_interrupted.return_value = False
+
+    async def mock_stream(*args, **kwargs):
+        yield SIGNED_LINE
+        yield 'data: {"choices": [{"delta": {"content": "first"}}]}'
+        yield 'data: {"__redact__": true, "message": "retry"}'
+        yield SIGNED_LINE
+        yield 'data: {"choices": [{"delta": {"content": "second"}}]}'
+
+    mock_db.get_chat.return_value = {"id": "test"}
+    mock_db.get_messages.return_value = []
+    mock_db.flush_sse_chunks.return_value = True
+    mock_db.get_last_assistant_message.return_value = None
+    with patch.object(handler.engine, "stream", side_effect=mock_stream):
+        chunks = [c async for c in handler._run_orchestrated_stream(user_message={"id": 1}, model_name="test-model")]
+    assert not any("SIGNATURE-SECRET" in c or "anthropic_thinking" in c for c in chunks)
+    cached = [(c[1]["chunk_type"], c[1]["chunk_index"]) for c in mock_response_cache.add_sse_chunk.call_args_list]
+    assert cached == [("anthropic_thinking", 0), ("content", 1), ("anthropic_thinking", 0), ("content", 1)]
+    assert json.loads(mock_response_cache.add_sse_chunk.call_args_list[2][1]["content"]) == SIGNED
+    mock_response_cache.delete_sse_chunks.assert_called_once()
+
+
+def test_get_history_returns_copies_without_the_key_in_rows_sub_agent_rows_and_active_chunks(mock_db, mock_task_manager):
+    handler = ChatHandler("c")
+    sub = {"id": 9, "role": "assistant", "content": "s", "anthropic_thinking": SIGNED}
+    row = {"id": 1, "role": "assistant", "content": "a", "anthropic_thinking": SIGNED, "sub_agent_history": [sub]}
+    active = {"id": "sse_1", "role": "assistant_active", "chunks": [{"chunk_type": "anthropic_thinking", "content": "[]"},
+                                                                      {"chunk_type": "content", "content": "x"}]}
+    mock_db.get_woven_history.return_value = [row, active, {"role": "user", "content": "u"}]
+    mock_db.get_chat.return_value = {}
+    mock_task_manager.is_task_running.return_value = True
+    messages = handler.get_history()["messages"]
+    assert "anthropic_thinking" not in messages[0] and "anthropic_thinking" not in messages[0]["sub_agent_history"][0]
+    assert [c["chunk_type"] for c in messages[1]["chunks"]] == ["content"] and messages[2] == {"role": "user", "content": "u"}
+    assert row["anthropic_thinking"] == SIGNED and sub["anthropic_thinking"] == SIGNED and len(active["chunks"]) == 2  # inputs untouched
+
+
+# ---- a full main turn with an Anthropic provider: real engine, real database, fake Anthropic server ---------------
+
+A_SECRET = "pipeline-secret-" + "z" * 40
+A_KEY = "sk-ant-PIPELINE-key-0123456789"
+
+
+@pytest.fixture
+def anthropic_chat(provider_db):
+    """A chat on the real database whose model is a stored `anthropic` provider pointing at the fake server."""
+    from backend.database.cache_system import cache_system
+    from backend.providers.crypto import set_provider_key
+    from backend.providers.tests.fake_anthropic import FakeAnthropic
+    with FakeAnthropic() as fake, patch("backend.config.PROVIDER_KEY_SECRET", A_SECRET), \
+            patch("backend.providers.routing.check_provider_url", new=AsyncMock()), \
+            patch("backend.config.LLM_RETRY_COUNT", 3), patch("backend.config.LLM_RETRY_DELAY", 0.01), \
+            patch("backend.inference.engine.log_event"), patch("backend.inference.engine.log_llm_call"):
+        row = provider_db.create_provider("Claude", "anthropic", fake.base_url)
+        provider_db.upsert_provider_model(row["id"], "claude-sonnet-5", 200000, {})
+        set_provider_key(row["id"], A_KEY)
+        chat_id = "anthropic_turn"
+        provider_db.ensure_chat_exists(chat_id, "u1")
+        user_id = provider_db.add_message(chat_id=chat_id, role="user", content="What is the weather in Rome?")
+        provider_db.update_message_order_map(chat_id, [{"type": "message", "id": user_id}, {"type": "sse", "parent_id": user_id}])
+        cache_system.initialize_chat(chat_id, overwrite=True)
+        yield {"db": provider_db, "fake": fake, "chat_id": chat_id, "user_id": user_id}
+        cache_system.cleanup_chat(chat_id)
+
+
+def _tool_runner(handler, db, chat_id):
+    """Stands in for tool execution: stores one tool result for the last assistant message, as the real handler does."""
+    async def run(parent_message_id, parent_type, tools_disabled=False):
+        last = db.get_last_assistant_message(chat_id, parent_message_id=parent_message_id, parent_type=parent_type)
+        call = last["tool_calls"][0]
+        db.add_message(chat_id=chat_id, role="tool", content="Sunny, 24C", tool_call_id=call["id"], name=call["function"]["name"],
+                       parent_id=parent_message_id)
+        yield 'data: {"choices": [{"delta": {"tool_result": "Sunny, 24C"}}]}\n\n'
+    return run
+
+
+@pytest.mark.anyio
+async def test_a_turn_stores_the_signed_block_and_replays_it_first_after_the_tool_round(anthropic_chat):
+    from backend.providers.tests.fake_anthropic import Reply, fixture
+    fake, db, chat_id = anthropic_chat["fake"], anthropic_chat["db"], anthropic_chat["chat_id"]
+    fake.enqueue(Reply(sse=fixture("thinking_tool_use")), Reply(sse=fixture("text_only")))
+    handler = ChatHandler(chat_id)
+    handler._handle_tool_execution = _tool_runner(handler, db, chat_id)
+    chunks = [c async for c in handler._run_orchestrated_stream(user_message={"id": anthropic_chat["user_id"]}, model_name="Claude/claude-sonnet-5")]
+    text = "".join(chunks)
+    assert "Need the weather." in text and "get_weather" in text and "Hello" in text
+    assert "sigTOOL" not in text and "anthropic_thinking" not in text  # never sent to the client
+    rows = db.get_messages(chat_id)
+    assistant = next(r for r in rows if r["role"] == "assistant" and r.get("tool_calls"))
+    assert assistant["anthropic_thinking"] == [{"type": "thinking", "thinking": "Need the weather.", "signature": "sigTOOL=="}]
+    assert assistant["reasoning_content"] == "Need the weather."
+    assert len(fake.requests) == 2
+    followup = fake.requests[1]["body"]["messages"]
+    turn = next(m for m in followup if m["role"] == "assistant")
+    assert [b["type"] for b in turn["content"]] == ["thinking", "tool_use"]
+    assert turn["content"][0] == {"type": "thinking", "thinking": "Need the weather.", "signature": "sigTOOL=="}
+    assert followup[-1]["role"] == "user" and followup[-1]["content"][0]["type"] == "tool_result"
+    assert fake.requests[0]["headers"]["x-api-key"] == A_KEY
+
+
+@pytest.mark.anyio
+async def test_a_binding_400_on_the_followup_is_retried_once_without_blocks_and_the_answer_arrives(anthropic_chat):
+    from backend.providers.tests.fake_anthropic import Reply, fixture
+    fake, db, chat_id = anthropic_chat["fake"], anthropic_chat["db"], anthropic_chat["chat_id"]
+    binding = {"type": "error", "error": {"type": "invalid_request_error", "message": "Invalid `signature` in `thinking` block"}}
+    fake.enqueue(Reply(sse=fixture("thinking_tool_use")), Reply(status=400, json=binding), Reply(sse=fixture("text_only")))
+    handler = ChatHandler(chat_id)
+    handler._handle_tool_execution = _tool_runner(handler, db, chat_id)
+    chunks = [c async for c in handler._run_orchestrated_stream(user_message={"id": anthropic_chat["user_id"]}, model_name="Claude/claude-sonnet-5")]
+    assert "Hello" in "".join(chunks) and len(fake.requests) == 3
+    with_block = next(m for m in fake.requests[1]["body"]["messages"] if m["role"] == "assistant")
+    without = next(m for m in fake.requests[2]["body"]["messages"] if m["role"] == "assistant")
+    assert with_block["content"][0]["type"] == "thinking" and [b["type"] for b in without["content"]] == ["tool_use"]
+
+
+@pytest.mark.anyio
+async def test_a_thinking_block_from_a_dropped_attempt_does_not_survive_the_retry(anthropic_chat):
+    from backend.providers.tests.fake_anthropic import Reply, fixture
+    fake, db, chat_id = anthropic_chat["fake"], anthropic_chat["db"], anthropic_chat["chat_id"]
+    first_attempt = fixture("thinking_text")
+    cut_after_block = len([f for f in first_attempt.strip().split("\n\n")][:8])
+    fake.enqueue(Reply(sse=first_attempt, cut=cut_after_block - 2), Reply(sse=fixture("text_only")))
+    handler = ChatHandler(chat_id)
+    chunks = [c async for c in handler._run_orchestrated_stream(user_message={"id": anthropic_chat["user_id"]}, model_name="Claude/claude-sonnet-5")]
+    assert "Hello" in "".join(chunks) and len(fake.requests) == 2
+    assistant = next(r for r in db.get_messages(chat_id) if r["role"] == "assistant")
+    assert assistant["anthropic_thinking"] is None and assistant["content"] == "Hello, world"
+
+
+@pytest.mark.anyio
+async def test_a_sub_agent_turn_stores_the_block_on_its_row_and_replays_it_first(anthropic_chat):
+    from backend.providers.tests.fake_anthropic import Reply, fixture
+    fake, db, chat_id = anthropic_chat["fake"], anthropic_chat["db"], anthropic_chat["chat_id"]
+    parent = db.add_message(chat_id=chat_id, role="assistant", content="delegating")
+    fake.enqueue(Reply(sse=fixture("thinking_tool_use")))
+    handler = ChatHandler(chat_id)
+    stream = handler.engine.stream(messages=[{"role": "user", "content": "task"}], model="Claude/claude-sonnet-5", chat_id=chat_id,
+                                   tools=[{"type": "function", "function": {"name": "get_weather", "parameters": {"type": "object"}}}])
+    chunks = [c async for c in handler._run_orchestrated_stream(user_message=None, model_name="Claude/claude-sonnet-5", parent_type="agent_x",
+                                                               custom_stream=stream, agent_parent_message_id=parent)]
+    assert "sigTOOL" not in "".join(chunks)
+    row = db.get_messages(chat_id, parent_message_id=parent, parent_type="agent_x")[0]
+    assert row["anthropic_thinking"] == [{"type": "thinking", "thinking": "Need the weather.", "signature": "sigTOOL=="}]
+    history = [{"role": "user", "content": "task"}] + [
+        {k: v for k, v in row.items() if k in ("role", "content", "tool_calls", "anthropic_thinking") and v},
+        {"role": "tool", "tool_call_id": row["tool_calls"][0]["id"], "name": "get_weather", "content": "Sunny"}]
+    fake.enqueue(Reply(sse=fixture("text_only")))
+    [c async for c in handler.engine.stream(messages=history, model="Claude/claude-sonnet-5", chat_id=chat_id,
+                                            tools=[{"type": "function", "function": {"name": "get_weather", "parameters": {"type": "object"}}}])]
+    turn = next(m for m in fake.requests[-1]["body"]["messages"] if m["role"] == "assistant")
+    assert turn["content"][0]["type"] == "thinking" and turn["content"][1]["type"] == "tool_use"
+
+
+# -------------------------------------------------------------------------
+# The model check at the start of a turn (real check; the conftest default is a no-op)
+# -------------------------------------------------------------------------
+
+def _gone_message(name):
+    return f"The model '{name}' is no longer available: it was removed or disabled. Pick another model and try again."
+
+
+@pytest.mark.anyio
+async def test_a_turn_on_a_removed_model_sends_the_named_error_and_does_no_turn_work(mock_db, mock_task_manager, real_model_check, provider_db):
+    handler = ChatHandler("test")
+    with patch("backend.chat.handler.TurnHandler.handle_turn") as handle, patch("backend.chat.handler.log_event"), \
+            patch("backend.models._live_llamacpp_status", return_value={"other": "loaded"}):
+        chunks = [c async for c in handler._run_background_turn(user_message={"id": 1}, model_name="OpenAI/gone")]
+    assert chunks == [f'data: {json.dumps({"error": _gone_message("OpenAI/gone")})}\n\n']
+    handle.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_a_turn_with_no_model_sends_the_no_model_error(mock_db, mock_task_manager, real_model_check, provider_db):
+    handler = ChatHandler("test")
+    with patch("backend.chat.handler.TurnHandler.handle_turn") as handle, patch("backend.chat.handler.log_event"):
+        chunks = [c async for c in handler._run_background_turn(user_message={"id": 1}, model_name=None)]
+    assert chunks == ['data: {"error": "No model is selected for this chat. Pick a model and try again."}\n\n']
+    handle.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_a_turn_on_a_registered_model_reaches_the_turn_handler(mock_db, mock_task_manager, real_model_check, provider_db):
+    provider = provider_db.create_provider("OpenAI", "openai", "http://p.test")
+    provider_db.upsert_provider_model(provider["id"], "gpt-x", 1, {})
+    handler = ChatHandler("test")
+
+    async def gen(*args, **kwargs):
+        yield "chunk"
+    with patch("backend.chat.handler.TurnHandler.handle_turn", side_effect=gen) as handle:
+        chunks = [c async for c in handler._run_background_turn(user_message={"id": 1}, model_name="OpenAI/gpt-x")]
+    assert chunks == ["chunk"]
+    handle.assert_called_once()
+
+
+@pytest.mark.anyio
+async def test_a_live_only_llamacpp_model_reaches_the_turn_handler(mock_db, mock_task_manager, real_model_check, provider_db):
+    handler = ChatHandler("test")
+
+    async def gen(*args, **kwargs):
+        yield "chunk"
+    with patch("backend.chat.handler.TurnHandler.handle_turn", side_effect=gen), \
+            patch("backend.models._live_llamacpp_status", return_value={"live-only": "unloaded"}):
+        chunks = [c async for c in handler._run_background_turn(user_message={"id": 1}, model_name="live-only")]
+    assert chunks == ["chunk"]
+
+
+@pytest.mark.anyio
+async def test_an_unreadable_live_list_lets_the_turn_reach_the_llamacpp_path(mock_db, mock_task_manager, real_model_check, provider_db):
+    handler = ChatHandler("test")
+
+    async def gen(*args, **kwargs):
+        yield "chunk"
+    with patch("backend.chat.handler.TurnHandler.handle_turn", side_effect=gen) as handle, \
+            patch("backend.models._live_llamacpp_status", return_value=None):
+        chunks = [c async for c in handler._run_background_turn(user_message={"id": 1}, model_name="unlisted")]
+    assert chunks == ["chunk"]
+    handle.assert_called_once()
+
+
+@pytest.mark.anyio
+async def test_initiate_chat_without_a_model_forwards_none(mock_db, mock_task_manager, mock_response_cache):
+    handler = ChatHandler("test")
+    mock_task_manager.is_task_running.return_value = False
+    mock_task_manager.start_task = MagicMock()
+    mock_response_cache.subscribe = MagicMock(return_value=_empty_gen())
+    async for _ in handler.initiate_chat(user_message={"id": 1, "content": "hi"}):
+        pass
+    kwargs = mock_task_manager.start_task.call_args.kwargs
+    assert kwargs["model_name"] is None
+
+
+async def _empty_gen():
+    return
+    yield

@@ -35,7 +35,9 @@ from backend.auth.router import devices_bp
 from backend.sync import sync_bp
 from backend.sync.blobs_router import blobs_bp
 from backend.database.init_db import init_db
-from backend.models import get_embedding_model
+from backend.providers.crypto import check_provider_secret
+from backend.models import get_embedding_model, load_model_config
+from backend.providers.registry import seed_llamacpp_provider
 from backend.file_system import (
     FileSystemChannelManager, file_system_bp
 )
@@ -49,6 +51,7 @@ from backend.files.router import files_bp
 from backend.logging.router import logs_bp
 from backend.models import models_bp
 from backend.user_data.router import user_data_bp
+from backend.providers.router import providers_bp
 
 # _agent_callbacks moved to ChatHandler
 
@@ -70,6 +73,7 @@ app.register_blueprint(devices_bp, url_prefix='/api/devices')
 app.register_blueprint(sync_bp, url_prefix='/api/sync')
 app.register_blueprint(user_data_bp, url_prefix='/api/user')
 app.register_blueprint(blobs_bp, url_prefix='/api/sync/blobs')
+app.register_blueprint(providers_bp, url_prefix='/api/providers')
 
 from flask_sock import Sock
 import websocket as ws_client
@@ -298,7 +302,9 @@ app.config['MAX_CONTENT_LENGTH'] = 100 * 1024 * 1024
 # Initialize components with config - load models from model_loader (no fallbacks)
 config.validate_auth_config()
 init_db()
+check_provider_secret()  # stops startup when a stored provider key cannot be decrypted (no try/except on purpose)
 embedding_model = get_embedding_model()
+seed_llamacpp_provider(load_model_config())  # once, from the config get_embedding_model just cached; no try/except on purpose
 
 # Initialize RAGManager for Research and File RAG (singleton) via provider
 rag_manager = RAGProvider.get_manager(

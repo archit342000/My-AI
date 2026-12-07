@@ -18,6 +18,42 @@ def _reset_rate_limiters():
     yield
 
 
+@pytest.fixture(autouse=True)
+def _registry_miss_unless_provider_db(request):
+    """
+    Chat routing reads the provider registry; tests that run the real engine without a database would read the real one.
+
+    Unless a test uses `provider_db`, `resolve_routing_id` is patched to a registry miss (the llama.cpp proxy path, no
+    database read). A test that wants real routing requests `provider_db`.
+    """
+    if "provider_db" in request.fixturenames:
+        yield
+        return
+    with patch("backend.providers.registry.resolve_routing_id", return_value=None):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _model_check_noop_unless_real_model_check(request):
+    """
+    A chat turn checks its model before any work (`ensure_model_available`), which reads the registry and the live list.
+
+    Unless a test requests `real_model_check`, the handler's check is a no-op, so turn tests need neither a database nor
+    a proxy.
+    """
+    if "real_model_check" in request.fixturenames:
+        yield
+        return
+    with patch("backend.chat.handler.ensure_model_available"):
+        yield
+
+
+@pytest.fixture
+def real_model_check():
+    """Marker fixture: keeps the handler's real model check (see `_model_check_noop_unless_real_model_check`)."""
+    yield
+
+
 @pytest.fixture
 def user_a():
     """A regular user."""
@@ -107,3 +143,20 @@ def blob_env(tmp_path):
         wrapper = DatabaseWrapper()
         with patch("backend.sync.blobs.db", wrapper):
             yield data_dir, wrapper
+
+
+@pytest.fixture
+def provider_db(tmp_path):
+    """
+    A working `db` on a temporary database file (tables created by `init_db()`), for the provider registry tests.
+
+    It patches the three `DB_PATH` names the database layer reads, so the real `DATA_DIR` is never touched.
+    """
+    from backend.database import db
+    from backend.database.init_db import init_db
+    path = str(tmp_path / "providers_test.db")
+    with patch("backend.database.db_layer.DB_PATH", path), \
+         patch("backend.database.init_db.DB_PATH", path), \
+         patch("backend.database.db_wrapper.DB_PATH", path):
+        init_db()
+        yield db

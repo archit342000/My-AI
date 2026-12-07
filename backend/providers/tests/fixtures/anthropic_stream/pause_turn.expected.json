@@ -1,0 +1,10 @@
+{
+ "lines": [
+  "data: {\"id\": \"msg_01\", \"object\": \"chat.completion.chunk\", \"model\": \"claude-sonnet-5\", \"choices\": [{\"index\": 0, \"delta\": {\"content\": \"Searching\"}, \"finish_reason\": null}]}"
+ ],
+ "raises": {
+  "message": "Claude ended the answer in an unexpected way.",
+  "retryable": false,
+  "detail": "stop_reason=pause_turn"
+ }
+}

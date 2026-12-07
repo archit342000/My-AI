@@ -30,9 +30,9 @@ General rules (venv, config, `db`, logging, errors) are in `docs/standards/codin
 
 ## External calls
 
-- Every call to the LLM, embeddings, search or browsing goes through `backend/error_handling.py` (retry, jitter, circuit breaker).
+- Every call to the LLM, embeddings, search or browsing goes through `backend/error_handling.py` (retry, jitter, circuit breaker). The one exception is the admin provider probe (`backend/providers/probe.py`): one call per list page with an explicit timeout, no retry or breaker, size cap and deadline, so the first failure is reported at once.
 - Set an explicit timeout on every network call. Never rely on the library default.
-- Read configuration and secrets only through `backend/config.py` (`get_secret`). No `os.getenv` elsewhere, no hardcoded URLs or keys.
+- Read configuration and secrets only through `backend/config.py` (`get_secret`). No `os.getenv` elsewhere, no hardcoded URLs or keys. The one stored-secret exception is the provider-key registry, read only by `backend/providers/crypto.py`.
 
 ## Errors and logging
 

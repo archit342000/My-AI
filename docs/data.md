@@ -21,15 +21,16 @@ Mount it as a volume; losing it loses chats, files and vectors.
   with a 30 s timeout and foreign keys on.
 - Main tables: `users` (identity and role, seeded with the admin from `ADMIN_EMAIL`), `workspaces`, `chats`, `messages`, `sub_agent_messages`, `personas`, `skills`, `memories`, `files`, `collections`,
   `file_systems` (+ `file_system_versions`, `file_system_permissions`), `pending_callbacks`,
-  `system_settings`, `clipboard`, `code_execution_history`, and the sync tables below. `backend/database/init_db.py` is the authority for columns.
+  `system_settings`, `clipboard`, `code_execution_history`, the provider tables `providers` and `provider_models`, and the sync tables below. `backend/database/init_db.py` is the authority for columns.
 - Ownership: `workspaces`, `chats`, `personas`, `skills` and `memories` carry `user_id` (nullable column, no foreign key); the sync tables (`devices`, `user_settings`, `mcp_servers`, `sync_changes`, `sync_pushes`, `attachment_blobs`) carry `user_id` directly; every other table
-  inherits its owner through `chat_id` or `workspace_id` (artifact tables through `file_system_id`; `users` and `system_settings` are global). On every start `init_db()` assigns ownerless root rows to the admin and stops with an
+  inherits its owner through `chat_id` or `workspace_id` (artifact tables through `file_system_id`; `users`, `system_settings`, `providers` and `provider_models` are global). On every start `init_db()` assigns ownerless root rows to the admin and stops with an
   error when they exist and no admin is configured, or when ownerless skills share a name with another skill (rename or delete the duplicates). Skill names are unique per user among live rows (partial unique index `idx_skills_user_name_live` over `user_id IS NOT NULL AND deleted_at IS NULL`, so a tombstoned skill frees its name); triggers (`trg_skills_unowned_name`, `..._update`) also reject any skill write that would share a live name with another skill when either is ownerless (NULL owners are distinct in a unique index; the wrapper now always sets an owner, so they only guard legacy or direct writes).
 - Artifact (`file_systems`) ids are UUID4 strings. Older artifacts may still have per-owner numeric ids, which keep working.
   `init_db()` drops the legacy `file_system_counters` table (migration 14). It held only per-owner sequence numbers, no user
   data; see Migrations rule 4 below.
 - `chats.is_temporary` (integer, default 0) is 1 for a temporary chat nobody has saved: it is left out of the chat lists and removed after `TEMPORARY_CHAT_TTL_SECONDS` of inactivity, on its owner's next chat-list request; saving clears it.
 - `messages.duration_ms` and `sub_agent_messages.duration_ms` are nullable integers (milliseconds): on a `tool` row the call's run time, on a turn's last assistant row the whole turn's time (`set_turn_duration`); `NULL` on rows written before the column existed (no backfill).
+- `messages.anthropic_thinking` and `sub_agent_messages.anthropic_thinking` are nullable JSON lists of the signed thinking blocks an Anthropic model returned for that assistant message: opaque, server-only replay state (see "Signed thinking column and rollback" below); the chat read removes them.
 - `messages.attachments` is a nullable JSON list of file references (`file_id`, `name`, `size`, `mime_type`, and `sha256` when the file was linked to a sync blob at send time, see `backend/files/blob_link.py`) kept on user messages
   so attachments survive a reload and Retry. It is an additive column; `init_db()` backfills it once from existing `files` collections.
 - Sync (`docs/sync.md`): `chats`, `messages`, `skills`, `personas` and `memories` also carry `uuid` (unique UUIDv7, the sync identity; a chat whose `id` is already a UUIDv7 keeps it), `rev` (starts at 1),
@@ -38,6 +39,8 @@ Mount it as a volume; losing it loses chats, files and vectors.
   New tables: `sync_changes` (per-user change log: `seq`, `entity`, `ref`, `chat_uuid`, `rev`, `origin_device_id`, `changed_at`, random `nonce` for the cursor check), `sync_pushes` (replay log), `devices` (hashed tokens), `user_settings`, `mcp_servers`, `attachment_blobs`.
   Triggers `trg_<table>_sync_uuid` give rows written by older code a `uuid`. All are created by `_migrate_sync_schema` (step 17) and are empty or backfilled: one log row per live row, temporary chats left out.
 - Tombstones: deleting a chat, message, skill, persona or memory sets `deleted_at` and bumps `rev` instead of removing the row (a deleted chat's messages are tombstoned with their content erased and its `title` blanked; server-internal child rows are still deleted). Every read filters `deleted_at IS NULL`, so a deleted chat id answers 404 and is never reused. Every write to a synced column writes its `sync_changes` row through `backend/database/sync_log.py` in the same transaction, which also does the `rev` bump except for a message edit and a turn duration (one SQL statement each).
+- Providers (`providers`, `provider_models`, step 18): the admin-global registry of model providers (`kind` is `llamacpp`, `openai` or `anthropic`, checked by the wrapper; no `user_id`) and their models. They are server-only and never part of the sync contract (`docs/sync.md` has no provider entity). Provider keys: `providers.key_encrypted` holds only a `v1.` AES-256-GCM token made by `backend/providers/crypto.py` under the `PROVIDER_KEY_SECRET` Docker secret; reads return `has_key`, never the token or the key. Losing or changing the secret makes the stored keys unreadable and startup stops naming the providers. Back the secret up separately from `DATA_DIR`. With no secret and no stored key the app process starts normally, but Docker Compose still needs `secrets/PROVIDER_KEY_SECRET` to exist (create it before `compose up` on an upgrade); the secret must come from `openssl rand`, only its length is checked.
+- The built-in `llamacpp` provider and its models are seeded once at first start from the proxy's model config (context windows from `model_metadata`, vision from the role map; chat models are assumed to support tools, thinking is off), guarded by the `llamacpp_seeded` system setting; after that nothing is re-added, so an admin's edits and deletions (even of the provider) persist. Resetting that setting re-seeds.
 - One writer at a time. Keep transactions short and never hold one across `await` or network calls (`docs/pitfalls.md`).
 
 ## Migrations
@@ -121,6 +124,26 @@ BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: skills.name'); END;
 CREATE TRIGGER trg_skills_unowned_name_update BEFORE UPDATE OF name, user_id ON skills
 WHEN EXISTS (SELECT 1 FROM skills WHERE name = NEW.name AND id <> NEW.id AND (user_id IS NULL OR NEW.user_id IS NULL))
 BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: skills.name'); END;
+```
+
+### Provider migration and rollback
+
+Step 18 (`_migrate_provider_schema`) creates `providers` and `provider_models` with `CREATE TABLE IF NOT EXISTS`; it touches no existing table. Rollback never runs automatically: stop the app and run these statements (rolling back deletes every provider and its stored key):
+
+```sql
+DROP TABLE IF EXISTS provider_models
+DROP TABLE IF EXISTS providers
+```
+
+Recovery when `PROVIDER_KEY_SECRET` is lost (the app will not start): restore the secret, or back up `chats.db`, stop the app, run `sqlite3 DATA_DIR/chats.db "UPDATE providers SET key_encrypted = NULL"`, start it; the providers have no key (and are unusable) until the keys are entered again with `PUT /api/providers/<id>/key`. To change the secret, do the same after setting the new one.
+
+### Signed thinking column and rollback
+
+`messages.anthropic_thinking` and `sub_agent_messages.anthropic_thinking` are nullable JSON lists of the signed `thinking` and `redacted_thinking` blocks an Anthropic model returned for that assistant message (one row per model call). They are opaque server state used to replay the open tool loop: never edited, never sent to the client (the stream does not carry them and the chat read removes them), and not part of the sync contract. `NULL` for every other row. The column comes from the `message_cols` and `sub_agent_cols` lists and both migration-11 rebuild templates. Rollback never runs automatically and is only needed to remove the column (an older release ignores it); it deletes the stored blocks. Stop the app and run these statements in one transaction (`BEGIN;` before, `COMMIT;` after; SQLite 3.35 or newer):
+
+```sql
+ALTER TABLE messages DROP COLUMN anthropic_thinking
+ALTER TABLE sub_agent_messages DROP COLUMN anthropic_thinking
 ```
 
 ## Vector store

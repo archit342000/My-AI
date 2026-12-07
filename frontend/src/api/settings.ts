@@ -47,6 +47,12 @@ export const SETTINGS_STALE_MS = 60_000;
 export interface LoadedModel {
   id: string;
   status: { value: string };
+  /** Fields of the `GET /api/models` contract (`docs/standards/api.md`); the picker reads only `id` and `status`. */
+  object?: 'model';
+  provider?: { id: string; name: string; kind: 'llamacpp' | 'openai' | 'anthropic' };
+  model?: string;
+  context_window?: number | null;
+  capabilities?: { vision: boolean; tools: boolean; thinking: boolean; embedding?: boolean };
 }
 
 /** What `GET /api/tools/config/settings` returns for the admin (the GitHub token itself never is). */
@@ -150,6 +156,7 @@ export const settingsKeys = {
   skills: ['skills'] as const,
   personas: ['personas'] as const,
   models: ['models'] as const,
+  providers: ['providers'] as const,
   modelConfig: ['models', 'config'] as const,
   version: ['version'] as const,
 };

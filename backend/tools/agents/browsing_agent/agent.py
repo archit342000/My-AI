@@ -169,7 +169,7 @@ class BrowsingAgent(BaseAgent):
                         content = [{"type": "text", "text": "[Screenshot captured. Use browser_read_page and browser_get_interactive_elements to understand the page.]"}]
                         
                 msg = {"role": m["role"], "content": content}
-                for key in ("tool_calls", "tool_call_id", "name", "reasoning_content"):
+                for key in ("tool_calls", "tool_call_id", "name", "reasoning_content", "anthropic_thinking"):
                     if m.get(key):
                         msg[key] = m[key]
                 messages.append(msg)

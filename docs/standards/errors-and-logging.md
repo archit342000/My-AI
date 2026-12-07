@@ -6,7 +6,7 @@
 - One logged degradation is allowed: `backend/files/blob_link.py` catches a failed link of a web-uploaded file to a sync blob, logs `sync_blob_link_error` and sends the message without `sha256`, because a chat turn must not fail for a sync convenience.
 - Catch only what you can handle at that layer. Otherwise log with context and re-raise. Never `except: pass`, and never return
   `None` or `[]` to hide a failure.
-- External calls (LLM, embeddings, search, browsing) use `backend/error_handling.py`: retries with jitter and a circuit breaker.
+- External calls (LLM, embeddings, search, browsing) use `backend/error_handling.py`: retries with jitter and a circuit breaker (the admin provider probe is the one exception: one call per list page, no retry or breaker). A parse failure of a provider body logs only the exception class, never `error_detail` of the exception (it can quote the input).
   Callers must handle `CircuitOpenError`.
 - Routes convert failures into the error body and status codes in `docs/standards/api.md`. Streams send `data: {"error": ...}` and end.
 - Tools return text beginning `Error`/`Failed` for expected failures so the agent can recover (`docs/tools.md`).
@@ -15,7 +15,7 @@
   - one or two short sentences: say what happened, then what to do ("Could not save the file. Try again.");
   - never an exception's text, an id, a code, a path or a stack trace; send a fixed message and `log_event(..., {"error": f"{type(e).__name__}: {e}"})`;
   - one "…" character, never three dots;
-  - an exception that carries the project's own wording for people may be shown as written; it has its own class (`PathRuleError` in `backend/file_system/utils.py` for path rules), and only that class is passed through, never every `ValueError`;
+  - an exception that carries the project's own wording for people may be shown as written; it has its own class (`PathRuleError` in `backend/file_system/utils.py` for path rules, `ProviderError` in `backend/error_handling.py` for model-provider failures: fixed sentences that name the provider and never carry a key or upstream text; it also carries the no-model sentence and the missing-model sentence, which names the model the person picked, the one exception to "no ids" in user text), and only that class is passed through, never every `ValueError`;
   - the detail in `log_event` is `error_detail(e)` (`backend.logging`): type and message, cut to 300 characters;
   - tool results the model reads keep a leading `Error`/`failed` word, and new or changed ones carry no exception text either (the older file-system, preferences, git and clipboard tools still do and are being brought in line);
   - status texts that code compares against stored rows (the research resume markers, `EVENT_SYNTHESIS_START` and the literal `Synthesizing final report sections...` in `research_agent/agent.py`) keep their exact text so older runs still resume.

@@ -490,3 +490,13 @@ async def test_a_tool_level_error_from_the_playwright_server_fails_the_run(mock_
     mock_playwright_client.execute_tool.return_value = result
     with pytest.raises(RuntimeError, match="launch failed"):
         await _agent().on_start()
+
+
+def test_build_history_carries_anthropic_thinking_when_present():
+    from backend.tools.agents.browsing_agent.agent import BrowsingAgent
+    agent = object.__new__(BrowsingAgent)
+    agent.is_vision = True
+    blocks = [{"type": "thinking", "thinking": "t", "signature": "s"}]
+    out = agent.build_history([{"role": "assistant", "content": "a", "anthropic_thinking": blocks},
+                               {"role": "assistant", "content": "b", "anthropic_thinking": None}])
+    assert out[0]["anthropic_thinking"] == blocks and "anthropic_thinking" not in out[1]

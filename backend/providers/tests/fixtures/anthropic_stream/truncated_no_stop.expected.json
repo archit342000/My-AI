@@ -1,0 +1,10 @@
+{
+ "lines": [
+  "data: {\"id\": \"msg_01\", \"object\": \"chat.completion.chunk\", \"model\": \"claude-sonnet-5\", \"choices\": [{\"index\": 0, \"delta\": {\"content\": \"Never finished\"}, \"finish_reason\": null}]}"
+ ],
+ "raises": {
+  "message": "Claude: the response was interrupted. Try again.",
+  "retryable": true,
+  "detail": ""
+ }
+}

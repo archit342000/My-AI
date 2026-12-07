@@ -12,6 +12,29 @@ from typing import Optional, Dict, Any, Callable
 USER_STREAM_ERROR = "Something went wrong while answering. Try sending again."  # sent to the person when a turn fails; the detail goes to the log
 
 
+class ProviderError(Exception):
+    """
+    A model provider's failure in the project's own wording, safe to show to the person.
+
+    `message` is a fixed sentence (it names the provider, never the key, the address, a status code or upstream text) and is
+    also `str(error)`. `retryable` says whether trying again can help. `detail` is for the log only (status and allow-listed
+    codes), never shown.
+    """
+
+    def __init__(self, message: str, retryable: bool = False, detail: str = ""):
+        super().__init__(message)
+        self.message = message
+        self.retryable = retryable
+        self.detail = detail
+
+
+def user_stream_error(error: BaseException) -> str:
+    """The text sent to the person when a turn fails: a `ProviderError`'s own sentence, else the fixed generic one."""
+    if isinstance(error, ProviderError):
+        return error.message
+    return USER_STREAM_ERROR
+
+
 class CircuitOpenError(Exception):
     """Raised when the circuit breaker is open and blocking calls."""
     pass

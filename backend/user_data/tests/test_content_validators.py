@@ -86,3 +86,12 @@ def test_the_module_imports_without_the_database():
             "import backend.database")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env={**os.environ, "PYTHONPATH": "."})
     assert out.returncode == 0, out.stderr
+
+
+def test_importing_config_does_not_load_the_models_package_or_the_database_until_the_embedding_model_is_read():
+    code = ("import sys; from backend import config; "
+            "assert 'backend.models' not in sys.modules and 'backend.database' not in sys.modules; "
+            "assert isinstance(config.EMBEDDING_MODEL, str) and config.EMBEDDING_MODEL; "
+            "assert 'EMBEDDING_MODEL' in vars(config)")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env={**os.environ, "PYTHONPATH": "."})
+    assert out.returncode == 0, out.stderr

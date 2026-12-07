@@ -16,8 +16,11 @@ from backend.database.init_db import init_db
 
 # Mock heavy initialization before importing app
 with patch('backend.database.init_db.init_db'), \
+     patch('backend.providers.crypto.check_provider_secret') as mock_check_provider_secret, \
      patch('backend.config.validate_auth_config'), \
      patch('backend.models.get_embedding_model'), \
+     patch('backend.models.load_model_config', return_value={"embedding": "e"}), \
+     patch('backend.providers.registry.seed_llamacpp_provider') as mock_seed, \
      patch('backend.rag.RAGProvider.get_manager') as mock_get_manager, \
      patch('backend.task_manager.task_manager.recover_tasks'), \
      patch('backend.file_system.FileSystemChannelManager.initialize'), \
@@ -30,6 +33,28 @@ with patch('backend.database.init_db.init_db'), \
 
     import app as flask_app
     from backend import config
+    check_provider_secret_calls = mock_check_provider_secret.call_count
+    seed_calls = mock_seed.call_args_list
+
+def test_startup_checks_provider_keys_once_after_the_database_is_initialised():
+    """Startup stops (the error is not caught) when a stored provider key cannot be decrypted."""
+    assert check_provider_secret_calls == 1
+    source = open(flask_app.__file__, encoding='utf-8').read()
+    assert source.index('\ninit_db()\n') < source.index('\ncheck_provider_secret()')
+
+
+def test_startup_seeds_the_llamacpp_provider_once_from_the_cached_model_config():
+    """The seed runs once, after the database is ready and the model config is cached, and is not wrapped in a try/except."""
+    assert [call.args for call in seed_calls] == [({"embedding": "e"},)]
+    source = open(flask_app.__file__, encoding='utf-8').read()
+    assert source.index('\ncheck_provider_secret()') < source.index('\nseed_llamacpp_provider(load_model_config())')
+    assert source.index('\nembedding_model = get_embedding_model()') < source.index('\nseed_llamacpp_provider(load_model_config())')
+
+
+def test_the_providers_blueprint_is_registered_at_api_providers():
+    rules = [rule.rule for rule in flask_app.app.url_map.iter_rules() if rule.endpoint.startswith('providers.')]
+    assert rules and all(rule.startswith('/api/providers') for rule in rules)
+
 
 @pytest.fixture(autouse=True)
 def _caller_owns_the_chat():

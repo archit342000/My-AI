@@ -16,6 +16,8 @@ workflow issue. Keep each entry to the core lesson.
   (WAL-backed), and clients re-attach through `/api/chats/<chat_id>/stream`. Do not tie generation to the request lifetime.
 - **State restoration on failures:** when a turn or tool call fails, restore the previous state instead of leaving
   partial messages or half-applied tool results behind.
+- **A registry window decides compaction:** a chat on a provider model compacts at that model's `context_window`; a test
+  fixture with a tiny window starts a summary call that eats a scripted fake reply. Give test models a realistic window.
 
 ## Editing
 

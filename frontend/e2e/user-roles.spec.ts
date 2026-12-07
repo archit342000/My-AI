@@ -24,6 +24,7 @@ test('admin sees the signed-in email and the admin controls', async ({ page }) =
   await openSystemSettings(page);
   await expect(page.getByText('Code runner', { exact: true })).toBeVisible();
   await expect(parts(page).getByRole('button', { name: 'Models' })).toBeVisible();
+  await expect(parts(page).getByRole('button', { name: 'Providers' })).toBeVisible();
   await expect(parts(page).getByRole('button', { name: 'Agents' })).toBeVisible();
 });
 
@@ -35,6 +36,7 @@ test('a user sees no admin controls', async ({ page }) => {
   await openSystemSettings(page);
   await expect(page.getByText('Code runner', { exact: true })).toHaveCount(0);
   await expect(parts(page).getByRole('button', { name: 'Models' })).toHaveCount(0);
+  await expect(parts(page).getByRole('button', { name: 'Providers' })).toHaveCount(0);
   await expect(parts(page).getByRole('button', { name: 'Agents' })).toHaveCount(0);
   await expect(parts(page).getByRole('button', { name: 'Skills' })).toBeVisible();
   await page.goto('/logs');
