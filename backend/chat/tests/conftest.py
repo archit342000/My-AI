@@ -8,11 +8,13 @@ from unittest.mock import patch
 class MockServerState:
     chat_responses = []
     embeddings_responses = []
+    requests = []  # every POST the mock llama.cpp server received: {"path", "body"}
 
     @classmethod
     def reset(cls):
         cls.chat_responses = []
         cls.embeddings_responses = []
+        cls.requests = []
 
 
 class MockLlamaCppHandler(BaseHTTPRequestHandler):
@@ -24,6 +26,7 @@ class MockLlamaCppHandler(BaseHTTPRequestHandler):
         content_length = int(self.headers.get("Content-Length", 0))
         body = self.rfile.read(content_length)
         payload = json.loads(body.decode("utf-8"))
+        MockServerState.requests.append({"path": self.path, "body": payload})
 
         if self.path in ["/v1/chat/completions", "/api/models/v1/chat/completions"]:
             if MockServerState.chat_responses:
