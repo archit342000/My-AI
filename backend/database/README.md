@@ -15,6 +15,7 @@
 | `db_layer.py` | Low-level SQLite connection management. | `make_connection`, `DB_PATH` |
 | `db_wrapper.py` | Unified modular database wrapper using mixin composition. | `DatabaseWrapper` |
 | `init_db.py` | Schema initialization, table creation, and data migrations. | `init_db`, `_assign_owners`, `_create_indexes` (the only place indexes are defined; re-run after table rebuilds) |
+| `sync_log.py` | Bumps `rev` / `history_rev` for field writes and tombstones, stamps `field_ts` and writes `sync_changes` (message edit and duration bump their own row with one SQL statement, then log it here), inside the write's own transaction (no commit of its own). | `snapshot`, `finish`, `tombstone`, `tombstone_messages`, `bump_history`, `log_messages`, `DuplicateMessageUuid` |
 | `uuid7.py` | UUIDv7 identity helpers (the sync identity of a row). | `new_uuid7`, `is_uuid7` |
 
 ## 🧩 Architectural Context
@@ -33,6 +34,7 @@
     - **Mixin Composition:** `DatabaseWrapper` inherits from multiple specialized classes (e.g., `ChatOpsMixin`, `MessageOpsMixin`) to keep the codebase modular and manageable.
     - **Cache-Aside:** High-volume data is read from the cache first, falling back to the database on a miss.
     - **Thread Safety:** Uses a hierarchy of locks (Global -> Table -> Row) to ensure consistency in a multi-threaded environment.
+*   **Sync bookkeeping:** every wrapper write to `chats`, `messages`, `skills`, `personas` or `memories` runs in `BEGIN IMMEDIATE` and calls `sync_log` before `COMMIT`: a changed synced column bumps `rev` and stamps `field_ts` (diff-based, so internal columns such as `timestamp` or pointers log nothing); deletes are tombstones (`deleted_at`), never `DELETE`; `history_rev` bumps once per history-changing operation (edit; delete, which Stop and regenerate use to truncate; clear, which discard uses; chat delete), never on an append. Every read of these tables filters `deleted_at IS NULL` (guard: `wrapper/tests/test_tombstone_reads.py`). Messages of a temporary chat are not logged until it is saved.
 *   **Conventions:** Never write raw SQL outside of this directory; always use the `db` wrapper to maintain schema abstraction. `messages.duration_ms` (tool call or turn time in milliseconds, nullable) is written by `add_message` / `add_tool_result` and `set_turn_duration`.
 *   **Testing:**
     - **Local:** Unit tests in `tests/` verify caching logic, connection management, schema initialization, and the database wrapper.

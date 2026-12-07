@@ -11,9 +11,11 @@ Coverage:
 - get_chat_full
 - get_listed_chats (sidebar list: chats with a message, file or chat artifact) vs get_all_chats (every chat)
 - workspace CRUD (create / rename / delete)
+- sync bookkeeping: chat uuid, rev, change log and tombstones (TestChatSync)
 - update_chat_workspace
 """
 
+import json
 import os
 import sqlite3
 import pytest
@@ -22,8 +24,11 @@ import shutil
 import time
 from unittest.mock import patch
 
+from backend.database.db_layer import make_connection
 from backend.database.init_db import init_db
 from backend.database.db_wrapper import DatabaseWrapper
+from backend.database.uuid7 import is_uuid7, new_uuid7
+from backend.database.wrapper.tests.sync_helpers import log_rows, migrated_db, query, restamped, rising_clock, row
 
 
 # ---------------------------------------------------------------------------
@@ -810,10 +815,11 @@ class TestOwnership:
         temp_db.delete_all_chats("ua")
         from backend.database.db_layer import make_connection
         c = make_connection()
-        left_chats = {r[0] for r in c.execute("SELECT id FROM chats")}
+        left_chats = {r[0] for r in c.execute("SELECT id FROM chats WHERE deleted_at IS NULL")}
+        assert {r[0] for r in c.execute("SELECT id FROM chats WHERE deleted_at IS NOT NULL")} == {"a_chat"}  # tombstoned, kept
         left_fs = {r[0] for r in c.execute("SELECT id FROM file_systems")}
         left_versions = {r[0] for r in c.execute("SELECT file_system_id FROM file_system_versions")}
-        left_messages = {r[0] for r in c.execute("SELECT content FROM messages")}
+        left_messages = {r[0] for r in c.execute("SELECT content FROM messages WHERE deleted_at IS NULL")}
         left_ws = {r[0] for r in c.execute("SELECT id FROM workspaces")}
         c.close()
         assert left_chats == {"b_chat"}
@@ -894,3 +900,178 @@ class TestTemporaryChats:
         assert order() == [newer, older]  # an unsaved chat does not lift its workspace
         temp_db.update_chat("tmp_ws_chat", is_temporary=0)
         assert order() == [older, newer]  # once saved it does
+
+
+# ---------------------------------------------------------------------------
+# Sync bookkeeping (MA-119): chat uuid, rev, change log, tombstones
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def sdb():
+    with migrated_db() as wrapper:
+        yield wrapper
+
+
+def _make(db, chat_id, user="u1", **kw):
+    db.save_chat(chat_id, kw.pop("title", "T"), 1.0, enable_thinking=1, user_id=user, **kw)
+
+
+class TestChatSync:
+    def test_save_chat_sets_uuid_explicitly_and_logs(self, sdb):
+        v7 = new_uuid7()
+        _make(sdb, v7)
+        assert row("chats", v7)["uuid"] == v7
+        with patch("backend.database.wrapper.chat_ops.new_uuid7", return_value="sentinel-uuid"):
+            _make(sdb, "plain-id")  # the trigger alone would have made a real v7
+        assert row("chats", "plain-id")["uuid"] == "sentinel-uuid"
+        assert [r["rev"] for r in log_rows("chat", v7)] == [1]
+
+    def test_a_saved_non_v7_chat_gets_a_v7_uuid(self, sdb):
+        _make(sdb, "plain")
+        assert is_uuid7(row("chats", "plain")["uuid"])
+
+    def test_title_or_model_change_bumps_rev_and_stamps_field_ts_but_timestamp_does_not(self, sdb):
+        _make(sdb, "c")
+        created = row("chats", "c")
+        with rising_clock():
+            sdb.update_chat("c", title="New", last_model="m1")
+        chat = row("chats", "c")
+        assert chat["rev"] == 2 and restamped(created, chat) == {"title", "last_model"}
+        sdb.update_chat("c", timestamp=9.0)
+        assert row("chats", "c")["rev"] == 2
+
+    def test_model_engine_is_a_synced_column_written_by_update_and_save(self, sdb):
+        _make(sdb, "c", model_engine="device")
+        assert row("chats", "c")["model_engine"] == "device"
+        _make(sdb, "c")  # a later save without it keeps the stored value
+        assert row("chats", "c")["model_engine"] == "device"
+        sdb.update_chat("c", model_engine="my_ai")
+        chat = row("chats", "c")
+        assert chat["model_engine"] == "my_ai" and "model_engine" in json.loads(chat["field_ts"])
+
+    def test_a_model_picked_on_the_web_takes_the_chat_back_from_device(self, sdb):
+        _make(sdb, "c", model_engine="device")
+        sdb.update_chat_model("c", "server-model")
+        chat = row("chats", "c")
+        assert (chat["last_model"], chat["model_engine"]) == ("server-model", "my_ai")
+
+    def test_deleting_a_chat_bumps_its_history_rev_with_the_tombstone(self, sdb):
+        _make(sdb, "c")
+        sdb.add_message("c", "user", "x")
+        sdb.delete_chat("c")
+        assert row("chats", "c")["history_rev"] == 2
+
+    def test_a_resave_with_equal_values_changes_nothing(self, sdb):
+        _make(sdb, "c")
+        count = len(log_rows())
+        _make(sdb, "c")
+        assert row("chats", "c")["rev"] == 1 and len(log_rows()) == count
+
+    def test_delete_chat_leaves_a_tombstone_and_erases_content(self, sdb):
+        _make(sdb, "c", title="Secret")
+        sdb.add_message("c", "user", "private words")
+        sdb.add_message("c", "assistant", "reply")
+        chat_uuid = row("chats", "c")["uuid"]
+        sdb.delete_chat("c")
+        chat = row("chats", "c")
+        assert chat["deleted_at"] and chat["rev"] == 2 and chat["title"] == ""
+        messages = query("SELECT * FROM messages WHERE chat_id = 'c'")
+        assert len(messages) == 2 and all(m["deleted_at"] and m["rev"] == 2 and m["content"] == "" for m in messages)
+        assert [r["rev"] for r in log_rows("chat", chat_uuid)] == [1, 2]
+        assert [r["rev"] for r in log_rows("message")] == [1, 1, 2, 2]
+        assert sdb.get_chat("c") is None and sdb.get_all_chats("u1") == [] and sdb.get_listed_chats("u1") == []
+        assert sdb.get_chat_owner("c") is None and "c" not in sdb.get_all_chat_ids()
+        assert sdb.get_chat_full("c") is None and sdb.get_messages("c") == []
+
+    def test_a_second_delete_changes_nothing_and_the_id_is_never_reused(self, sdb):
+        _make(sdb, "c")
+        sdb.delete_chat("c")
+        count = len(log_rows())
+        sdb.delete_chat("c")
+        assert len(log_rows()) == count and row("chats", "c")["rev"] == 2
+        assert sdb.ensure_chat_exists("c", "u1") is None  # claim_chat turns this into 404
+        _make(sdb, "c", title="Back")  # a direct save writes nothing
+        assert row("chats", "c")["deleted_at"] and row("chats", "c")["title"] == ""
+        sdb.update_chat("c", title="x")
+        assert row("chats", "c")["title"] == "" and len(log_rows()) == count
+
+    def test_deleting_an_unknown_chat_is_a_noop(self, sdb):
+        sdb.delete_chat("nope")
+        assert log_rows() == []
+
+    def test_delete_all_chats_tombstones_per_user_and_keeps_old_tombstones(self, sdb):
+        _make(sdb, "a1"), _make(sdb, "a2"), _make(sdb, "b1", user="u2")
+        sdb.delete_chat("a1")
+        old = row("chats", "a1")
+        sdb.add_message("a2", "user", "x")
+        sdb.delete_all_chats("u1")
+        assert row("chats", "a1")["rev"] == old["rev"]  # not touched again
+        assert row("chats", "a2")["deleted_at"] and row("chats", "b1")["deleted_at"] is None
+        assert [m["deleted_at"] is not None for m in query("SELECT deleted_at FROM messages")] == [True]
+
+    def test_delete_all_chats_handles_tens_of_thousands_of_messages_in_one_statement(self, sdb):
+        _make(sdb, "big")
+        conn = make_connection()
+        conn.executemany("INSERT INTO messages (chat_id, role, content, timestamp) VALUES ('big', 'user', 'x', 1.0)",
+                         [() for _ in range(40_000)])
+        conn.commit()
+        conn.close()
+        sdb.delete_all_chats("u1")
+        assert query("SELECT COUNT(*) AS n FROM messages WHERE deleted_at IS NULL")[0]["n"] == 0
+        assert len(log_rows("message")) == 40_000  # one tombstone row each (the trigger gave every raw insert a uuid)
+
+    def test_a_deleted_temporary_chat_is_tombstoned_and_logged(self, sdb):
+        sdb.ensure_chat_exists("t", "u1")
+        assert sdb.mark_chat_temporary("t") is True
+        sdb.add_message("t", "user", "hi")
+        sdb.delete_chat("t")
+        chat = row("chats", "t")
+        assert chat["deleted_at"] and log_rows("chat", chat["uuid"])[-1]["rev"] == 2
+        assert sdb.get_expired_temporary_chats("u1", 1e12) == []
+
+    def test_saving_a_temporary_chat_bumps_once_and_logs_the_chat_and_its_messages(self, sdb):
+        sdb.ensure_chat_exists("t", "u1")
+        sdb.mark_chat_temporary("t")
+        first = sdb.add_message("t", "user", "a")
+        sdb.add_message("t", "assistant", "b")
+        assert log_rows("message") == []
+        sdb.update_chat("t", is_temporary=0)
+        chat = row("chats", "t")
+        assert chat["rev"] == 2 and [r["rev"] for r in log_rows("chat", chat["uuid"])] == [1, 2]
+        assert [r["ref"] for r in log_rows("message")] == [m["uuid"] for m in query("SELECT uuid FROM messages ORDER BY id")]
+        assert row("messages", first)["rev"] == 1
+
+    def test_expired_temporary_purge_is_not_starved_by_tombstones(self, sdb):
+        for i in range(25):
+            sdb.ensure_chat_exists(f"t{i}", "u1")
+            sdb.mark_chat_temporary(f"t{i}")
+            sdb.delete_chat(f"t{i}")
+        sdb.ensure_chat_exists("real", "u1")
+        sdb.mark_chat_temporary("real")
+        assert sdb.get_expired_temporary_chats("u1", time.time() + 10) == ["real"]
+
+    def test_mark_chat_temporary_ignores_deleted_messages_and_deleted_chats(self, sdb):
+        sdb.ensure_chat_exists("c", "u1")
+        sdb.add_message("c", "user", "x")
+        sdb.clear_messages("c")
+        assert sdb.mark_chat_temporary("c") is True
+        sdb.ensure_chat_exists("d", "u1")
+        sdb.delete_chat("d")
+        assert sdb.mark_chat_temporary("d") is False
+
+    def test_a_delete_is_visible_right_after_a_cached_read(self, sdb):
+        _make(sdb, "c")
+        assert sdb.get_chat("c") and sdb.get_all_chats("u1")
+        sdb.delete_chat("c")
+        assert sdb.get_chat("c") is None and sdb.get_all_chats("u1") == []
+
+    def test_workspace_listing_ignores_tombstoned_chats(self, sdb):
+        ws = sdb.create_workspace("W", "u1")
+        _make(sdb, "c", workspace_id=ws["id"])
+        sdb.delete_chat("c")
+        assert [w["id"] for w in sdb.get_all_workspaces("u1")] == [ws["id"]]
+
+    def test_the_log_rows_of_two_users_are_separate(self, sdb):
+        _make(sdb, "a"), _make(sdb, "b", user="u2")
+        assert {r["user_id"] for r in log_rows("chat")} == {"u1", "u2"}

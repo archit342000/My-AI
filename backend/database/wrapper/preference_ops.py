@@ -5,6 +5,7 @@ import logging
 from ..db_layer import make_connection
 from .base import BaseMixin
 from .chat_ops import _require_user_id
+from .. import sync_log
 
 class PreferenceOpsMixin(BaseMixin):
     """
@@ -21,7 +22,7 @@ class PreferenceOpsMixin(BaseMixin):
             try:
                 conn.row_factory = sqlite3.Row
                 c = conn.cursor()
-                c.execute("SELECT * FROM memories WHERE user_id = ? ORDER BY timestamp DESC", (user_id,))
+                c.execute("SELECT * FROM memories WHERE user_id = ? AND deleted_at IS NULL ORDER BY timestamp DESC", (user_id,))
                 return [dict(row) for row in c.fetchall()]
             finally:
                 conn.close()
@@ -41,8 +42,10 @@ class PreferenceOpsMixin(BaseMixin):
                 c = conn.cursor()
                 c.execute("BEGIN IMMEDIATE")
                 try:
+                    before = sync_log.snapshot(c, "memory", "id = ?", (preference_id,))
                     c.execute('INSERT INTO memories (id, content, tag, timestamp, user_id) VALUES (?, ?, ?, ?, ?)', 
                               (preference_id, content, tag, time.time(), user_id))
+                    sync_log.finish(c, "memory", before, "id = ?", (preference_id,))
                     conn.commit()
                 except:
                     conn.rollback()
@@ -64,9 +67,11 @@ class PreferenceOpsMixin(BaseMixin):
                 c = conn.cursor()
                 c.execute("BEGIN IMMEDIATE")
                 try:
-                    c.execute('UPDATE memories SET content = ?, tag = ?, timestamp = ? WHERE id = ? AND user_id = ?', 
+                    before = sync_log.snapshot(c, "memory", "id = ?", (preference_id,))
+                    c.execute('UPDATE memories SET content = ?, tag = ?, timestamp = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL', 
                               (new_content, new_tag, time.time(), preference_id, user_id))
                     count = c.rowcount
+                    sync_log.finish(c, "memory", before, "id = ?", (preference_id,))
                     conn.commit()
                     return count > 0
                 except:
@@ -79,7 +84,7 @@ class PreferenceOpsMixin(BaseMixin):
         return result
 
     def delete_preference(self, preference_id: str, user_id: str) -> bool:
-        """Delete a preference of `user_id`. Returns False when it does not exist or belongs to another user."""
+        """Delete (tombstone) a preference of `user_id`. Returns False when it does not exist, is deleted, or belongs to another user."""
         _require_user_id(user_id)
         self._log_db_wrapper_op("DELETE_PREFERENCE_START", None, f"preference_id={preference_id}")
         write_start = time.time()
@@ -89,8 +94,7 @@ class PreferenceOpsMixin(BaseMixin):
                 c = conn.cursor()
                 c.execute("BEGIN IMMEDIATE")
                 try:
-                    c.execute("DELETE FROM memories WHERE id = ? AND user_id = ?", (preference_id, user_id))
-                    count = c.rowcount
+                    count = sync_log.tombstone(c, "memory", "id = ? AND user_id = ?", (preference_id, user_id))
                     conn.commit()
                     return count > 0
                 except:
@@ -103,7 +107,7 @@ class PreferenceOpsMixin(BaseMixin):
         return result
 
     def clear_preferences(self, user_id: str) -> int:
-        """Delete all of one user's preferences; other users' preferences are untouched."""
+        """Delete (tombstone) all of one user's live preferences and return how many; other users' preferences are untouched."""
         _require_user_id(user_id)
         self._log_db_wrapper_op("CLEAR_PREFERENCES_START")
         write_start = time.time()
@@ -113,9 +117,7 @@ class PreferenceOpsMixin(BaseMixin):
                 c = conn.cursor()
                 c.execute("BEGIN IMMEDIATE")
                 try:
-                    c.execute("SELECT COUNT(*) FROM memories WHERE user_id = ?", (user_id,))
-                    count = c.fetchone()[0]
-                    c.execute("DELETE FROM memories WHERE user_id = ?", (user_id,))
+                    count = sync_log.tombstone(c, "memory", "user_id = ?", (user_id,))
                     conn.commit()
                     return count
                 except:

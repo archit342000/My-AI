@@ -29,7 +29,8 @@ workflow issue. Keep each entry to the core lesson.
   or a network call, and use `BEGIN IMMEDIATE` for multi-statement writes. The connection timeout is 30 s.
 - **Foreign-key delete order in `delete_chat` / `delete_all_chats`:** SQLite enforces `PRAGMA foreign_keys=ON` per
   statement. Delete child rows in `file_system_versions` and `file_system_permissions` before `file_systems`, and all
-  chat-level children before `chats`. Otherwise you get `sqlite3.IntegrityError: FOREIGN KEY constraint failed`
+  server-internal chat-level children before the chat; the chat row and its messages are tombstoned, not deleted
+  (`docs/data.md`, Tombstones). Otherwise you get `sqlite3.IntegrityError: FOREIGN KEY constraint failed`
   when a chat has file attachments. Wrap the whole sequence in one `BEGIN IMMEDIATE` transaction.
 - **Table-recreate migrations:** renaming or recreating a parent table can leave child foreign keys pointing at the
   old name (`file_system_versions` once referenced a dropped `file_systems_old`). Recreate children in the same

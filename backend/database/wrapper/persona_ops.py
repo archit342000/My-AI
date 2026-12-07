@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from typing import List, Dict, Optional
 from backend.database.db_layer import make_connection
 from backend.database.wrapper.chat_ops import _require_user_id
+from backend.database import sync_log
 import uuid
 
 _PERSONA_COLUMNS = 'id, name, content, is_default, timestamp, research_mode, file_system_mode, browsing_mode, git_mode, code_execution_mode'
@@ -27,7 +28,7 @@ class PersonaOperations:
         _require_user_id(user_id)
         with make_connection() as conn:
             c = conn.cursor()
-            c.execute(f'SELECT {_PERSONA_COLUMNS} FROM personas WHERE user_id = ? ORDER BY timestamp DESC', (user_id,))
+            c.execute(f'SELECT {_PERSONA_COLUMNS} FROM personas WHERE user_id = ? AND deleted_at IS NULL ORDER BY timestamp DESC', (user_id,))
             return [self._row_to_dict(row) for row in c.fetchall()]
 
     def get_persona(self, persona_id: str, user_id: str) -> Optional[Dict]:
@@ -35,7 +36,7 @@ class PersonaOperations:
         _require_user_id(user_id)
         with make_connection() as conn:
             c = conn.cursor()
-            c.execute(f'SELECT {_PERSONA_COLUMNS} FROM personas WHERE id = ? AND user_id = ?', (persona_id, user_id))
+            c.execute(f'SELECT {_PERSONA_COLUMNS} FROM personas WHERE id = ? AND user_id = ? AND deleted_at IS NULL', (persona_id, user_id))
             return self._row_to_dict(c.fetchone())
 
     def get_default_persona(self, user_id: str) -> Optional[Dict]:
@@ -43,7 +44,7 @@ class PersonaOperations:
         _require_user_id(user_id)
         with make_connection() as conn:
             c = conn.cursor()
-            c.execute(f'SELECT {_PERSONA_COLUMNS} FROM personas WHERE is_default = 1 AND user_id = ? LIMIT 1', (user_id,))
+            c.execute(f'SELECT {_PERSONA_COLUMNS} FROM personas WHERE is_default = 1 AND user_id = ? AND deleted_at IS NULL LIMIT 1', (user_id,))
             return self._row_to_dict(c.fetchone())
 
     def persona_name_exists(self, name: str, user_id: str, exclude_id: str | None = None) -> bool:
@@ -59,7 +60,7 @@ class PersonaOperations:
             True if a different persona has the same name.
         """
         _require_user_id(user_id)
-        sql = 'SELECT 1 FROM personas WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) AND user_id = ?'
+        sql = 'SELECT 1 FROM personas WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) AND user_id = ? AND deleted_at IS NULL'
         params = [name, user_id]
         if exclude_id is not None:
             sql += ' AND id != ?'
@@ -84,16 +85,24 @@ class PersonaOperations:
 
         with make_connection() as conn:
             c = conn.cursor()
-            
-            # If making this default, clear the user's other defaults
-            if is_default == 1:
-                c.execute('UPDATE personas SET is_default = 0 WHERE user_id = ?', (user_id,))
-                
-            c.execute(
-                'INSERT INTO personas (id, name, content, is_default, timestamp, research_mode, file_system_mode, browsing_mode, git_mode, code_execution_mode, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                (persona_id, name, content, is_default, timestamp, research_mode, file_system_mode, browsing_mode, git_mode, code_execution_mode, user_id)
-            )
-            conn.commit()
+            c.execute("BEGIN IMMEDIATE")
+            try:
+                # Rows are compared by owner: the new row and any default it clears are both logged by `finish`.
+                before = sync_log.snapshot(c, "persona", "user_id = ?", (user_id,))
+
+                # If making this default, clear the user's other defaults
+                if is_default == 1:
+                    c.execute('UPDATE personas SET is_default = 0 WHERE user_id = ? AND deleted_at IS NULL', (user_id,))
+
+                c.execute(
+                    'INSERT INTO personas (id, name, content, is_default, timestamp, research_mode, file_system_mode, browsing_mode, git_mode, code_execution_mode, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    (persona_id, name, content, is_default, timestamp, research_mode, file_system_mode, browsing_mode, git_mode, code_execution_mode, user_id)
+                )
+                sync_log.finish(c, "persona", before, "user_id = ?", (user_id,))
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
             
         return {
             "id": persona_id,
@@ -121,23 +130,33 @@ class PersonaOperations:
 
         with make_connection() as conn:
             c = conn.cursor()
-            
-            c.execute(
-                'UPDATE personas SET name = ?, content = ?, is_default = ?, research_mode = ?, file_system_mode = ?, browsing_mode = ?, git_mode = ?, code_execution_mode = ? WHERE id = ? AND user_id = ?',
-                (name, content, is_default, research_mode, file_system_mode, browsing_mode, git_mode, code_execution_mode, persona_id, user_id)
-            )
-            matched = c.rowcount > 0
-            if matched and is_default == 1:
-                c.execute('UPDATE personas SET is_default = 0 WHERE user_id = ? AND id != ?', (user_id, persona_id))
-            conn.commit()
-            return matched
+            c.execute("BEGIN IMMEDIATE")
+            try:
+                before = sync_log.snapshot(c, "persona", "user_id = ?", (user_id,))
+                c.execute(
+                    'UPDATE personas SET name = ?, content = ?, is_default = ?, research_mode = ?, file_system_mode = ?, browsing_mode = ?, git_mode = ?, code_execution_mode = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+                    (name, content, is_default, research_mode, file_system_mode, browsing_mode, git_mode, code_execution_mode, persona_id, user_id)
+                )
+                matched = c.rowcount > 0
+                if matched and is_default == 1:
+                    c.execute('UPDATE personas SET is_default = 0 WHERE user_id = ? AND id != ? AND deleted_at IS NULL', (user_id, persona_id))
+                sync_log.finish(c, "persona", before, "user_id = ?", (user_id,))
+                conn.commit()
+                return matched
+            except Exception:
+                conn.rollback()
+                raise
 
     def delete_persona(self, persona_id: str, user_id: str) -> bool:
-        """Delete a persona of `user_id`. Returns False when it does not exist or belongs to another user."""
+        """Delete (tombstone) a persona of `user_id`. Returns False when it does not exist, is deleted, or belongs to another user."""
         _require_user_id(user_id)
         with make_connection() as conn:
             c = conn.cursor()
-            c.execute('DELETE FROM personas WHERE id = ? AND user_id = ?', (persona_id, user_id))
-            deleted = c.rowcount > 0
-            conn.commit()
-            return deleted
+            c.execute("BEGIN IMMEDIATE")
+            try:
+                deleted = sync_log.tombstone(c, "persona", "id = ? AND user_id = ?", (persona_id, user_id)) > 0
+                conn.commit()
+                return deleted
+            except Exception:
+                conn.rollback()
+                raise

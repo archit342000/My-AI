@@ -6,11 +6,13 @@ from typing import Dict, Any
 
 from backend.chat.handler import ChatHandler
 from backend.chat.cleanup import purge_expired_temporary_chats
+from backend.chat.message_uuid import duplicate_message_response, read_client_uuid
 from backend.auth import rate_limit
 from backend.auth.context import current_user, current_user_id
 from backend.auth.ownership import claim_chat, reject_foreign_chat, require_chat_owner, require_workspace_owner
 from backend.chat.message_edit import merge_edited_user_content
 from backend.database import db
+from backend.database.sync_log import ChatDeleted, DuplicateMessageUuid
 from backend.logging import log_event, error_detail
 from backend.task_manager import task_manager
 from backend.utils import read_json_object
@@ -186,6 +188,7 @@ def save_chat_endpoint():
         research_mode=1 if research_mode else 0,
         is_vision=1 if data.get('is_vision', False) else 0,
         last_model=data.get('last_model'),
+        model_engine='my_ai' if data.get('last_model') else None,
         vision_model=data.get('vision_model'),
         max_tokens=max_tokens,
         thinking_budget_tokens=thinking_budget_tokens,
@@ -234,6 +237,8 @@ def patch_chat_endpoint(chat_id):
     if denied:
         return denied
     existing_chat = db.get_chat(chat_id)
+    if not existing_chat:  # deleted between the claim and this read
+        return jsonify({"error": "Chat not found"}), 404
 
     if existing_chat.get('research_mode'):
         if last_model and last_model != existing_chat.get('last_model'):
@@ -452,6 +457,14 @@ def chat_completions():
         if not file_meta or file_meta.get('chat_id') != chat_id:
             return jsonify({"error": "Unknown file"}), 400
 
+    # A client-made uuid for the user message: malformed is 400, a repeat is 409 and writes nothing (idempotent retry).
+    is_user_turn = isinstance(user_message_raw, dict) and user_message_raw.get('role') == 'user'
+    client_uuid, bad_uuid = read_client_uuid(user_message_raw) if is_user_turn else (None, None)
+    if bad_uuid:
+        return bad_uuid
+    if client_uuid and db.message_uuid_exists(client_uuid):
+        return duplicate_message_response()
+
     # Create the chat for the caller, or refuse (404) another user's chat, before any claim or write.
     denied = claim_chat(chat_id)
     if denied:
@@ -551,7 +564,8 @@ def chat_completions():
                 role='user',
                 content=content,
                 model=model,
-                attachments=attachments
+                attachments=attachments,
+                uuid=client_uuid
             )
 
             if files:
@@ -625,6 +639,14 @@ def chat_completions():
         response.call_on_close(lambda: turns.release_turn_claim(chat_id))
         return response
 
+    except ChatDeleted:
+        # Deleted between the claim and the insert: the same answer as a claim on a deleted chat.
+        turns.release_turn_claim(chat_id)
+        return jsonify({"error": "Chat not found"}), 404
+    except DuplicateMessageUuid:
+        # Another request stored this uuid between the check above and the insert.
+        turns.release_turn_claim(chat_id)
+        return duplicate_message_response()
     except Exception as e:
         turns.release_turn_claim(chat_id)
         logger.error(f"Error in chat_completions route: {e}", exc_info=True)

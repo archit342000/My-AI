@@ -16,7 +16,7 @@
 | `clipboard_ops.py` | Operations for chat clipboards. | `ClipboardOpsMixin` |
 | `file_system_ops.py` | Operations for file system artifacts and versions. | `FileSystemOpsMixin` |
 | `history_ops.py` | Logic for weaving message history and turn anchoring. | `HistoryOpsMixin` |
-| `message_ops.py` | CRUD for messages and sub-agent messages. | `MessageOpsMixin` |
+| `message_ops.py` | CRUD for messages and sub-agent messages. Main messages get a UUIDv7 (or the client's, `DuplicateMessageUuid` on a repeat) and a change-log row; edit, delete, Stop (`rollback_to_last_user_message`), regenerate and `clear_messages` tombstone instead of deleting. | `MessageOpsMixin` |
 | `persona_ops.py` | CRUD operations for AI system Personas. Per user: every method takes a `user_id` (empty raises `ValueError`), a foreign id is "not found", and the default persona is per user. | `PersonaOperations` |
 | `preference_ops.py` | Operations for user preferences and profile memories. Per user (`user_id` required; foreign ids are "not found"; `clear_preferences` clears only the caller's). | `PreferenceOpsMixin` |
 | `settings_ops.py` | Dynamic system preferences and allowlist configurations. | `SettingsOpsMixin` |
@@ -27,7 +27,7 @@
 ## 🧩 Architectural Context
 *   **Composition:** These files are not intended to be used in isolation. They are inherited by `DatabaseWrapper` in `backend/database/db_wrapper.py` to form a unified interface.
 *   **Inheritance Hierarchy:** Most mixins inherit from `BaseMixin` to gain access to common utilities and logging.
-*   **FK Delete Order:** `delete_chat` and `delete_all_chats` manually delete rows in child tables (deepest FK first: `file_system_versions` → `file_system_permissions` → `file_systems` → other chat-level children → `chats`) inside a single `BEGIN IMMEDIATE` transaction to avoid `sqlite3.IntegrityError: FOREIGN KEY constraint failed` when deleting chats with file attachments.
+*   **FK Delete Order:** `delete_chat` and `delete_all_chats` manually delete the server-internal child rows (deepest FK first: `file_system_versions` → `file_system_permissions` → `file_systems` → other chat-level children) inside a single `BEGIN IMMEDIATE` transaction to avoid `sqlite3.IntegrityError: FOREIGN KEY constraint failed` when deleting chats with file attachments. The chat row and its messages are not removed but tombstoned (`deleted_at`; message content erased, chat `title` blanked); a tombstoned chat is invisible to every read, takes no write (`add_message` raises `ValueError`, `ensure_chat_exists` returns None) and its id is never reused. Skills, personas and memories are tombstoned the same way; `sync_log.py` in the parent folder does the `rev` bump and change-log row.
 
 ## 🛠️ Usage & Conventions
 *   **Naming:** Methods follow a consistent naming convention (e.g., `get_chat`, `add_message`, `delete_workspace`).
