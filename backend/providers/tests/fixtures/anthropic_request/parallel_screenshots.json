@@ -1,0 +1,172 @@
+{
+  "description": "Two screenshot calls answered as tool, synthetic user, tool, synthetic user.",
+  "request": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 1000,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Compare two pages"
+      },
+      {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {
+            "id": "s1",
+            "type": "function",
+            "function": {
+              "name": "browser_screenshot",
+              "arguments": "{}"
+            }
+          },
+          {
+            "id": "s2",
+            "type": "function",
+            "function": {
+              "name": "browser_screenshot",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "s1",
+        "name": "browser_screenshot",
+        "content": "Screenshot captured."
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Visual context from the browser screenshot taken in the previous step:"
+          },
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=="
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "s2",
+        "name": "browser_screenshot",
+        "content": "Screenshot captured."
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Visual context from the browser screenshot taken in the previous step:"
+          },
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGP8z8Dwn4GBgYEJRAAAFAIDLmyC9AAAAABJRU5ErkJggg=="
+            }
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "browser_screenshot"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 1000,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Compare two pages"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "s1",
+            "name": "browser_screenshot",
+            "input": {}
+          },
+          {
+            "type": "tool_use",
+            "id": "s2",
+            "name": "browser_screenshot",
+            "input": {}
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "s1",
+            "content": "Screenshot captured."
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "s2",
+            "content": "Screenshot captured."
+          },
+          {
+            "type": "text",
+            "text": "Visual context from the browser screenshot taken in the previous step:"
+          },
+          {
+            "type": "image",
+            "source": {
+              "type": "base64",
+              "media_type": "image/png",
+              "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=="
+            }
+          },
+          {
+            "type": "text",
+            "text": "Visual context from the browser screenshot taken in the previous step:"
+          },
+          {
+            "type": "image",
+            "source": {
+              "type": "base64",
+              "media_type": "image/png",
+              "data": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGP8z8Dwn4GBgYEJRAAAFAIDLmyC9AAAAABJRU5ErkJggg=="
+            }
+          }
+        ]
+      }
+    ],
+    "thinking": {
+      "type": "adaptive",
+      "display": "summarized"
+    },
+    "tools": [
+      {
+        "name": "browser_screenshot",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    ],
+    "tool_choice": {
+      "type": "auto"
+    }
+  }
+}

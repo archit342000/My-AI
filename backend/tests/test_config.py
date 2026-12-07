@@ -219,3 +219,18 @@ def test_provider_url_check_timeout_defaults_to_five_and_reads_the_environment()
             assert backend.config.PROVIDER_URL_CHECK_TIMEOUT_SECONDS == 2.5
     finally:
         importlib.reload(backend.config)
+
+
+def test_anthropic_defaults_have_values_and_read_the_environment():
+    import backend.config
+    with patch.dict(os.environ, {}, clear=False):
+        os.environ.pop("ANTHROPIC_DEFAULT_MAX_TOKENS", None)
+        os.environ.pop("ANTHROPIC_DEFAULT_THINKING_BUDGET", None)
+        importlib.reload(backend.config)
+        assert backend.config.ANTHROPIC_DEFAULT_MAX_TOKENS == 32000
+        assert backend.config.ANTHROPIC_DEFAULT_THINKING_BUDGET == 8000
+    with patch.dict(os.environ, {"ANTHROPIC_DEFAULT_MAX_TOKENS": "1234", "ANTHROPIC_DEFAULT_THINKING_BUDGET": "2048"}):
+        importlib.reload(backend.config)
+        assert backend.config.ANTHROPIC_DEFAULT_MAX_TOKENS == 1234
+        assert backend.config.ANTHROPIC_DEFAULT_THINKING_BUDGET == 2048
+    importlib.reload(backend.config)

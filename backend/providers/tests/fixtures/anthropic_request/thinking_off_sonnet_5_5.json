@@ -1,0 +1,38 @@
+{
+  "description": "Thinking off on the between-tools family sends between_tools and lowers effort max to high.",
+  "request": {
+    "model": "claude-sonnet-5-5",
+    "max_tokens": 1000,
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    },
+    "reasoning_effort": "max",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "expected": {
+    "model": "claude-sonnet-5-5",
+    "max_tokens": 1000,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hi"
+          }
+        ]
+      }
+    ],
+    "thinking": {
+      "type": "between_tools"
+    },
+    "output_config": {
+      "effort": "high"
+    }
+  }
+}

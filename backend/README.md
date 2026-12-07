@@ -12,7 +12,7 @@
 | `inference/` | Unified interface for LLM and embedding APIs. |
 | `logging/` | Structured event auditing and performance tracking. |
 | `models/` | Model lifecycle management and configuration. |
-| `providers/` | Model-provider support: encrypted API keys, the model list contract, admin API and chat routing to providers. |
+| `providers/` | Model-provider support: encrypted API keys, the model list contract, admin API and chat routing to providers and request translation to Anthropic. |
 | `rag/` | Knowledge retrieval and vector store coordination. |
 | `task_manager/` | Asynchronous background task execution. |
 | `tools/` | Capability definitions and tool implementation registry. |

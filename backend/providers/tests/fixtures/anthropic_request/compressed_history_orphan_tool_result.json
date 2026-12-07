@@ -1,0 +1,60 @@
+{
+  "description": "History cut by compression starts with a tool message; it becomes text.",
+  "request": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 500,
+    "messages": [
+      {
+        "role": "tool",
+        "tool_call_id": "call_old",
+        "name": "search",
+        "content": "old result"
+      },
+      {
+        "role": "assistant",
+        "content": "Based on that, here is the answer."
+      },
+      {
+        "role": "user",
+        "content": "thanks"
+      }
+    ]
+  },
+  "expected": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 500,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Result of tool search (call call_old):\nold result"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Based on that, here is the answer."
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "thanks"
+          }
+        ]
+      }
+    ],
+    "thinking": {
+      "type": "adaptive",
+      "display": "summarized"
+    }
+  }
+}
