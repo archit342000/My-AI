@@ -123,6 +123,10 @@ SYNC_CLOCK_SKEW_MS = int(os.getenv("SYNC_CLOCK_SKEW_MS", str(5 * 60 * 1000)))
 USER_SETTING_VALUE_MAX_BYTES = int(os.getenv("USER_SETTING_VALUE_MAX_BYTES", "65536"))
 USER_SETTINGS_MAX = int(os.getenv("USER_SETTINGS_MAX", "500"))
 USER_MCP_SERVERS_MAX = int(os.getenv("USER_MCP_SERVERS_MAX", "50"))
+# Skills, personas and memories pushed by a device (`docs/sync-content.md`): characters of a `name` or `tag`, bytes of a `description`,
+# `instructions` or `content`. The web routes keep their own checks; a pushed value over a limit is `rejected` `field_too_large`.
+USER_CONTENT_NAME_MAX_CHARS = int(os.getenv("USER_CONTENT_NAME_MAX_CHARS", "200"))
+USER_CONTENT_TEXT_MAX_BYTES = int(os.getenv("USER_CONTENT_TEXT_MAX_BYTES", "262144"))
 CHROMA_PATH = get_secret("CHROMA_PATH", os.path.abspath(os.path.join(DATA_DIR, "chroma_db")))
 
 # Ensure persistence directories exist

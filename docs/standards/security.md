@@ -76,7 +76,7 @@
 ## Input and output
 
 - Validate every request body, query string and tool argument before using it. Return `400` for bad input.
-  Use Pydantic for structured payloads (as `backend/chat/models.py` does). Exception: the `/api/user` bodies and the pushed settings and MCP items share pure validators (`backend/user_data/validators.py`, `docs/user-data.md`), because one rule set must run on both paths and a pushed item has no Pydantic layer; the routes, like the repo's other request routes, read the body with `read_json_object` and check it by hand.
+  Use Pydantic for structured payloads (as `backend/chat/models.py` does). Exception: the `/api/user` bodies and the pushed settings and MCP items share pure validators (`backend/user_data/validators.py`, `docs/user-data.md`; pushed skills, personas and memories: `backend/user_data/content_validators.py`, `docs/sync-content.md`), because one rule set must run on both paths and a pushed item has no Pydantic layer; the routes, like the repo's other request routes, read the body with `read_json_object` and check it by hand.
 - Uploads: `MAX_CONTENT_LENGTH` caps request size (100 MB). The type must be in `FILE_UPLOAD_ALLOWED_TYPES`
   (`backend/config.py`); unknown types are accepted only if they read as text. Files are stored under `FILE_STORAGE_PATH`.
 - Resolve every user-supplied path with `os.path.realpath` and check it stays inside its allowed root before use

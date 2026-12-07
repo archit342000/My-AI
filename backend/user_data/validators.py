@@ -86,7 +86,7 @@ def validate_setting_value(value: Any) -> str:
     return text
 
 
-def _encodable(text: str) -> None:
+def check_encodable(text: str) -> None:
     """A string SQLite can bind: a lone surrogate (JSON `\\ud800`) does not encode and would otherwise fail the write, and a whole push."""
     try:
         text.encode("utf-8")
@@ -100,7 +100,7 @@ def _text(value: Any, limit: int, nullable: bool) -> Optional[str]:
     if not isinstance(value, str):
         raise UserDataError(INVALID)
     value = value.strip()
-    _encodable(value)
+    check_encodable(value)
     if len(value) > limit:
         raise UserDataError(TOO_LARGE)
     return value or None if nullable else value
@@ -153,7 +153,7 @@ def validate_mcp_field(name: str, value: Any) -> Any:
     if not isinstance(value, list) or not all(isinstance(a, str) for a in value):
         raise UserDataError(INVALID)
     for arg in value:
-        _encodable(arg)
+        check_encodable(arg)
     if len(value) > MAX_ARGS or any(len(a) > MAX_ARG for a in value):
         raise UserDataError(TOO_LARGE)
     if credentials.args_have_credentials(value):

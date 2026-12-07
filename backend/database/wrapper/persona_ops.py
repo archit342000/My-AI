@@ -117,11 +117,13 @@ class PersonaOperations:
             "code_execution_mode": code_execution_mode
         }
 
-    def update_persona(self, persona_id: str, name: str, content: str, user_id: str, is_default: int = 0, research_mode: int = 0, file_system_mode: int = 0, browsing_mode: int = 0, git_mode: int = 0, code_execution_mode: int = 1) -> bool:
+    def update_persona(self, persona_id: str, name: str, content: str, user_id: str, is_default: int = 0, research_mode: int = 0, file_system_mode: int = 0, browsing_mode: int = 0, git_mode: Optional[int] = None, code_execution_mode: Optional[int] = None) -> bool:
         """
         Update a persona of `user_id`. Returns False (changing nothing) when it does not exist or belongs to another user.
 
         The target row is updated first; only when it matched and is made the default are the user's other defaults cleared.
+        `git_mode` and `code_execution_mode` left as None keep the stored values (the web routes never send them, and a device may
+        have set them through sync).
         """
         _require_user_id(user_id)
         if research_mode == 1:
@@ -134,7 +136,7 @@ class PersonaOperations:
             try:
                 before = sync_log.snapshot(c, "persona", "user_id = ?", (user_id,))
                 c.execute(
-                    'UPDATE personas SET name = ?, content = ?, is_default = ?, research_mode = ?, file_system_mode = ?, browsing_mode = ?, git_mode = ?, code_execution_mode = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+                    'UPDATE personas SET name = ?, content = ?, is_default = ?, research_mode = ?, file_system_mode = ?, browsing_mode = ?, git_mode = COALESCE(?, git_mode), code_execution_mode = COALESCE(?, code_execution_mode) WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
                     (name, content, is_default, research_mode, file_system_mode, browsing_mode, git_mode, code_execution_mode, persona_id, user_id)
                 )
                 matched = c.rowcount > 0

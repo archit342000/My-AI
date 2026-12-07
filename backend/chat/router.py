@@ -15,6 +15,7 @@ from backend.database import db
 from backend.database.sync_log import ChatDeleted, DuplicateMessageUuid
 from backend.logging import log_event, error_detail
 from backend.task_manager import task_manager
+from backend.user_data.content_validators import normalize_skill_name
 from backend.utils import read_json_object
 from backend.file_system import FileSystemChannelManager
 from backend.files.router import get_file_manager
@@ -998,7 +999,7 @@ def create_skill():
         return jsonify({"success": False, "error": "Name, description, and instructions are required"}), 400
 
     # Clean the name to make sure it's alphanumeric/dashes to prevent parsing issues
-    name = name.strip().replace(" ", "-").replace("/", "")
+    name = normalize_skill_name(name)
     if not name:
         return jsonify({"success": False, "error": "Invalid skill name"}), 400
 
@@ -1025,7 +1026,7 @@ def update_skill(skill_id):
     if not name or not description or not instructions:
         return jsonify({"success": False, "error": "Name, description, and instructions are required"}), 400
 
-    name = name.strip().replace(" ", "-").replace("/", "")
+    name = normalize_skill_name(name)
     if not name:
         return jsonify({"success": False, "error": "Invalid skill name"}), 400
 

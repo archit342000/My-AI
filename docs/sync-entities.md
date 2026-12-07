@@ -64,6 +64,8 @@ The web shows an `incomplete` or `failed` reply as such. A device edit is a tomb
 
 ### skill (table `skills`)
 
+Skill folder files (`SKILL.md` front matter beyond name and description, scripts, assets) are not synced: `instructions` carries the `SKILL.md` body, and a pushed bundle field is `rejected` (`invalid_request`); `docs/sync-content.md`.
+
 | Wire field | Type | Column | Sync |
 |------------|------|--------|------|
 | `uuid` | string | `uuid` | imm |
@@ -73,6 +75,8 @@ The web shows an `incomplete` or `failed` reply as such. A device edit is a tomb
 | `updated_at` | integer | `timestamp` | server |
 
 ### persona (table `personas`)
+
+A pushed persona whose `name` clashes with another live persona of the user (ignoring case and surrounding spaces) is `ignored` with `name_conflict`, as for skills. More in `docs/sync-content.md`.
 
 | Wire field | Type | Column | Sync |
 |------------|------|--------|------|

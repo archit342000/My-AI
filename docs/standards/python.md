@@ -17,7 +17,7 @@ General rules (venv, config, `db`, logging, errors) are in `docs/standards/codin
   Import at module top. Local imports inside functions only to break a real import cycle.
 - **Type hints:** annotate parameters and return types of every new or changed public function.
   Use `Optional[...]`, `Dict`, `List` from `typing` as the codebase does, or built-in generics in new files.
-  Use `Pydantic` models for data crossing a boundary (API payloads, tool arguments). The per-user settings and MCP definitions are the exception (`docs/user-data.md`): shared pure validators serve the REST routes and the sync push.
+  Use `Pydantic` models for data crossing a boundary (API payloads, tool arguments). The per-user settings and MCP definitions are the exception (`docs/user-data.md`): shared pure validators serve the REST routes and the sync push; pushed skills, personas and memories likewise use pure validators (`docs/sync-content.md`).
 - **Docstrings:** every module, class and public function. One-line summary, then `Args:`, `Returns:`, `Raises:` when not obvious
   (the style used in `backend/error_handling.py`). Docstrings are the per-function documentation (see `docs/standards/docs.md`).
 

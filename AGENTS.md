@@ -31,6 +31,7 @@ Guide for AI agents working on `My-AI`. Details live in `docs/`; this file only 
 | Data layout, migrations, backups | `docs/data.md` |
 | Phone sync contract (pull, push, fork, pairing) | `docs/sync.md` |
 | Per-user settings and MCP server definitions | `docs/user-data.md` |
+| Skills, personas and memories in sync | `docs/sync-content.md` |
 | Adding tools and MCP services | `docs/tools.md` |
 | Releasing | `docs/release.md` |
 | Testing rules and commands | `docs/standards/testing.md` |

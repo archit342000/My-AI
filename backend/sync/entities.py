@@ -1,7 +1,7 @@
 """
 Push appliers of the entities that carry per-field stamps (`docs/sync.md`, "Push" and "Last-writer-wins"), built from one
-`EntitySpec` each: settings and MCP server definitions today. The registry `ENTITY_APPLIERS` is made from `SPECS`, so an entity story
-(skills, personas, memories) appends a spec here, a descriptor to `backend/database/sync_entity_tx.py` `TABLES` and nothing else.
+`EntitySpec` each: settings, MCP server definitions, skills, personas and memories. The registry `ENTITY_APPLIERS` is made from `SPECS`, so
+an entity story appends a spec here and a descriptor to `backend/database/sync_entity_tx.py` `TABLES`.
 
 An applier runs inside the push transaction, item by item. An invalid item is `rejected` with a code and nothing of it is written; the
 other items still apply. A database error propagates and rolls the whole push back, like every other write of the push. The row writes
@@ -15,7 +15,7 @@ from backend import config
 from backend.database import sync_entity_tx as etx
 from backend.database.uuid7 import is_uuid7
 from backend.sync.lww import merge_fields
-from backend.user_data import validators
+from backend.user_data import content_validators as cv, validators
 
 
 @dataclass(frozen=True)
@@ -58,10 +58,36 @@ def _mcp_field(name: str) -> Tuple[str, Callable[[Any], Any]]:
     return name, lambda value: validators.validate_mcp_field(name, value)
 
 
+def _field(validate: Callable[[str, Any], Any], name: str) -> Tuple[str, Callable[[Any], Any]]:
+    return name, lambda value: validate(name, value)
+
+
+def _unique_name(desc: etx.EntityTable) -> Callable[..., Optional[Dict[str, Any]]]:
+    """
+    The `before_write` rule of a table whose live names are unique per user: a new row, or a rename (the resulting name differs from the
+    stored one), onto a name another live row holds is `ignored` `name_conflict` with nothing written (the client renames and pushes
+    again). A write that leaves the name alone never checks it, so a legacy row that already clashes still takes other edits.
+    """
+    def rule(c: Any, user_id: str, ref: str, row: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        stored = etx.read_row(c, desc, user_id, ref)
+        live = stored is not None and stored["deleted_at"] is None
+        if live and stored["name"] == row["name"]:
+            return None
+        if etx.name_taken(c, desc, user_id, ref, row["name"]):
+            return _result(ref, "ignored", stored["rev"] if stored else None, reason="name_conflict")
+        return None
+    return rule
+
+
 SPECS: Tuple[EntitySpec, ...] = (
     EntitySpec("settings", "setting", "key", {"value": ("value", validators.validate_setting_value)}, required=("value",)),
     EntitySpec("mcp_servers", "mcp_server", "uuid", {name: _mcp_field(name) for name in validators.MCP_FIELDS}, required=("name",),
                validate_row=validators.validate_mcp_row, stream_columns=("command", "args")),
+    EntitySpec("skills", "skill", "uuid", {name: _field(cv.validate_skill_field, name) for name in cv.SKILL_FIELDS}, required=cv.SKILL_REQUIRED,
+               before_write=_unique_name(etx.TABLES["skill"])),
+    EntitySpec("personas", "persona", "uuid", {name: _field(cv.validate_persona_field, name) for name in cv.PERSONA_FIELDS},
+               required=cv.PERSONA_REQUIRED, before_write=_unique_name(etx.TABLES["persona"])),
+    EntitySpec("memories", "memory", "uuid", {name: _field(cv.validate_memory_field, name) for name in cv.MEMORY_FIELDS}, required=cv.MEMORY_REQUIRED),
 )
 
 
@@ -131,7 +157,7 @@ def _write(spec: EntitySpec, desc: etx.EntityTable, c: Any, user_id: str, device
     if creating:
         if not set(spec.required) <= set(fields):
             raise _Rejected("invalid_request")
-        if etx.count_live(c, desc, user_id) >= getattr(config, desc.limit):
+        if desc.limit and etx.count_live(c, desc, user_id) >= getattr(config, desc.limit):
             raise _Rejected("invalid_request")
         resulting = {**{col: None for col in desc.columns}, **desc.defaults, **fields}
     else:
@@ -149,6 +175,8 @@ def _write(spec: EntitySpec, desc: etx.EntityTable, c: Any, user_id: str, device
     written = etx.write_guarded(c, desc, user_id, ref, fields, now_ms, device_id, stamps, revive=deleted)
     if written.outcome == etx.UUID_CONFLICT:
         raise _Rejected("uuid_conflict")
+    if written.outcome == etx.NAME_CONFLICT:  # unreachable behind the `before_write` check inside one transaction; answered, never masked
+        return _result(ref, "ignored", reason="name_conflict")
     if written.outcome == etx.ENTITY_DELETED:  # unreachable inside one transaction; answered rather than assumed
         return _result(ref, "ignored", written.rev, reason="entity_deleted")
     return _result(ref, "accepted", written.rev)

@@ -196,3 +196,13 @@ def test_another_users_persona_stays_not_found_for_delete():
         mine = db.create_persona("A", "c", "u1")
         count = len(log_rows())
         assert db.delete_persona(mine["id"], "u2") is False and len(log_rows()) == count
+
+
+def test_update_without_git_and_code_execution_keeps_the_stored_values(temp_db):
+    p = temp_db.create_persona("A", "c", user_id="u1", git_mode=1, code_execution_mode=0)
+    assert temp_db.update_persona(p["id"], "A2", "c2", user_id="u1")
+    kept = temp_db.get_persona(p["id"], user_id="u1")
+    assert (kept["name"], kept["git_mode"], kept["code_execution_mode"]) == ("A2", 1, 0)
+    assert temp_db.update_persona(p["id"], "A2", "c2", user_id="u1", git_mode=0, code_execution_mode=1)
+    again = temp_db.get_persona(p["id"], user_id="u1")
+    assert (again["git_mode"], again["code_execution_mode"]) == (0, 1)

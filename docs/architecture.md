@@ -48,7 +48,7 @@ Protocol: `tavily_mcp` (search), `playwright_mcp` (browsing/scraping) and
 | `backend/models/` | Model lifecycle and configuration |
 | `backend/rag/` | Retrieval and vector store coordination |
 | `backend/task_manager/` | Background task execution |
-| `backend/user_data/` | A user's own settings and MCP server definitions (`/api/user`, never credentials; stored metadata, no server turn uses them) (`docs/user-data.md`) |
+| `backend/user_data/` | A user's own settings and MCP server definitions (`/api/user`, never credentials; stored metadata, no server turn uses them) (`docs/user-data.md`); the pushed-content rules of skills, personas and memories (`content_validators.py`, `docs/sync-content.md`) |
 | `backend/sync/` | Device sync routes (`/api/sync`): pull of a user's changes and push of a device's outbox with forks (`docs/sync.md`) |
 | `backend/auth/` | Identity providers (Cloudflare Access JWT), current user, user CLI |
 | `backend/logging/` | Structured event auditing |

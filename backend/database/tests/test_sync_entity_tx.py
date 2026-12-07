@@ -275,3 +275,163 @@ def test_a_web_stamp_never_passes_the_largest_stored_integer(db):
     conn.close()
     run(lambda c: tx.write_fields(c, S, U, "theme", {"value": "2"}, 2000))
     assert json.loads(srow()["field_ts"]) == {"value": 9223372036854775807}
+
+
+# --- skills, personas and memories (the options of the tables that existed before sync) ---------------------------------------------
+
+K, P, Y = tx.TABLES["skill"], tx.TABLES["persona"], tx.TABLES["memory"]
+
+
+def srow_of(table, ref, user=U):
+    return query(f"SELECT * FROM {table} WHERE user_id = ? AND uuid = ?", (user, ref))[0]
+
+
+def skill(**kw):
+    return {"name": "code-review", "description": "d", "instructions": "i", **kw}
+
+
+def persona(**kw):
+    return {"name": "Aria", "content": "c", **kw}
+
+
+def test_the_new_descriptors_name_real_columns(db):
+    for desc in (K, P, Y):
+        names = {r["name"] for r in query(f"PRAGMA table_info({desc.table})")}
+        assert {desc.identity, "id", "rev", "deleted_at", "field_ts", "user_id", desc.time_column, *desc.columns} <= names
+
+
+def test_a_skill_is_created_with_id_equal_to_uuid_seconds_timestamp_and_one_log_row(db):
+    ref = new_uuid7()
+    out = run(lambda c: tx.write_fields(c, K, U, ref, {"name": "a", "description": "d"}, 5_000_500, "dev-1"))
+    assert (out.outcome, out.rev) == ("created", 1)
+    row = srow_of("skills", ref)
+    assert (row["id"], row["instructions"], row["timestamp"], row["rev"]) == (ref, "", 5000.5, 1)
+    assert set(json.loads(row["field_ts"])) == {"name", "description", "instructions"}
+    [log] = log_rows("skill", ref)
+    assert (log["rev"], log["origin_device_id"], log["changed_at"]) == (1, "dev-1", 5_000_500)
+
+
+def test_timestamp_moves_only_when_a_value_changes_and_a_tombstone_touches_it(db):
+    ref = new_uuid7()
+    run(lambda c: tx.write_fields(c, Y, U, ref, {"content": "c", "tag": "t"}, 1_000_000))
+    run(lambda c: tx.write_fields(c, Y, U, ref, {"tag": "t"}, 2_000_000, stamps={"tag": 2_000_000}))
+    assert (srow_of("memories", ref)["timestamp"], srow_of("memories", ref)["rev"]) == (1000.0, 1)
+    run(lambda c: tx.write_fields(c, Y, U, ref, {"tag": "u"}, 3_000_000, stamps={"tag": 3_000_000}))
+    assert (srow_of("memories", ref)["timestamp"], srow_of("memories", ref)["rev"]) == (3000.0, 2)
+    assert run(lambda c: tx.tombstone(c, Y, U, ref, 4_000_000)) == 3
+    row = srow_of("memories", ref)
+    assert (row["timestamp"], row["deleted_at"]) == (4000.0, 4_000_000)
+    assert [r["rev"] for r in log_rows("memory", ref)] == [1, 2, 3]
+
+
+def test_a_tombstoned_skill_frees_its_name_and_a_live_one_does_not(db):
+    a, b = new_uuid7(), new_uuid7()
+    run(lambda c: tx.write_fields(c, K, U, a, skill(), 1000))
+    assert run(lambda c: tx.name_taken(c, K, U, b, "code-review")) is True
+    assert run(lambda c: tx.name_taken(c, K, U, a, "code-review")) is False  # its own row
+    assert run(lambda c: tx.name_taken(c, K, U, b, "Code-Review")) is False  # exact
+    assert run(lambda c: tx.name_taken(c, K, V, b, "code-review")) is False  # another user
+    run(lambda c: tx.tombstone(c, K, U, a, 2000))
+    assert run(lambda c: tx.name_taken(c, K, U, b, "code-review")) is False
+    assert run(lambda c: tx.write_fields(c, K, U, b, skill(), 3000)).outcome == "created"
+
+
+def test_persona_names_are_folded_and_trimmed(db):
+    a, b = new_uuid7(), new_uuid7()
+    run(lambda c: tx.write_fields(c, P, U, a, persona(), 1000))
+    for clash in ("Aria", "aria", "ARIA", "  Aria "):
+        assert run(lambda c: tx.name_taken(c, P, U, b, clash)) is True
+    assert run(lambda c: tx.name_taken(c, P, U, a, "ARIA")) is False  # a case-only rename of its own row
+    assert run(lambda c: tx.name_taken(c, P, V, b, "Aria")) is False
+    with pytest.raises(ValueError):
+        run(lambda c: tx.name_taken(c, Y, U, b, "x"))
+
+
+def test_the_skills_name_index_violation_is_a_name_conflict_and_other_users_may_share_names(db):
+    a, b, c_ = new_uuid7(), new_uuid7(), new_uuid7()
+    run(lambda c: tx.write_fields(c, K, U, a, skill(), 1000))
+    assert run(lambda c: tx.write_fields(c, K, V, c_, skill(), 1000)).outcome == "created"
+    # the check is the caller's; skip it to prove the backstop
+    out = run(lambda c: tx.write_guarded(c, K, U, b, skill(), 2000))
+    assert out.outcome == "name_conflict" and query("SELECT COUNT(*) AS n FROM skills WHERE user_id = ?", (U,))[0]["n"] == 1
+    assert len(log_rows("skill")) == 2
+
+
+def test_a_uuid_owned_by_another_user_is_a_uuid_conflict_for_every_new_table(db):
+    for desc, fields in ((K, skill()), (P, persona()), (Y, {"content": "c", "tag": "t"})):
+        ref = new_uuid7()
+        run(lambda c: tx.write_fields(c, desc, V, ref, fields, 1000))
+        out = run(lambda c: tx.write_guarded(c, desc, U, ref, {**fields, "name": "other"} if "name" in fields else fields, 2000))
+        assert out.outcome == "uuid_conflict", desc.table
+
+
+def test_a_default_persona_clears_the_other_default_with_a_stamp_and_a_log_row(db):
+    a, b = new_uuid7(), new_uuid7()
+    run(lambda c: tx.write_fields(c, P, U, a, persona(is_default=1), 1000, "dev-1", stamps={k: 900 for k in (*P.columns,)}))
+    out = run(lambda c: tx.write_fields(c, P, U, b, persona(name="Bo", is_default=1), 5000, "dev-2"))
+    assert out.outcome == "created"
+    first = srow_of("personas", a)
+    assert (first["is_default"], first["rev"], first["timestamp"]) == (0, 2, 5.0)
+    assert json.loads(first["field_ts"])["is_default"] == 5000
+    assert srow_of("personas", b)["is_default"] == 1
+    assert [(r["rev"], r["origin_device_id"]) for r in log_rows("persona", a)] == [(1, "dev-1"), (2, "dev-2")]
+    assert len(log_rows("persona", b)) == 1
+
+
+def test_an_exclusive_default_is_set_by_an_update_and_a_repeat_changes_nothing(db):
+    a, b = new_uuid7(), new_uuid7()
+    run(lambda c: tx.write_fields(c, P, U, a, persona(is_default=1), 1000))
+    run(lambda c: tx.write_fields(c, P, U, b, persona(name="Bo"), 2000))
+    run(lambda c: tx.write_fields(c, P, U, b, {"is_default": 1}, 3000, stamps={"is_default": 3000}))
+    assert (srow_of("personas", a)["is_default"], srow_of("personas", b)["is_default"]) == (0, 1)
+    before = len(log_rows("persona"))
+    out = run(lambda c: tx.write_fields(c, P, U, b, {"is_default": 1}, 4000, stamps={"is_default": 4000}))
+    assert out.outcome == "unchanged" and len(log_rows("persona")) == before
+    run(lambda c: tx.write_fields(c, P, U, b, {"is_default": 0}, 5000, stamps={"is_default": 5000}))
+    assert srow_of("personas", a)["is_default"] == 0  # a write of 0 clears nothing
+
+
+def test_the_exclusive_clear_skips_tombstoned_and_foreign_personas(db):
+    dead, theirs, mine = new_uuid7(), new_uuid7(), new_uuid7()
+    run(lambda c: tx.write_fields(c, P, U, dead, persona(name="Dead", is_default=1), 1000))
+    run(lambda c: tx.tombstone(c, P, U, dead, 1500))
+    run(lambda c: tx.write_fields(c, P, V, theirs, persona(is_default=1), 1000))
+    run(lambda c: tx.write_fields(c, P, U, mine, persona(is_default=1), 2000))
+    assert srow_of("personas", dead)["is_default"] == 1 and srow_of("personas", dead)["rev"] == 2
+    assert srow_of("personas", theirs, V)["is_default"] == 1 and srow_of("personas", theirs, V)["rev"] == 1
+
+
+def test_a_failure_after_the_sibling_clear_rolls_back_the_row_the_sibling_and_the_logs(db):
+    a, b = new_uuid7(), new_uuid7()
+    run(lambda c: tx.write_fields(c, P, U, a, persona(is_default=1), 1000))
+    before = len(log_rows("persona"))
+
+    def fail(c):
+        tx.write_fields(c, P, U, b, persona(name="Bo", is_default=1), 2000)
+        raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError):
+        run(fail)
+    assert srow_of("personas", a)["is_default"] == 1 and len(log_rows("persona")) == before
+    assert query("SELECT * FROM personas WHERE uuid = ?", (b,)) == []
+
+
+def test_a_damaged_sibling_stamp_raises_and_the_guarded_write_rolls_back(db):
+    a, b = new_uuid7(), new_uuid7()
+    run(lambda c: tx.write_fields(c, P, U, a, persona(is_default=1), 1000))
+    conn = make_connection()
+    conn.execute("UPDATE personas SET field_ts = '[1]' WHERE uuid = ?", (a,))
+    conn.commit()
+    conn.close()
+    with pytest.raises(UserDataError):
+        run(lambda c: tx.write_guarded(c, P, U, b, persona(name="Bo", is_default=1), 2000))
+    assert query("SELECT * FROM personas WHERE uuid = ?", (b,)) == []
+
+
+def test_tombstones_of_the_new_tables_are_terminal(db):
+    for desc, fields in ((K, skill()), (P, persona()), (Y, {"content": "c", "tag": "t"})):
+        ref = new_uuid7()
+        run(lambda c: tx.write_fields(c, desc, U, ref, fields, 1000))
+        run(lambda c: tx.tombstone(c, desc, U, ref, 2000))
+        out = run(lambda c: tx.write_fields(c, desc, U, ref, {"description" if desc is K else "content": "z"}, 3000, revive=True))
+        assert out.outcome == "entity_deleted", desc.table

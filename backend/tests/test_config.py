@@ -330,3 +330,20 @@ def test_user_data_limits_default_and_env_override(clean_env, monkeypatch):
     finally:
         monkeypatch.undo()
         importlib.reload(c)
+
+
+def test_user_content_limits_default_and_env_override(clean_env, monkeypatch):
+    import backend.config as c
+    keys = ("USER_CONTENT_NAME_MAX_CHARS", "USER_CONTENT_TEXT_MAX_BYTES")
+    try:
+        for key in keys:
+            monkeypatch.delenv(key, raising=False)
+        importlib.reload(c)
+        assert (c.USER_CONTENT_NAME_MAX_CHARS, c.USER_CONTENT_TEXT_MAX_BYTES) == (200, 262144)
+        monkeypatch.setenv("USER_CONTENT_NAME_MAX_CHARS", "5")
+        monkeypatch.setenv("USER_CONTENT_TEXT_MAX_BYTES", "10")
+        importlib.reload(c)
+        assert (c.USER_CONTENT_NAME_MAX_CHARS, c.USER_CONTENT_TEXT_MAX_BYTES) == (5, 10)
+    finally:
+        monkeypatch.undo()
+        importlib.reload(c)
