@@ -49,6 +49,23 @@ describe('ChatPage', () => {
     expect(screen.getByText('first answer')).toBeTruthy();
   });
 
+  it('a forked chat links to its original in the header, and following the link opens it', async () => {
+    const get = vi
+      .spyOn(chatsApi, 'get')
+      .mockResolvedValue(detail({ forked_from: 'u-orig', forked_from_id: 'orig-1' }) as never);
+    renderWithProviders(<ChatPage />, { route: '/chat/c1', path: '/chat/:chatId' });
+    const link = await screen.findByRole('link', { name: 'Forked from the original chat' });
+    expect(link.getAttribute('href')).toBe('/chat/orig-1');
+    fireEvent.click(link);
+    await waitFor(() => expect(get).toHaveBeenCalledWith('orig-1'));
+  });
+
+  it('an ordinary chat has no fork link', async () => {
+    renderWithProviders(<ChatPage />, { route: '/chat/c1', path: '/chat/:chatId' });
+    await screen.findByText('My chat');
+    expect(screen.queryByText(/Forked from/)).toBeNull();
+  });
+
   it('falls back to "Untitled chat" when the title is empty', async () => {
     vi.spyOn(chatsApi, 'get').mockResolvedValue(detail({ title: '' }) as never);
     renderWithProviders(<ChatPage />, { route: '/chat/c1', path: '/chat/:chatId' });

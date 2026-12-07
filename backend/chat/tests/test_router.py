@@ -1815,6 +1815,29 @@ def test_an_unsaved_temporary_chat_is_still_served_to_its_owner(client):
         assert client.get('/api/chats/tmp1').status_code == 200
 
 
+def test_get_chat_carries_forked_from_and_the_rest_id_of_the_original_against_a_real_database(client, user_a):
+    from backend.database.db_layer import make_connection
+    with migrated_db() as real, patch('backend.chat.router.db', real), patch('backend.chat.handler.db', real), \
+            patch('backend.auth.ownership.db', real):
+        real.save_chat("orig", "Original", 1.0, enable_thinking=1, user_id=user_a["id"])
+        real.save_chat("fork", "Fork", 2.0, enable_thinking=1, user_id=user_a["id"])
+        original_uuid = query("SELECT uuid FROM chats WHERE id = 'orig'")[0]["uuid"]
+        assert original_uuid != "orig"
+        # No db method sets `forked_from` (only the sync push creates forks): make the fork the way that path would.
+        conn = make_connection()
+        try:
+            conn.execute("UPDATE chats SET forked_from = ? WHERE id = 'fork'", (original_uuid,))
+            conn.commit()
+        finally:
+            conn.close()
+        body = client.get('/api/chats/fork').json
+        assert body["forked_from"] == original_uuid and body["forked_from_id"] == "orig"
+        assert client.get('/api/chats/orig').json["forked_from_id"] is None
+        real.delete_chat("orig")
+        body = client.get('/api/chats/fork').json
+        assert body["forked_from"] == original_uuid and body["forked_from_id"] is None
+
+
 def test_a_rag_setup_failure_keeps_the_chat_instead_of_orphaning_its_files(client):
     with patch('backend.chat.router.db') as mock_db, patch('backend.models.get_embedding_model', side_effect=RuntimeError("model down")), \
          patch('backend.rag.RAGProvider'), patch('backend.files.manager.FileManager'), patch('backend.chat.router.task_manager') as tm, \

@@ -10,7 +10,7 @@
 | :--- | :--- | :--- |
 | `__init__.py` | Package entry point and export aggregator. | `ChatHandler`, `TurnHandler`, `AgentHandler`, `ToolHandler`, `chat_bp`, `personas_bp` |
 | `agent_handler.py` | Orchestrates sub-agents with isolated contexts; `sources` collects the web pages an agent run used. | `AgentHandler` |
-| `handler.py` | Core chat flow logic and background task management. | `ChatHandler`, `THINKING_PROFILES` |
+| `handler.py` | Core chat flow logic and background task management. `get_history` (`GET /api/chats/<id>`) also returns `forked_from_id`, the REST id of a fork's live original (`null` when not a fork or the original is gone), because `forked_from` is a sync uuid. | `ChatHandler`, `THINKING_PROFILES` |
 | `cleanup.py` | Removal of unsaved temporary chats older than `TEMPORARY_CHAT_TTL_SECONDS`, run on the owner's chat-list request. | `purge_expired_temporary_chats` |
 | `message_uuid.py` | Reads and validates the client-made `uuid` of a turn's user message (`400 invalid_uuid`, `409 duplicate_message`; `docs/sync.md`). | `read_client_uuid`, `duplicate_message_response` |
 | `message_edit.py` | Merges an edited user message back into its stored content, keeping images and the attachment note. | `merge_edited_user_content` |

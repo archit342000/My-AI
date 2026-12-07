@@ -1075,3 +1075,25 @@ class TestChatSync:
     def test_the_log_rows_of_two_users_are_separate(self, sdb):
         _make(sdb, "a"), _make(sdb, "b", user="u2")
         assert {r["user_id"] for r in log_rows("chat")} == {"u1", "u2"}
+
+
+class TestLiveChatIdByUuid:
+    def test_returns_the_rest_id_of_a_live_same_owner_chat_whose_id_differs_from_its_uuid(self, sdb):
+        _make(sdb, "plain-id")
+        uuid = row("chats", "plain-id")["uuid"]
+        assert uuid != "plain-id"
+        assert sdb.get_live_chat_id_by_uuid("u1", uuid) == "plain-id"
+
+    def test_none_for_a_tombstoned_chat(self, sdb):
+        _make(sdb, "c")
+        uuid = row("chats", "c")["uuid"]
+        sdb.delete_chat("c")
+        assert sdb.get_live_chat_id_by_uuid("u1", uuid) is None
+
+    def test_none_for_another_users_chat_and_an_unknown_or_empty_uuid(self, sdb):
+        _make(sdb, "c")
+        uuid = row("chats", "c")["uuid"]
+        assert sdb.get_live_chat_id_by_uuid("u2", uuid) is None
+        assert sdb.get_live_chat_id_by_uuid("u1", "no-such-uuid") is None
+        assert sdb.get_live_chat_id_by_uuid("u1", "") is None
+        assert sdb.get_live_chat_id_by_uuid("u1", None) is None

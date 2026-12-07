@@ -84,6 +84,22 @@ class ChatOpsMixin(BaseMixin):
         finally:
             conn.close()
 
+    def get_live_chat_id_by_uuid(self, user_id: str, uuid: str | None) -> str | None:
+        """
+        REST `id` of the user's live chat whose sync `uuid` is `uuid`, or None (empty uuid, unknown, another user's, or
+        tombstoned). A web-created chat's `id` differs from its `uuid`, and the routes open chats by `id`.
+        """
+        if not uuid:
+            return None
+        conn = make_connection()
+        try:
+            row = conn.execute(
+                "SELECT id FROM chats WHERE uuid = ? AND user_id = ? AND deleted_at IS NULL", (uuid, user_id)
+            ).fetchone()
+            return row[0] if row else None
+        finally:
+            conn.close()
+
     def get_workspace_owner(self, workspace_id: str) -> str | None:
         """Owner (`user_id`) of a workspace, read straight from the DB. None if missing."""
         conn = make_connection()
