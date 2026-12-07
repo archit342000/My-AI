@@ -267,3 +267,21 @@ def test_pairing_settings_are_not_needed_with_the_static_provider():
     with _auth(AUTH_PROVIDER="static", AUTH_STATIC_EMAIL="a@x.io", CF_ACCESS_TEAM_DOMAIN="", CF_ACCESS_AUD="",
                PUBLIC_BASE_URL=""):
         validate_auth_config()
+
+
+# --- sync pull limits ---
+
+def test_sync_pull_limits_default_and_env_override(clean_env, monkeypatch):
+    import backend.config as c
+    try:
+        for key in ("SYNC_PULL_DEFAULT_LIMIT", "SYNC_PULL_MAX_LIMIT"):
+            monkeypatch.delenv(key, raising=False)
+        importlib.reload(c)
+        assert (c.SYNC_PULL_DEFAULT_LIMIT, c.SYNC_PULL_MAX_LIMIT) == (200, 500)
+        monkeypatch.setenv("SYNC_PULL_DEFAULT_LIMIT", "50")
+        monkeypatch.setenv("SYNC_PULL_MAX_LIMIT", "80")
+        importlib.reload(c)
+        assert (c.SYNC_PULL_DEFAULT_LIMIT, c.SYNC_PULL_MAX_LIMIT) == (50, 80)
+    finally:
+        monkeypatch.undo()
+        importlib.reload(c)

@@ -25,7 +25,8 @@ ALLOWED = [
     ("message_ops.py", "SELECT last_user_id, last_assistant_id, message_order_map FROM chats", "internal pointers by chat id"),
     ("message_ops.py", "SELECT history_compression FROM chats", "internal summary boundary by chat id"),
     ("message_ops.py", "SELECT 1 FROM messages WHERE uuid = ?", "uuid uniqueness spans tombstones (a deleted message is never resurrected)"),
-        ("chat_ops.py", "SELECT id FROM chats WHERE user_id = ?", "child-row cleanup of a deleted chat covers tombstoned chats too"),
+    ("sync_ops.py", "AS parent_uuid FROM messages m JOIN chats c", "sync pull must see tombstones (it delivers them)"),
+    ("chat_ops.py", "SELECT id FROM chats WHERE user_id = ?", "child-row cleanup of a deleted chat covers tombstoned chats too"),
 ]
 
 

@@ -12,6 +12,7 @@ Two ways to write:
 `history_rev` of a chat is bumped by `bump_history`, once per operation that changes its live message set other than by
 an append.
 """
+import hashlib
 import sqlite3
 import time
 from typing import Iterable, Optional
@@ -49,6 +50,16 @@ class DuplicateMessageUuid(Exception):
 def now_ms() -> int:
     """Current time in epoch milliseconds."""
     return int(time.time() * 1000)
+
+
+def cursor_check(seq: int, nonce: str) -> str:
+    """The `check` half of a pull cursor: the first 8 hex characters of sha256 of `<seq>:<nonce>` (`docs/sync.md`, "Change log and cursor")."""
+    return hashlib.sha256(f"{seq}:{nonce}".encode()).hexdigest()[:8]
+
+
+def format_cursor(seq: int, nonce: str) -> str:
+    """The opaque pull cursor of a log row: `<seq>.<check>`."""
+    return f"{seq}.{cursor_check(seq, nonce)}"
 
 
 def _select_sql(entity: str, where_sql: str, rev_add: int, tombstone: bool) -> str:

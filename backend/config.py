@@ -106,6 +106,9 @@ RATE_LIMIT_EXEMPT_ADMIN = os.getenv("RATE_LIMIT_EXEMPT_ADMIN", "True").lower() =
 # A temporary chat that nobody saved or discarded is removed once it is this old (seconds since its last turn), on its owner's next
 # chat-list request. Zero or less makes every idle unsaved temporary chat eligible at the next listing.
 TEMPORARY_CHAT_TTL_SECONDS = int(os.getenv("TEMPORARY_CHAT_TTL_SECONDS", 86400))
+# Sync pull (`docs/sync.md`, "Pull"): rows per page when the client sends no `limit`, and the largest `limit` served (larger is clamped).
+SYNC_PULL_DEFAULT_LIMIT = int(os.getenv("SYNC_PULL_DEFAULT_LIMIT", "200"))
+SYNC_PULL_MAX_LIMIT = int(os.getenv("SYNC_PULL_MAX_LIMIT", "500"))
 CHROMA_PATH = get_secret("CHROMA_PATH", os.path.abspath(os.path.join(DATA_DIR, "chroma_db")))
 
 # Ensure persistence directories exist

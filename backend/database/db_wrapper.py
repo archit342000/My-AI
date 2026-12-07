@@ -18,6 +18,7 @@ from .wrapper.code_execution_ops import CodeExecutionOpsMixin
 from .wrapper.clipboard_ops import ClipboardOpsMixin
 from .wrapper.user_ops import UserOpsMixin
 from .wrapper.device_ops import DeviceOpsMixin
+from .wrapper.sync_ops import SyncOpsMixin
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,7 @@ class DatabaseWrapper(
     ClipboardOpsMixin,
     UserOpsMixin,
     DeviceOpsMixin,
+    SyncOpsMixin,
     BaseMixin
 ):
 

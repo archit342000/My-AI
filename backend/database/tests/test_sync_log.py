@@ -1,4 +1,5 @@
 """Tests for backend.database.sync_log: the one place that bumps rev, stamps field_ts and writes sync_changes."""
+import hashlib
 import json
 import sqlite3
 
@@ -203,3 +204,10 @@ def test_a_deleted_chat_bumps_history_rev_with_its_tombstone(db):
     db.add_message("c1", "user", "x")
     db.delete_chat("c1")
     assert row("chats", "c1")["history_rev"] == 2
+
+
+def test_cursor_check_is_the_first_8_hex_of_sha256_of_seq_and_nonce():
+    assert sync_log.cursor_check(57, "00ff00ff00ff00ff") == hashlib.sha256(b"57:00ff00ff00ff00ff").hexdigest()[:8]
+    assert sync_log.format_cursor(57, "00ff00ff00ff00ff") == "57." + sync_log.cursor_check(57, "00ff00ff00ff00ff")
+    assert sync_log.cursor_check(57, "a") != sync_log.cursor_check(57, "b")
+    assert sync_log.cursor_check(57, "a") != sync_log.cursor_check(58, "a")

@@ -139,7 +139,7 @@ Body `{"error": "<short message>", "code": "<machine code>", "details": {...}}` 
 | 404 | `not_found` | unknown, or another user's, blob or chat |
 | 409 | `cursor_invalid` | pull cursor from another history: pull from the start |
 | 409 | `push_id_reuse` | same `push_id`, different request |
-| 409 | `duplicate_message` | a turn start repeats a message uuid of that chat |
+| 409 | `duplicate_message` | a turn start repeats a message uuid of any chat |
 | 413 | `payload_too_large` | body, counts or blob over the limits |
 | 429 | `rate_limited` | over a limit; `Retry-After` in seconds |
 | 500 | `server_error` | unexpected failure; the push rolled back |

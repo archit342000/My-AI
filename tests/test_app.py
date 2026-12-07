@@ -97,6 +97,7 @@ def _cloudflare_provider():
 
 @pytest.mark.parametrize("path", [
     '/api/me',
+    '/api/sync/pull',
     '/',
     '/some_static_file.js',
     '/api/tools/code-execution/ws',
@@ -824,6 +825,20 @@ def test_a_device_of_an_admin_account_is_rate_limited_like_a_user(client, device
         statuses = [client.get('/api/me', headers=_device(device_env, device["token"])) for _ in range(2)]
     assert statuses[0].status_code == 200
     assert statuses[1].status_code == 429 and int(statuses[1].headers["Retry-After"]) >= 1
+
+
+def test_a_paired_device_and_a_browser_session_pull_only_their_own_users_changes(client, device_env):
+    """The pull route is registered under /api/sync behind authenticate_request and answers for the caller's user."""
+    mine = device_env.db.get_user_by_email("user@test.io")["id"]
+    boss = device_env.db.get_user_by_email("boss@test.io")["id"]
+    device_env.db.add_skill("s-mine", "my skill", "d", "i", mine)
+    device_env.db.add_skill("s-boss", "boss skill", "d", "i", boss)
+    device = _pair(client, device_env)
+    with patch('backend.sync.pull.db', device_env.db):
+        by_device = client.get('/api/sync/pull', headers=_device(device_env, device["token"]))
+        by_browser = client.get('/api/sync/pull', headers=_browser(device_env, "boss@test.io"))
+    assert [c["name"] for c in by_device.get_json()["changes"]] == ["my skill"]
+    assert [c["name"] for c in by_browser.get_json()["changes"]] == ["boss skill"]
 
 
 def test_a_device_cannot_pair_list_or_revoke_devices(client, device_env):
