@@ -1,12 +1,20 @@
 """Tests for the sync router: `GET /api/sync/pull` end to end on a real temporary database (data made through the real wrappers)."""
+import json
+import threading
 from unittest.mock import patch
 
 import pytest
-from flask import Flask
+from flask import Flask, g
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from backend.database.wrapper.tests.sync_helpers import migrated_db, row
 from backend.database.wrapper.tests.sync_pull_helpers import put_mcp, put_setting, write
+from backend import config
+from backend.database import sync_log
+from backend.database.uuid7 import new_uuid7
+from backend.database.wrapper.tests.sync_helpers import log_rows, query
 from backend.sync import sync_bp
+from backend.sync.tests.push_helpers import at, block, msg, push as push_body
 
 A = {"id": "user-a", "email": "a@x.io", "role": "user"}
 B = {"id": "user-b", "email": "b@x.io", "role": "user"}
@@ -241,3 +249,188 @@ def test_corrupt_json_in_a_column_is_a_500_not_a_masked_value(db, client):
     write("UPDATE user_settings SET value = '{broken' WHERE key = 'bad'")
     response = pull(client)
     assert response.status_code == 500 and response.get_json()["code"] == "server_error"
+
+
+# --- POST /api/sync/push ---------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def pdb(db):
+    """The pull database fixture with push patched onto it too; deletes go through the wrapper (no turn to stop)."""
+    def fake_delete(chat_id):
+        db.delete_chat(chat_id)
+        return True
+
+    with patch("backend.sync.push.db", db), patch("backend.sync.push.server_hooks.delete_chat_fully", side_effect=fake_delete), \
+            patch("backend.sync.push.server_hooks.turn_running", return_value=False):
+        yield db
+
+
+def post(client, body, **kw):
+    return client.post("/api/sync/push", json=body, **kw)
+
+
+def seed_chat(db, user=A["id"], chat_id="c1", count=2):
+    db.ensure_chat_exists(chat_id, user)
+    for i in range(count):
+        db.add_message(chat_id, "user" if i % 2 == 0 else "assistant", f"m{i}")
+    return row("chats", chat_id)["uuid"], [m["uuid"] for m in query_messages(chat_id)]
+
+
+def query_messages(chat_id):
+    return query("SELECT * FROM messages WHERE chat_id = ? ORDER BY id", (chat_id,))
+
+
+def counts():
+    return len(log_rows()), query("SELECT count(*) AS n FROM messages")[0]["n"], query("SELECT count(*) AS n FROM chats")[0]["n"]
+
+
+def test_a_push_on_the_current_head_appends_and_the_web_and_pull_see_it(pdb, client):
+    chat, uuids = seed_chat(pdb)
+    new = msg(role="assistant", content="from the phone")
+    response = post(client, push_body(block(chat, [new], base={"head_uuid": uuids[-1], "history_rev": 1}, parent_uuid=uuids[-1])))
+    assert response.status_code == 200 and response.get_json()["results"][0]["outcome"] == "appended"
+    assert [m["content"] for m in pdb.get_messages("c1")][-1] == "from the phone"
+    pulled = [c for c in pull(client).get_json()["changes"] if c["entity"] == "message"]
+    assert pulled[-1]["uuid"] == new["uuid"] and pulled[-1]["chat_uuid"] == chat
+
+
+def test_a_push_after_a_web_edit_forks_with_the_shared_prefix(pdb, client):
+    chat, uuids = seed_chat(pdb, count=3)
+    pdb.delete_message("c1", row("messages", 3)["id"])  # a history change elsewhere
+    new = msg()
+    out = post(client, push_body(block(chat, [new], base={"head_uuid": uuids[-1], "history_rev": 1}, parent_uuid=uuids[1]))).get_json()
+    result = out["results"][0]
+    assert result["outcome"] == "forked" and result["fork"]["forked_from"] == chat and result["fork"]["fork_point"] == uuids[1]
+    fork_id = result["fork"]["id"]
+    assert [m["content"] for m in pdb.get_messages(fork_id)] == ["m0", "m1", "hi"]
+    assert [m["content"] for m in pdb.get_messages("c1")] == ["m0", "m1"]  # the original is untouched by the push
+    fork = [c for c in pull(client).get_json()["changes"] if c["entity"] == "chat" and c["uuid"] == fork_id][0]
+    assert fork["forked_from"] == chat and fork["fork_point"] == uuids[1]
+
+
+def test_the_same_body_twice_changes_nothing_and_sets_the_replay_header(pdb, client):
+    body = push_body(block(new_uuid7(), [msg()]))
+    first = post(client, body)
+    assert first.status_code == 200 and "Idempotent-Replay" not in first.headers
+    before = counts()
+    second = post(client, body)
+    assert second.get_json() == first.get_json() and second.headers["Idempotent-Replay"] == "true" and counts() == before
+    changed = {**body, "chats": [{**body["chats"][0], "meta": {"title": at("x", 1)}}]}
+    reuse = post(client, changed)
+    assert reuse.status_code == 409 and reuse.get_json()["code"] == "push_id_reuse"
+
+
+def test_metadata_is_last_writer_wins_and_never_forks(pdb, client):
+    chat, uuids = seed_chat(pdb)
+    far = sync_log.now_ms() + 1000  # inside the clock skew, so it is not clamped and a tie is exact
+    stale = {"head_uuid": "0193a1b2-c3d5-7000-9111-222233334444", "history_rev": 99}  # a stale base would fork a block with messages
+    assert post(client, push_body(block(chat, [], base=stale, meta={"title": at("old", 1)}))).get_json()["results"][0]["outcome"] == "unchanged"
+    assert row("chats", "c1")["title"] != "old"
+    out = post(client, push_body(block(chat, [], base=stale, meta={"title": at("new", far), "temperature": at(0.3, far)}))).get_json()
+    assert out["results"][0]["outcome"] == "appended" and row("chats", "c1")["title"] == "new" and row("chats", "c1")["temperature"] == 0.3
+    assert post(client, push_body(block(chat, [], base=stale, meta={"title": at("tie", far)}))).get_json()["results"][0]["outcome"] == "unchanged"
+    assert row("chats", "c1")["title"] == "new" and counts()[2] == 1  # no fork chat was made
+    mixed = post(client, push_body(block(chat, [msg()], base=stale, meta={"title": at("on the fork", 10**14)}))).get_json()["results"][0]
+    assert mixed["outcome"] == "forked" and row("chats", mixed["fork"]["id"])["title"] == "on the fork" and row("chats", "c1")["title"] == "new"
+
+
+def test_model_engine_is_a_last_writer_wins_chat_field_and_status_is_stored(pdb, client):
+    chat = new_uuid7()
+    assistant = msg(role="assistant", status="incomplete")
+    far = sync_log.now_ms() + 1000
+    post(client, push_body(block(chat, [msg(), assistant], meta={"model_engine": at("device", far)})))
+    assert row("chats", chat)["model_engine"] == "device"
+    stored = query("SELECT status FROM messages WHERE uuid = ?", (assistant["uuid"],))[0]
+    assert stored["status"] == "incomplete"
+    older = post(client, push_body(block(chat, [], meta={"model_engine": at("my_ai", far - 1)}))).get_json()["results"][0]
+    assert older["outcome"] == "unchanged" and row("chats", chat)["model_engine"] == "device"
+    newer = post(client, push_body(block(chat, [], meta={"model_engine": at("my_ai", far + 1)}))).get_json()["results"][0]
+    assert newer["outcome"] == "appended" and row("chats", chat)["model_engine"] == "my_ai"
+    pulled = {c["uuid"]: c for c in pull(client).get_json()["changes"]}
+    assert pulled[assistant["uuid"]]["status"] == "incomplete"
+
+
+def test_two_pushes_to_one_chat_from_two_threads_one_appends_one_forks(pdb, app):
+    chat, uuids = seed_chat(pdb)
+    base = {"head_uuid": uuids[-1], "history_rev": 1}
+    barrier, outcomes = threading.Barrier(2), []
+
+    def worker():
+        barrier.wait()
+        response = app.test_client().post("/api/sync/push", json=push_body(block(chat, [msg()], base=base, parent_uuid=uuids[-1])))
+        outcomes.append(response.get_json()["results"][0]["outcome"])
+
+    threads = [threading.Thread(target=worker) for _ in range(2)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert sorted(outcomes) == ["appended", "forked"]
+
+
+def test_delete_wins_a_later_push_is_chat_deleted_and_pull_returns_the_tombstone(pdb, client):
+    chat, uuids = seed_chat(pdb)
+    pdb.add_message("c1", "assistant", "changed remotely")
+    out = post(client, push_body({"uuid": chat, "deleted": True})).get_json()["results"][0]
+    assert out["outcome"] == "deleted"
+    later = post(client, push_body(block(chat, [msg()], base=None, parent_uuid=uuids[0]))).get_json()["results"][0]
+    assert later["outcome"] == "chat_deleted"
+    tombstone = [c for c in pull(client).get_json()["changes"] if c["entity"] == "chat" and c["uuid"] == chat][0]
+    assert tombstone["deleted_at"] is not None
+
+
+def test_another_users_chat_or_message_uuid_is_rejected_with_nothing_written(pdb, client):
+    theirs, their_messages = seed_chat(pdb, B["id"], "cb")
+    before = counts()
+    out = post(client, push_body(block(theirs, [msg()]), block(new_uuid7(), [msg(their_messages[0])]))).get_json()["results"]
+    assert [(r["outcome"], r["code"]) for r in out] == [("rejected", "uuid_conflict")] * 2
+    assert all(set(r) == {"chat_uuid", "outcome", "code"} for r in out) and counts() == before
+
+
+def test_over_limit_bad_json_and_bad_push_id_are_4xx_with_a_code(pdb, client, app, monkeypatch):
+    monkeypatch.setattr(config, "SYNC_PUSH_MAX_BODY_BYTES", 2000)
+    big = push_body(block(new_uuid7(), [msg(content="x" * 5000)]))
+    for kwargs in ({"json": big}, {"data": json.dumps(big), "content_type": "application/json",
+                                    "environ_overrides": {"wsgi.input_terminated": True, "CONTENT_LENGTH": ""}}):
+        response = client.post("/api/sync/push", **kwargs)
+        assert response.status_code == 413 and response.get_json()["code"] == "payload_too_large"
+    monkeypatch.setattr(config, "SYNC_PUSH_MAX_BODY_BYTES", 10**9)
+    with patch("backend.sync.router.read_json_object", side_effect=RequestEntityTooLarge()):  # the app-wide limit is never the 500 path
+        response = client.post("/api/sync/push", json=big)
+    assert response.status_code == 413 and response.get_json()["code"] == "payload_too_large"
+    bad = client.post("/api/sync/push", data="{not json", content_type="application/json")
+    assert bad.status_code == 400 and bad.get_json()["code"] == "invalid_request"
+    assert post(client, {"push_id": "0193a1b2-c3d8-4000-8111-222233334447", "chats": []}).get_json()["code"] == "invalid_request"
+    too_many = push_body(*[block(new_uuid7()) for _ in range(config.SYNC_PUSH_MAX_CHATS + 1)])
+    monkeypatch.setattr(config, "SYNC_PUSH_MAX_BODY_BYTES", 8 * 1024 * 1024)
+    assert post(client, too_many).status_code == 413
+
+
+def test_an_injected_database_failure_is_500_stores_nothing_and_the_replay_succeeds(pdb, client):
+    body = push_body(block(new_uuid7(), [msg()]))
+    before = counts()
+    with patch("backend.database.sync_push_tx.PushTransaction.save_push", side_effect=RuntimeError("disk on fire /secret")), \
+            patch("backend.sync.router.log_event") as events:
+        response = post(client, body)
+    assert response.status_code == 500 and response.get_json() == {"error": "Could not apply the push. Try again.", "code": "server_error"}
+    assert "disk on fire" in events.call_args.args[1]["error"] and counts() == before
+    assert query("SELECT 1 FROM sync_pushes") == []
+    ok = post(client, body)
+    assert ok.status_code == 200 and "Idempotent-Replay" not in ok.headers and counts()[1] == before[1] + 1
+
+
+def test_a_turn_active_delete_is_409_and_the_same_push_id_can_be_retried(pdb, client):
+    chat, _ = seed_chat(pdb)
+    body = push_body({"uuid": chat, "deleted": True})
+    with patch("backend.sync.push.server_hooks.delete_chat_fully", return_value=False):
+        response = post(client, body)
+    assert response.status_code == 409 and response.get_json()["code"] == "turn_active"
+    assert post(client, body).get_json()["results"][0]["outcome"] == "deleted"
+
+
+def test_a_device_request_records_its_device_id_on_the_log_rows(pdb, app, client):
+    @app.before_request
+    def _device():
+        g.device = {"id": "dev-7", "name": "phone"}
+
+    chat = new_uuid7()
+    post(client, push_body(block(chat, [msg()])))
+    assert {r["origin_device_id"] for r in log_rows()} == {"dev-7"}

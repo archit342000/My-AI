@@ -1,16 +1,22 @@
 # backend/sync
-**Role:** The server side of device sync: the routes under `/api/sync` that let a phone read what changed. The protocol is `docs/sync.md`; this README states local facts only.
+**Role:** The server side of device sync: the routes under `/api/sync` that let a phone read what changed (pull) and send what it did offline (push). The protocol is `docs/sync.md`; this README states local facts only.
 
 ## Layout
 | File | Purpose |
 | :--- | :--- |
-| `router.py` | `sync_bp` (`/api/sync`): `GET /pull`. Thin: reads `cursor` and `limit`, answers with `build_pull_response`. Runs behind `authenticate_request`, so browser sessions and paired devices both reach it as their user. |
+| `router.py` | `sync_bp` (`/api/sync`): `GET /pull` and `POST /push`. Thin: pull reads `cursor` and `limit`; push checks the body size, reads the JSON and calls `handle_push` (`Idempotent-Replay: true` on a replay). Runs behind `authenticate_request`, so browser sessions and paired devices both reach it as their user. |
 | `pull.py` | `parse_cursor`, `parse_limit`, `build_pull_response`: validates the query, makes one database call, orders the page (chat objects first, then the rest in seq order) and builds `next_cursor`. |
 | `wire.py` | `WIRE_COLUMNS`: the only table of wire names and server columns (`docs/sync-entities.md`); `to_wire` and `stub`. A column not listed never reaches the wire. |
+| `push.py` | `handle_push` (parse, replay check, delete blocks, then one transaction over the other blocks and entity items, response stored under the `push_id`) and `ENTITY_APPLIERS`, the registry entity stories fill (empty: items answer `rejected` / `not_supported`). |
+| `push_parse.py` | `parse_push`, `canonical_hash`: envelope errors raise, a bad chat block is marked `rejected` with its code; `META_FIELDS` is the LWW chat field list. |
+| `forks.py` | `plan_block`: the whole decision table of `docs/sync.md` (created, appended, forked, rejected, ...) as a pure function over the block and the chat state. |
+| `lww.py` | `merge_fields`: per-field last-writer-wins with the `at` clamp; reused by the entity stories. |
+| `server_hooks.py` | The two reaches into the server: `delete_chat_fully` (the web delete path) and `turn_running`. |
 | `errors.py` | `SyncRequestError` and `sync_error`: error bodies `{"error", "code"}`. Reuse them for the other sync routes. |
 
 ## Context
-- **Depends on:** `backend/database/wrapper/sync_ops.py` (the page read, all SQL), `backend/database/sync_log.py` (cursor format), `backend/config.py` (`SYNC_PULL_DEFAULT_LIMIT`, `SYNC_PULL_MAX_LIMIT`).
+- **Depends on:** `backend/database/wrapper/sync_ops.py` (the page read, all SQL), `backend/database/sync_log.py` (cursor format), `backend/database/sync_push_tx.py` and `wrapper/sync_push_ops.py` (the push transaction), `backend/config.py` (`SYNC_PULL_*`, `SYNC_PUSH_*`, `SYNC_MESSAGE_MAX_BYTES`, `SYNC_CLOCK_SKEW_MS`).
+- **Push:** decisions live in `forks.py` (no database), SQL only in `backend/database/sync_push_tx.py` (`PushTransaction`: `BEGIN IMMEDIATE`, so pushes serialise on SQLite's one writer and every block is decided against the state the previous one left). `deleted` blocks run first through `server_hooks.delete_chat_fully` outside that transaction and are idempotent. A running turn on the chat makes a block fork. `forks.py`, `lww.py` and `push_parse.py` do no database access (they may import `uuid7` helpers); the database layer must not import `backend.sync` at module level.
 - **Flow:** a pull is one read snapshot: the user's newest log row per entity and ref after the cursor, then the current rows they name, tombstones included. A chat of a page's messages that is not itself on the page is added, so a page is self-contained. A log row without a row is a `purged` stub. Live temporary chats and their messages are skipped.
 
 ## Conventions

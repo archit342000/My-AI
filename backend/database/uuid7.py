@@ -5,7 +5,7 @@ import time
 import uuid
 from typing import Optional
 
-_UUID7_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+_UUID7_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 
 
 def new_uuid7(ts_seconds: Optional[float] = None) -> str:
@@ -29,5 +29,5 @@ def new_uuid7(ts_seconds: Optional[float] = None) -> str:
 
 def is_uuid7(value: object) -> bool:
     """Return True when `value` is a lowercase hyphenated UUIDv7 string (version nibble 7, variant 8-b)."""
-    return isinstance(value, str) and _UUID7_RE.match(value) is not None
+    return isinstance(value, str) and _UUID7_RE.fullmatch(value) is not None
 

@@ -354,3 +354,21 @@ def test_forget_chat_lets_a_removal_error_reach_the_caller(tmp_path):
          patch("backend.task_manager.manager.os.remove", side_effect=PermissionError("denied")):
         with pytest.raises(PermissionError):
             mgr.forget_chat("c1")
+
+
+def test_is_turn_busy_for_a_live_worker_and_for_a_claim(manager, mock_worker_class):
+    assert manager.is_turn_busy("c1") is False
+    mock_worker_class.return_value.is_alive.return_value = True
+    manager.start_task("c1", lambda: None)
+    assert manager.is_turn_busy("c1") is True
+    mock_worker_class.return_value.is_alive.return_value = False
+    assert manager.is_turn_busy("c1") is False  # a dead worker is not a turn
+    assert manager.claim_turn("c2") is True
+    assert manager.is_turn_busy("c2") is True
+    manager.release_turn_claim("c2")
+    assert manager.is_turn_busy("c2") is False
+
+
+def test_is_turn_busy_takes_nothing(manager):
+    manager.is_turn_busy("c1")
+    assert manager.claim_turn("c1") is True  # the read did not claim the slot

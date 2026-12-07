@@ -285,3 +285,28 @@ def test_sync_pull_limits_default_and_env_override(clean_env, monkeypatch):
     finally:
         monkeypatch.undo()
         importlib.reload(c)
+
+
+# --- sync push limits ---
+
+_PUSH_DEFAULTS = {
+    "SYNC_PUSH_MAX_BODY_BYTES": 8 * 1024 * 1024, "SYNC_PUSH_MAX_CHATS": 100, "SYNC_PUSH_MAX_MESSAGES": 500,
+    "SYNC_PUSH_MAX_ENTITIES": 500, "SYNC_MESSAGE_MAX_BYTES": 1024 * 1024, "SYNC_PUSH_RETENTION_DAYS": 30,
+    "SYNC_CLOCK_SKEW_MS": 300000,
+}
+
+
+def test_sync_push_limits_default_and_env_override(clean_env, monkeypatch):
+    import backend.config as c
+    try:
+        for key in _PUSH_DEFAULTS:
+            monkeypatch.delenv(key, raising=False)
+        importlib.reload(c)
+        assert {key: getattr(c, key) for key in _PUSH_DEFAULTS} == _PUSH_DEFAULTS
+        monkeypatch.setenv("SYNC_PUSH_MAX_CHATS", "7")
+        monkeypatch.setenv("SYNC_PUSH_RETENTION_DAYS", "2")
+        importlib.reload(c)
+        assert (c.SYNC_PUSH_MAX_CHATS, c.SYNC_PUSH_RETENTION_DAYS) == (7, 2)
+    finally:
+        monkeypatch.undo()
+        importlib.reload(c)

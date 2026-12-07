@@ -109,6 +109,15 @@ TEMPORARY_CHAT_TTL_SECONDS = int(os.getenv("TEMPORARY_CHAT_TTL_SECONDS", 86400))
 # Sync pull (`docs/sync.md`, "Pull"): rows per page when the client sends no `limit`, and the largest `limit` served (larger is clamped).
 SYNC_PULL_DEFAULT_LIMIT = int(os.getenv("SYNC_PULL_DEFAULT_LIMIT", "200"))
 SYNC_PULL_MAX_LIMIT = int(os.getenv("SYNC_PULL_MAX_LIMIT", "500"))
+# Sync push (`docs/sync.md`, "Push" and "Limits"): body bytes, chat blocks, messages and entity items per push, bytes of one message
+# text field or chat meta string, days a `push_id` is remembered for replay, and how far ahead of server time a device's `at` is believed (milliseconds).
+SYNC_PUSH_MAX_BODY_BYTES = int(os.getenv("SYNC_PUSH_MAX_BODY_BYTES", str(8 * 1024 * 1024)))
+SYNC_PUSH_MAX_CHATS = int(os.getenv("SYNC_PUSH_MAX_CHATS", "100"))
+SYNC_PUSH_MAX_MESSAGES = int(os.getenv("SYNC_PUSH_MAX_MESSAGES", "500"))
+SYNC_PUSH_MAX_ENTITIES = int(os.getenv("SYNC_PUSH_MAX_ENTITIES", "500"))
+SYNC_MESSAGE_MAX_BYTES = int(os.getenv("SYNC_MESSAGE_MAX_BYTES", str(1024 * 1024)))
+SYNC_PUSH_RETENTION_DAYS = int(os.getenv("SYNC_PUSH_RETENTION_DAYS", "30"))
+SYNC_CLOCK_SKEW_MS = int(os.getenv("SYNC_CLOCK_SKEW_MS", str(5 * 60 * 1000)))
 CHROMA_PATH = get_secret("CHROMA_PATH", os.path.abspath(os.path.join(DATA_DIR, "chroma_db")))
 
 # Ensure persistence directories exist

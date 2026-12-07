@@ -22,6 +22,7 @@
 | `settings_ops.py` | Dynamic system preferences and allowlist configurations. | `SettingsOpsMixin` |
 | `skill_ops.py` | Retrieval and execution details for custom assistant skills. Per user: `add_skill` is an upsert that cannot take over another user's id (returns False), names are unique per user. | `SkillOpsMixin` |
 | `sync_ops.py` | The read behind sync pull: one snapshot of a user's change-log page (newest row per entity and ref, live temporary chats left out) and the current rows it names, tombstones included. Every statement that reads rows filters the caller's `user_id` (the cursor check reads only `seq` and `nonce`); `CursorInvalid` for a cursor from another history. | `SyncOpsMixin`, `CursorInvalid` |
+| `sync_push_ops.py` | Entry points of sync push: `begin_sync_push` (the `PushTransaction`), `get_stored_push` (replay fast path, no write lock) and `lookup_sync_chat` (ownership probe for delete blocks; another user's chat reports only existence). | `SyncPushOpsMixin` |
 | `task_ops.py` | Persistence related to background tasks. | `TaskOpsMixin` |
 | `user_ops.py` | Users table: lookup by email or id, create, activate/deactivate, list. | `UserOpsMixin` |
 | `device_ops.py` | Devices table (paired phones): create with token hash, read with its user, list, revoke, throttled last-seen touch. Only the token hash is stored. | `DeviceOpsMixin` |

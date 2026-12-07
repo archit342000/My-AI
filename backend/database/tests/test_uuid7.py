@@ -29,3 +29,4 @@ def test_is_uuid7_rejects_other_values():
     assert not is_uuid7(None)
     assert not is_uuid7(123)
     assert not is_uuid7("")
+    assert not is_uuid7(new_uuid7() + "\n")  # `$` would accept a trailing newline

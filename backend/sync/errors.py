@@ -17,3 +17,8 @@ class SyncRequestError(Exception):
 def sync_error(status: int, code: str, message: str) -> Tuple:
     """The Flask response for a sync error: body `error` plus `code`, with this status."""
     return jsonify({"error": message, "code": code}), status
+
+
+def payload_too_large() -> SyncRequestError:
+    """The `413 payload_too_large` error of a push over its body or count limits."""
+    return SyncRequestError(413, "payload_too_large", "The push is too large. Send less in one push.")

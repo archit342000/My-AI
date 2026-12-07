@@ -77,26 +77,26 @@ Per page the server selects the user's log rows after the cursor, keeps only the
 **Chat block** fields: `uuid`; `base` (null for a chat the server has not seen, else `head_uuid`, the last live message the device had synced (null for an empty chat), and `history_rev` it had synced); `parent_uuid` (the message the first pushed message follows in the device's view: `base.head_uuid` for a pure append, an earlier message when the device edited, regenerated or stopped and so truncated its history, null at chat start); `messages` (new live messages in order); `tombstones` (the full set of message uuids the device deleted by an in-place delete, so deleting message k lists k and every later message removed; messages cut off by `parent_uuid` need not be listed); `meta` (chat field to `{v, at}`). A block with `"deleted": true` (with its `uuid`; `base` and the other fields are ignored) deletes the chat: see below.
 **Entity item** (skills, personas, memories, mcp_servers by `uuid`; settings by `key`): `fields` (name to `{v, at}`; creates the row when unknown) and optional `delete` (`{at}`, a tombstone).
 
-**Whole push.** It is validated, then applied in ONE transaction; a failure rolls every block back. An unusable envelope (bad JSON, missing or non-v7 `push_id`, body or count limits, the same chat uuid in two blocks, the same message uuid twice anywhere in the push, two items for one entity ref) fails the whole push with `400 invalid_request` or `413`, so a retry never fails halfway. Such a `4xx` is not retryable: the device stops pushing, shows the error and keeps its outbox. Everything below is decided against the chat's state BEFORE the block changes anything (`head` = last live message by id).
+**Whole push.** It is validated, then applied in ONE transaction; a failure rolls every block back. The one exception is `deleted` blocks: they run first, each on its own (they stop the turn and clean files, which the transaction cannot), and are idempotent, so a replay after a later failure is safe. A delete whose turn does not stop in time answers the whole push `409 turn_active` (nothing else applied); the device retries the same `push_id`. An unusable envelope (bad JSON, missing or non-v7 `push_id`, body or count limits, the same chat uuid in two blocks, the same message uuid twice anywhere in the push, two items for one entity ref) fails the whole push with `400 invalid_request` or `413`, so a retry never fails halfway. Such a `4xx` is not retryable: the device stops pushing, shows the error and keeps its outbox. Everything below is decided against the chat's state BEFORE the block changes anything (`head` = last live message by id).
 
 **Per block, in order.**
-1. Validate: a chat uuid or message uuid owned by another user, a `parent_uuid` that is neither null nor a message of that chat, a uuid that is not a UUIDv7, or an oversized field makes the block `rejected` with `code` (`uuid_conflict`, `invalid_uuid`, `invalid_request`, `field_too_large`). Other blocks still apply; the HTTP status stays `200`. A rejected block is not retryable: the device parks it, shows the user and never drops it silently.
+1. Validate: a chat uuid or message uuid owned by another user, a `parent_uuid` that is neither null nor a message of that chat, a uuid that is not a UUIDv7, or an oversized field, or known pushed messages after new ones in `messages`, makes the block `rejected` with `code` (`uuid_conflict`, `invalid_uuid`, `invalid_request`, `field_too_large`). Other blocks still apply; the HTTP status stays `200`. A rejected block is not retryable: the device parks it, shows the user and never drops it silently.
 2. Classify the pushed messages: known (uuid already in this chat, tombstoned ones included: a deleted message is never resurrected), elsewhere (uuid in another chat of the user), new. A block mixing elsewhere and new messages is `exists_elsewhere`, never partly applied.
 3. Outcome:
    - `"deleted": true` on a live chat: `deleted`. The chat and its live messages are tombstoned. **Delete wins**: it applies even if the chat changed remotely since the base; there is no fork for a delete. On an already tombstoned chat: `deleted`, nothing written.
    - `"deleted": true` on an unknown chat: the server records a tombstoned chat for the uuid (nothing else is created) and answers `deleted`; later blocks for that uuid get `chat_deleted`. `messages` of a deleted block are ignored.
-   - chat unknown: `created` (chat made with the pushed uuid, messages appended, `meta` applied); if any message is elsewhere: `exists_elsewhere`, nothing created.
+   - chat unknown: `created` (chat made with the pushed uuid, messages appended, `meta` applied; `base` and `parent_uuid` are ignored, so a chat is recreated after a database restore); if any message is elsewhere: `exists_elsewhere`, nothing created.
    - chat tombstoned (otherwise): `chat_deleted`, nothing written. The device drops its pending entries for the chat, keeps the unsynced messages locally, tells the user, and may resend them under a new chat uuid.
    - any message elsewhere: `exists_elsewhere`, `moved_to` names the chat holding the uuid (a replay of a block that forked), nothing written.
    - no new messages: `unchanged` when nothing was written, else `appended` (tombstones and `meta` applied).
-   - new messages and the block is clean: `appended`; otherwise `forked`. **Clean** means: if some pushed messages are known (a resend under a new push_id), the live head equals the last live known pushed message (`history_rev` and `base` are ignored); if none are known, `base` is not null, `base.head_uuid` equals the head (null equals null for an empty chat) and `base.history_rev` equals the chat's `history_rev`.
+   - new messages and the block is clean: `appended`; otherwise `forked`. **Clean** means: if some pushed messages are known (a resend under a new push_id), the live head equals the last live known pushed message (`history_rev` and `base` are ignored); if none are known, `base` is not null, `base.head_uuid` equals the head (null equals null for an empty chat) and `base.history_rev` equals the chat's `history_rev`. A block is never clean while a turn runs on the chat (or a send holds its turn): it forks, so a push never lands inside a live turn.
 4. Effects for `created`, `appended`, `unchanged`: apply `tombstones` (live messages of this chat; others ignored) and `meta`; for `appended` with `parent_uuid` not the head, first tombstone the live messages after `parent_uuid` that are not known pushed messages; then append the new messages. `history_rev` goes +1 once per block that tombstoned anything.
 
 ## Fork
 
 (`parent_uuid` in a push block is the device's view anchor; the message field `parent_uuid` of `docs/sync-entities.md` is the turn anchor. They are different fields.)
 
-When a block is not clean the server creates a new chat: UUIDv7 made by the server, `forked_from` = the original chat's uuid, `fork_point` = uuid, in the original, of the last shared message (the attach point: `parent_uuid`, or the last known pushed message; the nearest earlier live message when that is not live; null at chat start). It copies the original's live messages up to and including `fork_point`, leaving out messages in `tombstones`, as new rows with new server-made uuids; copies only the original's user-editable LWW metadata and applies the block's `meta` on top; appends the pushed messages with their own uuids. On a fork the block's `tombstones` are NOT applied to the original and the original never receives the pushed messages. The fork is never tombstoned.
+When a block is not clean the server creates a new chat: UUIDv7 made by the server, `forked_from` = the original chat's uuid, `fork_point` = uuid, in the original, of the last shared message (the attach point: `parent_uuid`, or the last known pushed message; the nearest earlier live message when that is not live; null at chat start). It copies the original's live messages up to and including `fork_point`, leaving out messages in `tombstones`, as new rows with new server-made uuids; copies only the original's user-editable LWW metadata and the persona snapshot (a fork is not assigned to a workspace or folder) and applies the block's `meta` on top; appends the pushed messages with their own uuids. On a fork the block's `tombstones` are NOT applied to the original and the original never receives the pushed messages. The fork is never tombstoned.
 Server turns write rows the device has not pulled, so the head then differs from the device's base and a push forks. To keep that rare a device MUST pull to `has_more=false` immediately before pushing to a chat; a fork in the remaining race is the expected, harmless result. A device keeps at most one unacknowledged push touching a given chat and MUST resend an unacknowledged push with the same `push_id` before newer content; it drops an outbox entry only after the response. Known limitation: the copied prefix shows the server's current content of those messages.
 
 ## Push response
@@ -115,12 +115,12 @@ Server turns write rows the device has not pulled, so the head then differs from
 
 - Block result: `chat_uuid`, `outcome` (`created`, `appended`, `forked`, `unchanged`, `deleted`, `chat_deleted`, `exists_elsewhere`, `rejected` with `code`), `history_rev` and `head_uuid` of that chat as it is now, `accepted` (message `uuid`, `ord`, `rev`; for `forked` the rows in the fork), `moved_to` (exists_elsewhere; the device pulls it), `id` (created; equals the uuid), `fork` (forked).
 - For `forked` the device re-homes its unsynced messages onto `fork.uuid`, stores only the fork's `head_uuid` and `history_rev` as that chat's base (never the top-level ones, which describe the original it has not pulled), remaps `parent_uuid` and `tombstones` of queued entries through `prefix`, and works in `fork.id`. A base is read when a push is built, not when a message is queued.
-- Item result: `ref`, `outcome` (`accepted`, `ignored`, `tombstoned`, `rejected`), `rev`, and `reason` when ignored (`name_conflict`, `entity_deleted`).
+- Item result: `ref`, `outcome` (`accepted`, `ignored`, `tombstoned`, `rejected`), `rev`, and `reason` when ignored (`name_conflict`, `entity_deleted`) or rejected (`not_supported`: the server has no handler for that list yet).
 - A failure while applying (`5xx`) rolls the whole push back and stores nothing under the `push_id`; the client replays the same `push_id`.
 
 ## Replay
 
-Table `sync_pushes` (`user_id`, `push_id`, `request_sha256`, `response_json`, `created_at`), kept 30 days (rows older than that are deleted by the push endpoint on write). `sync_changes` is never pruned in v1: cursors depend on its rows. The same `push_id` with the same request hash returns the stored response with `200` and header `Idempotent-Replay: true` and writes nothing; with a different hash it is `409 push_id_reuse`. Two requests with one `push_id` serialise on the single writer; the second gets the stored response. Beyond the key, message uuids make most expired replays harmless (`exists_elsewhere`), and entity items are state-based. Known limitation: a replay older than the retention whose rows were hard-deleted on the server re-creates them.
+Table `sync_pushes` (`user_id`, `push_id`, `request_sha256`, `response_json`, `created_at`), kept 30 days (a user's rows older than that are deleted by that user's next new push). `sync_changes` is never pruned in v1: cursors depend on its rows. The request hash is the sha256 of the canonical JSON of the body (sorted keys, compact), so a client that re-serialises an entry still replays. The same `push_id` with the same request hash returns the stored response with `200` and header `Idempotent-Replay: true` and writes nothing; with a different hash it is `409 push_id_reuse`. Two requests with one `push_id` serialise on the single writer; the second gets the stored response (delete blocks run before that point, so a concurrent request with the same `push_id` and another body may apply its deletes before it is refused). Beyond the key, message uuids make most expired replays harmless (`exists_elsewhere`), and entity items are state-based. Known limitation: a replay older than the retention whose rows were hard-deleted on the server re-creates them.
 
 ## Last-writer-wins
 
@@ -128,7 +128,7 @@ Mutable fields of chat metadata, skills, personas, memories, settings and mcp_se
 
 ## Errors
 
-Body `{"error": "<short message>", "code": "<machine code>", "details": {...}}` (`details` optional). Clients decide by `code`; they retry `429` and `5xx` with backoff (same `push_id`) and never other `4xx`. Responses of the app-wide session authentication (`401`, `403`) keep the plain `error` body, decide by status; the device-token path answers `403` with `code: device_revoked`.
+Body `{"error": "<short message>", "code": "<machine code>", "details": {...}}` (`details` optional). Clients decide by `code`; they retry `429`, `5xx` and `409 turn_active` with backoff (same `push_id`) and never other `4xx`. Responses of the app-wide session authentication (`401`, `403`) keep the plain `error` body, decide by status; the device-token path answers `403` with `code: device_revoked`.
 
 | Status | `code` | Meaning |
 |--------|--------|---------|
@@ -139,6 +139,7 @@ Body `{"error": "<short message>", "code": "<machine code>", "details": {...}}` 
 | 404 | `not_found` | unknown, or another user's, blob or chat |
 | 409 | `cursor_invalid` | pull cursor from another history: pull from the start |
 | 409 | `push_id_reuse` | same `push_id`, different request |
+| 409 | `turn_active` | a delete block's chat has a turn that did not stop in time; retry the same `push_id` |
 | 409 | `duplicate_message` | a turn start repeats a message uuid of any chat |
 | 413 | `payload_too_large` | body, counts or blob over the limits |
 | 429 | `rate_limited` | over a limit; `Retry-After` in seconds |
@@ -154,7 +155,7 @@ Per-block and per-item `code` values inside a `200` push result: `uuid_conflict`
 | Chat blocks per push | 100 |
 | Messages per push | 500 |
 | Entity items per push | 500 |
-| Message `content` | 1 MiB |
+| Message text field, `tool_calls` or `attachments` JSON, chat `meta` string | 1 MiB |
 | Pull `limit` | default 200, max 500 |
 | Blob | `SYNC_BLOB_MAX_BYTES`, default 25 MiB |
 | Push log retention | 30 days |
