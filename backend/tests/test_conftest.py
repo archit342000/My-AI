@@ -52,3 +52,15 @@ def test_registry_lookup_is_real_with_provider_db(provider_db):
     provider_db.upsert_provider_model(provider["id"], "m1", 100, {})
     assert registry.resolve_routing_id("Acme/m1")[1]["model_id"] == "m1"
     assert registry.resolve_routing_id("nope") is None
+
+
+def test_the_handler_model_check_is_a_noop_by_default():
+    from unittest.mock import MagicMock
+    import backend.chat.handler as handler
+    assert isinstance(handler.ensure_model_available, MagicMock)
+
+
+def test_the_handler_model_check_is_real_with_real_model_check(real_model_check):
+    from unittest.mock import MagicMock
+    import backend.chat.handler as handler
+    assert not isinstance(handler.ensure_model_available, MagicMock)

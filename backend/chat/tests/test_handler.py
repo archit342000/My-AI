@@ -701,3 +701,86 @@ async def test_a_provider_error_in_tool_execution_sends_its_own_readable_message
     with patch("backend.chat.handler.log_event"):
         chunks = [c async for c in handler._handle_tool_execution(parent_message_id=1, parent_type="main")]
     assert chunks == ['data: {"error": "OpenAI: rate limit reached. Wait a moment and try again."}\n\n']
+
+
+# -------------------------------------------------------------------------
+# The model check at the start of a turn (real check; the conftest default is a no-op)
+# -------------------------------------------------------------------------
+
+def _gone_message(name):
+    return f"The model '{name}' is no longer available: it was removed or disabled. Pick another model and try again."
+
+
+@pytest.mark.anyio
+async def test_a_turn_on_a_removed_model_sends_the_named_error_and_does_no_turn_work(mock_db, mock_task_manager, real_model_check, provider_db):
+    handler = ChatHandler("test")
+    with patch("backend.chat.handler.TurnHandler.handle_turn") as handle, patch("backend.chat.handler.log_event"), \
+            patch("backend.models._live_llamacpp_status", return_value={"other": "loaded"}):
+        chunks = [c async for c in handler._run_background_turn(user_message={"id": 1}, model_name="OpenAI/gone")]
+    assert chunks == [f'data: {json.dumps({"error": _gone_message("OpenAI/gone")})}\n\n']
+    handle.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_a_turn_with_no_model_sends_the_no_model_error(mock_db, mock_task_manager, real_model_check, provider_db):
+    handler = ChatHandler("test")
+    with patch("backend.chat.handler.TurnHandler.handle_turn") as handle, patch("backend.chat.handler.log_event"):
+        chunks = [c async for c in handler._run_background_turn(user_message={"id": 1}, model_name=None)]
+    assert chunks == ['data: {"error": "No model is selected for this chat. Pick a model and try again."}\n\n']
+    handle.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_a_turn_on_a_registered_model_reaches_the_turn_handler(mock_db, mock_task_manager, real_model_check, provider_db):
+    provider = provider_db.create_provider("OpenAI", "openai", "http://p.test")
+    provider_db.upsert_provider_model(provider["id"], "gpt-x", 1, {})
+    handler = ChatHandler("test")
+
+    async def gen(*args, **kwargs):
+        yield "chunk"
+    with patch("backend.chat.handler.TurnHandler.handle_turn", side_effect=gen) as handle:
+        chunks = [c async for c in handler._run_background_turn(user_message={"id": 1}, model_name="OpenAI/gpt-x")]
+    assert chunks == ["chunk"]
+    handle.assert_called_once()
+
+
+@pytest.mark.anyio
+async def test_a_live_only_llamacpp_model_reaches_the_turn_handler(mock_db, mock_task_manager, real_model_check, provider_db):
+    handler = ChatHandler("test")
+
+    async def gen(*args, **kwargs):
+        yield "chunk"
+    with patch("backend.chat.handler.TurnHandler.handle_turn", side_effect=gen), \
+            patch("backend.models._live_llamacpp_status", return_value={"live-only": "unloaded"}):
+        chunks = [c async for c in handler._run_background_turn(user_message={"id": 1}, model_name="live-only")]
+    assert chunks == ["chunk"]
+
+
+@pytest.mark.anyio
+async def test_an_unreadable_live_list_lets_the_turn_reach_the_llamacpp_path(mock_db, mock_task_manager, real_model_check, provider_db):
+    handler = ChatHandler("test")
+
+    async def gen(*args, **kwargs):
+        yield "chunk"
+    with patch("backend.chat.handler.TurnHandler.handle_turn", side_effect=gen) as handle, \
+            patch("backend.models._live_llamacpp_status", return_value=None):
+        chunks = [c async for c in handler._run_background_turn(user_message={"id": 1}, model_name="unlisted")]
+    assert chunks == ["chunk"]
+    handle.assert_called_once()
+
+
+@pytest.mark.anyio
+async def test_initiate_chat_without_a_model_forwards_none(mock_db, mock_task_manager, mock_response_cache):
+    handler = ChatHandler("test")
+    mock_task_manager.is_task_running.return_value = False
+    mock_task_manager.start_task = MagicMock()
+    mock_response_cache.subscribe = MagicMock(return_value=_empty_gen())
+    async for _ in handler.initiate_chat(user_message={"id": 1, "content": "hi"}):
+        pass
+    kwargs = mock_task_manager.start_task.call_args.kwargs
+    assert kwargs["model_name"] is None
+
+
+async def _empty_gen():
+    return
+    yield
