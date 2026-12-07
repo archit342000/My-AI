@@ -775,7 +775,7 @@ def anthropic_chat(provider_db):
             patch("backend.config.LLM_RETRY_COUNT", 3), patch("backend.config.LLM_RETRY_DELAY", 0.01), \
             patch("backend.inference.engine.log_event"), patch("backend.inference.engine.log_llm_call"):
         row = provider_db.create_provider("Claude", "anthropic", fake.base_url)
-        provider_db.upsert_provider_model(row["id"], "claude-sonnet-5", 1000, {})
+        provider_db.upsert_provider_model(row["id"], "claude-sonnet-5", 200000, {})
         set_provider_key(row["id"], A_KEY)
         chat_id = "anthropic_turn"
         provider_db.ensure_chat_exists(chat_id, "u1")
