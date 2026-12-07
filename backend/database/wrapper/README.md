@@ -23,6 +23,7 @@
 | `skill_ops.py` | Retrieval and execution details for custom assistant skills. Per user: `add_skill` is an upsert that cannot take over another user's id (returns False), names are unique per user. | `SkillOpsMixin` |
 | `task_ops.py` | Persistence related to background tasks. | `TaskOpsMixin` |
 | `user_ops.py` | Users table: lookup by email or id, create, activate/deactivate, list. | `UserOpsMixin` |
+| `device_ops.py` | Devices table (paired phones): create with token hash, read with its user, list, revoke, throttled last-seen touch. Only the token hash is stored. | `DeviceOpsMixin` |
 
 ## 🧩 Architectural Context
 *   **Composition:** These files are not intended to be used in isolation. They are inherited by `DatabaseWrapper` in `backend/database/db_wrapper.py` to form a unified interface.

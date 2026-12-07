@@ -29,7 +29,9 @@ from backend.database import db
 from backend.auth.context import admin_required, forbid_non_admin, set_current_user, reset_current_user, user_context
 from backend.auth.ownership import owns_chat
 from backend.tools.implementations.run_slot import RunQueueFull, RunQueueTimeout, run_slot
+from backend.auth import devices
 from backend.auth.providers import get_provider
+from backend.auth.router import devices_bp
 from backend.database.init_db import init_db
 from backend.models import get_embedding_model
 from backend.file_system import (
@@ -61,6 +63,7 @@ app.register_blueprint(file_system_bp, url_prefix='/api/file_systems')
 app.register_blueprint(logs_bp, url_prefix='/api/logs')
 app.register_blueprint(files_bp, url_prefix='/api/files')
 app.register_blueprint(models_bp, url_prefix='/api/models')
+app.register_blueprint(devices_bp, url_prefix='/api/devices')
 
 from flask_sock import Sock
 import websocket as ws_client
@@ -378,8 +381,26 @@ def legacy_assets(path):
 
 @app.before_request
 def authenticate_request():
-    """Verify the caller on every route, WebSocket upgrades included: 401 without a valid identity, 403 for an unknown or inactive user."""
-    identity = get_provider().authenticate(request.headers)
+    """
+    Verify the caller on every route, WebSocket upgrades included: 401 without a valid identity, 403 for an unknown or inactive user.
+
+    A request with `Authorization: Bearer mai_dev_...` behind Cloudflare Access is a paired phone and takes the device
+    path (never the browser path); it acts as the device's user with the ordinary `user` role.
+    """
+    provider = get_provider()
+    if devices.is_device_request(provider, request.headers):
+        outcome = devices.authenticate_device(provider, request.headers)
+        if outcome.user is None:
+            response = jsonify(outcome.body)
+            response.status_code = outcome.status
+            if outcome.retry_after is not None:
+                response.headers["Retry-After"] = str(outcome.retry_after)
+            return response
+        g.user = outcome.user
+        g.device = outcome.device
+        g.user_token = set_current_user(g.user)
+        return None
+    identity = provider.authenticate(request.headers)
     if identity is None:
         return jsonify({"error": "Unauthorized"}), 401
     user = db.get_user_by_email(identity.email)

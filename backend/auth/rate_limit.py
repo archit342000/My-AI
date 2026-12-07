@@ -1,4 +1,4 @@
-"""Per-user rate limits: a small in-memory fixed-window limiter, and the web-search limit check for tools."""
+"""Rate limits: a small in-memory fixed-window limiter, and the web-search limit check for tools."""
 import math
 import threading
 import time
@@ -56,12 +56,15 @@ class FixedWindowLimiter:
 # Module singletons. Callers use them through this module (`rate_limit.turn_limiter`) so tests can replace them.
 turn_limiter = FixedWindowLimiter(config.RATE_LIMIT_TURNS_PER_MINUTE, 60)
 search_limiter = FixedWindowLimiter(config.RATE_LIMIT_SEARCHES_PER_DAY, 86400)
+# Failed device authentications (see `backend/auth/devices.py`); successes never touch it.
+device_auth_limiter = FixedWindowLimiter(config.RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE, 60)
 
 
 def reset_limiters() -> None:
-    """Clear both singletons (tests)."""
+    """Clear every singleton (tests)."""
     turn_limiter.reset()
     search_limiter.reset()
+    device_auth_limiter.reset()
 
 
 def is_exempt(user: Optional[dict]) -> bool:
