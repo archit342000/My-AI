@@ -1283,3 +1283,113 @@ def test_duration_ms_is_added_to_an_older_messages_schema_keeping_rows():
     assert conn.execute("SELECT content, duration_ms FROM messages").fetchall() == [("old", None)]
     assert conn.execute("SELECT content, duration_ms FROM sub_agent_messages").fetchall() == [("old", None)]
     conn.close()
+
+
+# --- Provider registry tables (step 18) ---
+
+def _provider_snapshot(conn):
+    tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' "
+                                         "AND name NOT LIKE 'file_systems_search_%' ORDER BY name")]
+    return {t: conn.execute(f'SELECT * FROM "{t}"').fetchall() for t in tables if t != "file_systems_search"}
+
+
+def test_fresh_db_has_provider_tables_with_columns_and_constraints():
+    init_db()
+    conn = make_connection()
+    cols = {r[1]: r for r in conn.execute("PRAGMA table_info(providers)")}
+    assert list(cols) == ["id", "name", "kind", "base_url", "key_encrypted", "enabled", "created_at", "updated_at"]
+    assert cols["key_encrypted"][3] == 0  # nullable
+    assert cols["name"][3] == 1 and cols["kind"][3] == 1 and cols["base_url"][3] == 1
+    mcols = [r[1] for r in conn.execute("PRAGMA table_info(provider_models)")]
+    assert mcols == ["id", "provider_id", "model_id", "context_window", "capabilities", "enabled", "created_at", "updated_at"]
+    assert not any(c in mcols + list(cols) for c in ("user_id", "uuid", "rev"))  # admin-global, never synced
+    fks = conn.execute("PRAGMA foreign_key_list(provider_models)").fetchall()
+    assert [(f[2], f[3], f[4], f[6]) for f in fks] == [("providers", "provider_id", "id", "CASCADE")]
+    conn.close()
+
+
+def test_provider_name_is_unique_ignoring_case_and_deleting_a_provider_removes_its_models():
+    init_db()
+    conn = make_connection()
+    conn.execute("INSERT INTO providers (id, name, kind, base_url, created_at, updated_at) VALUES ('a', 'OpenAI', 'openai', 'https://x', 1, 1)")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO providers (id, name, kind, base_url, created_at, updated_at) VALUES ('b', 'openai', 'openai', 'https://x', 1, 1)")
+    conn.execute("INSERT INTO provider_models (provider_id, model_id, created_at, updated_at) VALUES ('a', 'm', 1, 1)")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO provider_models (provider_id, model_id, created_at, updated_at) VALUES ('a', 'm', 1, 1)")
+    with pytest.raises(sqlite3.IntegrityError):  # unknown provider
+        conn.execute("INSERT INTO provider_models (provider_id, model_id, created_at, updated_at) VALUES ('zz', 'm', 1, 1)")
+    conn.execute("DELETE FROM providers WHERE id = 'a'")
+    assert conn.execute("SELECT COUNT(*) FROM provider_models").fetchone()[0] == 0
+    assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+    conn.close()
+
+
+def test_init_db_twice_leaves_the_provider_schema_and_rows_unchanged():
+    init_db()
+    conn = make_connection()
+    conn.execute("INSERT INTO providers (id, name, kind, base_url, key_encrypted, created_at, updated_at) VALUES ('a', 'p', 'openai', 'https://x', 'v1.abc', 1, 1)")
+    conn.execute("INSERT INTO provider_models (provider_id, model_id, created_at, updated_at) VALUES ('a', 'm', 1, 1)")
+    conn.commit()
+    schema = conn.execute("SELECT type, name, sql FROM sqlite_master ORDER BY name").fetchall()
+    rows = _provider_snapshot(conn)
+    conn.close()
+    init_db()
+    conn = make_connection()
+    assert conn.execute("SELECT type, name, sql FROM sqlite_master ORDER BY name").fetchall() == schema
+    assert _provider_snapshot(conn) == rows
+    conn.close()
+
+
+def test_previous_schema_database_gains_empty_provider_tables_and_keeps_every_row(tmp_path):
+    from backend.database.tests.legacy_fixture import build_legacy_db
+    path = str(tmp_path / "legacy.db")
+    counts = build_legacy_db(path)["counts"]
+    with patch("backend.database.init_db.DB_PATH", path), patch("backend.database.db_layer.DB_PATH", path):
+        init_db()
+        conn = make_connection()
+        for table, n in counts.items():
+            assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == n, table
+        assert conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM provider_models").fetchone()[0] == 0
+        assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+        conn.close()
+
+
+def test_provider_rollback_drops_exactly_the_two_tables_and_keeps_every_other_row():
+    from backend.database.init_db import PROVIDER_ROLLBACK_STATEMENTS
+    init_db()
+    conn = make_connection()
+    conn.execute("INSERT INTO users (id, email, role, is_active, created_at) VALUES ('u', 'u@test', 'user', 1, 1)")
+    conn.execute("INSERT INTO providers (id, name, kind, base_url, created_at, updated_at) VALUES ('a', 'p', 'openai', 'https://x', 1, 1)")
+    conn.execute("INSERT INTO provider_models (provider_id, model_id, created_at, updated_at) VALUES ('a', 'm', 1, 1)")
+    conn.commit()
+    before = _provider_snapshot(conn)
+    for statement in PROVIDER_ROLLBACK_STATEMENTS:
+        conn.execute(statement)
+    conn.commit()
+    after = _provider_snapshot(conn)
+    assert set(before) - set(after) == {"providers", "provider_models"}
+    assert {t: rows for t, rows in before.items() if t in after} == after
+    assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+    conn.close()
+    init_db()  # the next start creates the tables again, empty
+    conn = make_connection()
+    assert conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] == 0
+    conn.close()
+
+
+def test_provider_rollback_statements_are_documented_verbatim():
+    from pathlib import Path
+    from backend.database.init_db import PROVIDER_ROLLBACK_STATEMENTS
+    text = (Path(__file__).resolve().parents[3] / "docs" / "data.md").read_text(encoding="utf-8")
+    block = text.split("### Provider migration and rollback", 1)[1].split("```sql\n", 1)[1].split("\n```", 1)[0]
+    assert block == "\n".join(PROVIDER_ROLLBACK_STATEMENTS)
+
+
+def test_sync_contract_names_no_provider_entity():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[3]
+    for doc in ("sync.md", "sync-entities.md"):
+        text = (root / "docs" / doc).read_text(encoding="utf-8")
+        assert "provider_models" not in text and "`providers`" not in text, doc

@@ -19,6 +19,7 @@
 | `message_ops.py` | CRUD for messages and sub-agent messages. | `MessageOpsMixin` |
 | `persona_ops.py` | CRUD operations for AI system Personas. Per user: every method takes a `user_id` (empty raises `ValueError`), a foreign id is "not found", and the default persona is per user. | `PersonaOperations` |
 | `preference_ops.py` | Operations for user preferences and profile memories. Per user (`user_id` required; foreign ids are "not found"; `clear_preferences` clears only the caller's). | `PreferenceOpsMixin` |
+| `provider_ops.py` | Admin-global model providers and their models (`providers`, `provider_models`). Stores only the `v1.` key token (plaintext is rejected); returned dicts carry `has_key`, never the token. `get_provider_key_token` and `get_provider_key_tokens` are internal, for `backend/providers/crypto.py`. Input is validated here (`ValueError` with fixed messages). | `ProviderOpsMixin`, `PROVIDER_KINDS` |
 | `settings_ops.py` | Dynamic system preferences and allowlist configurations. | `SettingsOpsMixin` |
 | `skill_ops.py` | Retrieval and execution details for custom assistant skills. Per user: `add_skill` is an upsert that cannot take over another user's id (returns False), names are unique per user. | `SkillOpsMixin` |
 | `task_ops.py` | Persistence related to background tasks. | `TaskOpsMixin` |

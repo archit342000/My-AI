@@ -44,6 +44,7 @@ services:
       - PLAYWRIGHT_MCP_API_KEY
       - HF_TOKEN
       - CODE_RUNNER_API_KEY
+      - PROVIDER_KEY_SECRET
     restart: unless-stopped
 
   bastion_ssh:
@@ -299,6 +300,8 @@ secrets:
     file: ../secrets/HF_TOKEN
   CODE_RUNNER_API_KEY:
     file: ../secrets/CODE_RUNNER_API_KEY
+  PROVIDER_KEY_SECRET:
+    file: ../secrets/PROVIDER_KEY_SECRET
   MYSQL_ROOT_PASSWORD:
     file: ../secrets/MYSQL_ROOT_PASSWORD
   MYSQL_USER:

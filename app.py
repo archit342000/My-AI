@@ -31,6 +31,7 @@ from backend.auth.ownership import owns_chat
 from backend.tools.implementations.run_slot import RunQueueFull, RunQueueTimeout, run_slot
 from backend.auth.providers import get_provider
 from backend.database.init_db import init_db
+from backend.providers.crypto import check_provider_secret
 from backend.models import get_embedding_model
 from backend.file_system import (
     FileSystemChannelManager, file_system_bp
@@ -289,6 +290,7 @@ app.config['MAX_CONTENT_LENGTH'] = 100 * 1024 * 1024
 # Initialize components with config - load models from model_loader (no fallbacks)
 config.validate_auth_config()
 init_db()
+check_provider_secret()  # stops startup when a stored provider key cannot be decrypted (no try/except on purpose)
 embedding_model = get_embedding_model()
 
 # Initialize RAGManager for Research and File RAG (singleton) via provider

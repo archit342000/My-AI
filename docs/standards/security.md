@@ -5,6 +5,7 @@
 - Read secrets only through `get_secret` in `backend/config.py` (Docker secret file first, then environment variable).
 - `.env`, `.env.*` and `secrets/` are gitignored and in `.dockerignore`. Never commit keys, tokens or passwords.
 - Never log, echo or return secrets, API keys or auth tokens.
+- Model-provider API keys live only encrypted (AES-256-GCM, `v1.` token) in `providers.key_encrypted`, under the `PROVIDER_KEY_SECRET` Docker secret. Only `backend/providers/crypto.py` decrypts them; they are never returned, logged, synced or put in an exception text (errors carry fixed messages). A fetch of a provider `base_url` needs the SSRF check first.
 
 ## Authentication
 

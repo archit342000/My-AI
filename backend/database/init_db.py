@@ -564,6 +564,53 @@ def _migrate_sync_schema(conn: sqlite3.Connection, c: sqlite3.Cursor) -> None:
         raise
 
 
+# Rollback of `_migrate_provider_schema`. Never run automatically; `docs/data.md` repeats it verbatim. It deletes every
+# provider and its stored key.
+PROVIDER_ROLLBACK_STATEMENTS = (
+    "DROP TABLE IF EXISTS provider_models",
+    "DROP TABLE IF EXISTS providers",
+)
+
+
+def _migrate_provider_schema(c: sqlite3.Cursor) -> None:
+    """
+    Create the model-provider registry tables (step 18, after the sync schema).
+
+    `providers` and `provider_models` are admin-global (no `user_id`) and server-only: they are never part of the sync
+    contract. `providers.key_encrypted` holds only a `v1.` token made by `backend/providers/crypto.py`. `kind` is
+    validated by the db wrapper, not a CHECK constraint, so a later kind needs no table rebuild. Additive and
+    idempotent (`IF NOT EXISTS`); it touches no existing table.
+
+    Args:
+        c: Cursor on the connection being migrated.
+    """
+    c.execute(
+        """CREATE TABLE IF NOT EXISTS providers (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            kind TEXT NOT NULL,
+            base_url TEXT NOT NULL,
+            key_encrypted TEXT,
+            enabled INTEGER NOT NULL DEFAULT 1,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL
+        )"""
+    )
+    c.execute(
+        """CREATE TABLE IF NOT EXISTS provider_models (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            provider_id TEXT NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+            model_id TEXT NOT NULL,
+            context_window INTEGER,
+            capabilities TEXT NOT NULL DEFAULT '{}',
+            enabled INTEGER NOT NULL DEFAULT 1,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL,
+            UNIQUE(provider_id, model_id)
+        )"""
+    )
+
+
 def init_db():
     """
     Initialize the database schema and perform necessary migrations.
@@ -2136,6 +2183,9 @@ def init_db():
         # (see _migrate_sync_schema). Raises on failure, which rolls back everything this step did.
         conn.commit()
         _migrate_sync_schema(conn, c)
+
+        # 18. Model-provider registry tables (see _migrate_provider_schema).
+        _migrate_provider_schema(c)
 
         conn.commit()
     except Exception as e:

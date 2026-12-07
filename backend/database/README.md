@@ -23,7 +23,7 @@
     - `backend.config`: Configuration for database paths and cache TTLs.
     - `backend.logging`: Detailed auditing for database and cache operations.
 *   **Flow:**
-    1. **Initialization:** On application startup, `init_db()` ensures the SQLite schema is up-to-date and performs any required data migrations. Step 17, `_migrate_sync_schema`, adds the sync columns, tables, triggers and change-log seed in one transaction (contract: `docs/sync.md`; schema and rollback: `docs/data.md`). Its test support is `tests/legacy_schema.py` and `tests/legacy_fixture.py` (a realistic previous-schema database).
+    1. **Initialization:** On application startup, `init_db()` ensures the SQLite schema is up-to-date and performs any required data migrations. Step 17, `_migrate_sync_schema`, adds the sync columns, tables, triggers and change-log seed in one transaction (contract: `docs/sync.md`; schema and rollback: `docs/data.md`). Its test support is `tests/legacy_schema.py` and `tests/legacy_fixture.py` (a realistic previous-schema database). Step 18, `_migrate_provider_schema`, adds the admin-global `providers` and `provider_models` tables (`wrapper/provider_ops.py`; never synced; keys are stored as encrypted `v1.` tokens, see `docs/data.md`).
     2. **Database Access:** Components use the `db` singleton. Methods called on `db` are resolved via mixins in the `wrapper/` directory.
     3. **Streaming Cache:** During active LLM generation, `ChatHandler` appends chunks to `response_cache`. This system uses a Write-Ahead Log (WAL) to ensure durability and supports multiple subscribers for a single stream.
     4. **Persistence Cache:** `cache_layer.py` provides row-level caching for high-frequency DB reads, reducing SQLite overhead.

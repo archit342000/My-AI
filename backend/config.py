@@ -27,6 +27,13 @@ ADMIN_EMAIL = get_secret("ADMIN_EMAIL", "").strip().lower()
 # Email used by the static provider; defaults to the admin.
 AUTH_STATIC_EMAIL = get_secret("AUTH_STATIC_EMAIL", "").strip().lower() or ADMIN_EMAIL
 
+# Secret that encrypts model-provider API keys at rest (backend/providers/crypto.py). It must be at least
+# PROVIDER_KEY_SECRET_MIN_LENGTH characters (the length is checked, not the strength: generate it with
+# `openssl rand -base64 32`), is checked when a key is stored or read (so the Python process starts without it while no key
+# is stored; Docker Compose still needs the secret file to exist) and must be backed up separately from DATA_DIR.
+PROVIDER_KEY_SECRET = get_secret("PROVIDER_KEY_SECRET", "").strip()
+PROVIDER_KEY_SECRET_MIN_LENGTH = 32
+
 AUTH_PROVIDERS = ("cloudflare_access", "static")
 
 

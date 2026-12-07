@@ -9,6 +9,7 @@ from backend.auth.context import current_user
 
 # Mock heavy initialization before importing app
 with patch('backend.database.init_db.init_db'), \
+     patch('backend.providers.crypto.check_provider_secret') as mock_check_provider_secret, \
      patch('backend.config.validate_auth_config'), \
      patch('backend.models.get_embedding_model'), \
      patch('backend.rag.RAGProvider.get_manager') as mock_get_manager, \
@@ -23,6 +24,14 @@ with patch('backend.database.init_db.init_db'), \
 
     import app as flask_app
     from backend import config
+    check_provider_secret_calls = mock_check_provider_secret.call_count
+
+def test_startup_checks_provider_keys_once_after_the_database_is_initialised():
+    """Startup stops (the error is not caught) when a stored provider key cannot be decrypted."""
+    assert check_provider_secret_calls == 1
+    source = open(flask_app.__file__, encoding='utf-8').read()
+    assert source.index('\ninit_db()\n') < source.index('\ncheck_provider_secret()')
+
 
 @pytest.fixture(autouse=True)
 def _caller_owns_the_chat():

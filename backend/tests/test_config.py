@@ -182,3 +182,18 @@ def test_temporary_chat_ttl_defaults_to_a_day_and_reads_the_environment():
         importlib.reload(backend.config)
         assert backend.config.TEMPORARY_CHAT_TTL_SECONDS == 120
     importlib.reload(backend.config)
+
+
+def test_provider_key_secret_is_empty_when_unset_and_stripped_when_set(clean_env):
+    import backend.config
+    try:
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PROVIDER_KEY_SECRET", None)
+            importlib.reload(backend.config)
+            assert backend.config.PROVIDER_KEY_SECRET == ""
+        with patch.dict(os.environ, {"PROVIDER_KEY_SECRET": "  " + "s" * 40 + "\n"}):
+            importlib.reload(backend.config)
+            assert backend.config.PROVIDER_KEY_SECRET == "s" * 40
+        assert backend.config.PROVIDER_KEY_SECRET_MIN_LENGTH == 32
+    finally:
+        importlib.reload(backend.config)
