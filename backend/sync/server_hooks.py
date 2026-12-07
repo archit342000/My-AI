@@ -1,5 +1,4 @@
 """The two places sync push reaches into the rest of the server: deleting a chat the way the web does, and asking whether a turn runs."""
-from backend.chat.router import _delete_chat_fully
 from backend.task_manager import task_manager
 
 
@@ -10,6 +9,9 @@ def delete_chat_fully(chat_id: str) -> bool:
     Returns:
         False when the chat's turn did not stop in time and the chat is intact.
     """
+    # Imported here: backend.chat.router imports backend.sync (via files.blob_link), so a module-level import is a cycle.
+    from backend.chat.router import _delete_chat_fully
+
     return bool(_delete_chat_fully(chat_id))
 
 
