@@ -1,4 +1,5 @@
 import os
+from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -29,6 +30,18 @@ AUTH_STATIC_EMAIL = get_secret("AUTH_STATIC_EMAIL", "").strip().lower() or ADMIN
 
 AUTH_PROVIDERS = ("cloudflare_access", "static")
 
+# Phone pairing (docs/sync-device.md). The pairing payload carries the public base URL and the Cloudflare Access
+# service token; with any of the three empty `POST /api/devices` answers 503 pairing_not_configured. The secret is
+# read like any secret and is never logged.
+PUBLIC_BASE_URL = get_secret("PUBLIC_BASE_URL", "").strip().rstrip("/")
+SYNC_ACCESS_CLIENT_ID = get_secret("SYNC_ACCESS_CLIENT_ID", "").strip()
+SYNC_ACCESS_CLIENT_SECRET = get_secret("SYNC_ACCESS_CLIENT_SECRET", "").strip()
+# The claim of the Access service-token JWT that identifies the service token (empty falls back to the default).
+DEVICE_ACCESS_CLAIM = get_secret("DEVICE_ACCESS_CLAIM", "").strip() or "common_name"
+# Failed device authentications per minute, per verified service token (and one shared key before it is verified).
+RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE = int(os.getenv("RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE", "10"))
+_LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
+
 
 def validate_auth_config():
     """Raise ValueError if the auth settings are unusable. Called when the app is imported."""
@@ -45,6 +58,30 @@ def validate_auth_config():
             raise ValueError("CF_ACCESS_AUD is required when AUTH_PROVIDER=cloudflare_access")
     elif not AUTH_STATIC_EMAIL:
         raise ValueError("AUTH_STATIC_EMAIL is required when AUTH_PROVIDER=static")
+    if any(ch.isspace() for ch in DEVICE_ACCESS_CLAIM):
+        raise ValueError("DEVICE_ACCESS_CLAIM must be a single claim name without spaces")
+    if PUBLIC_BASE_URL:
+        _validate_public_base_url(PUBLIC_BASE_URL)
+
+
+def _validate_public_base_url(url: str) -> None:
+    """Raise ValueError unless `url` is an origin: https://host[:port], or http:// for a local host only."""
+    message = "PUBLIC_BASE_URL must be an origin such as https://my-ai.example.com (no path, query or spaces)"
+    if any(ch.isspace() for ch in url):
+        raise ValueError(message)
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+        parts.port  # a bad port raises ValueError
+    except ValueError:
+        raise ValueError(message) from None
+    if parts.path or parts.query or parts.fragment or parts.username or parts.password or not host:
+        raise ValueError(message)
+    if parts.scheme == "https":
+        return
+    if parts.scheme == "http" and host in _LOCAL_HOSTS:
+        return
+    raise ValueError("PUBLIC_BASE_URL must use https (http is allowed only for localhost)")
 
 # Which UI Flask serves at "/": "react" (frontend/dist/, default) or "legacy" (static/).
 # The legacy UI stays reachable at /legacy/ in both modes.

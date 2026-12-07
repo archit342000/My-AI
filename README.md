@@ -60,7 +60,7 @@ echo "your_tavily_api_key_here" > secrets/TAVILY_API_KEY
 echo "your_mcp_key_here" > secrets/MCP_API_KEY
 echo "your_playwright_key_here" > secrets/PLAYWRIGHT_MCP_API_KEY
 echo "/app/backend/data" > secrets/DATA_DIR
-# Auth (environment variables, not secrets): set ADMIN_EMAIL, CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD; see backend/auth/README.md
+# Auth (env vars): ADMIN_EMAIL, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD; create secrets/SYNC_ACCESS_CLIENT_SECRET (may be empty); see backend/auth/README.md
 cat ~/.ssh/id_rsa.pub > secrets/authorized_keys
 # Optional, same form: secrets/AI_API_KEY, secrets/EMBEDDING_API_KEY, secrets/HF_TOKEN
 ```

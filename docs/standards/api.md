@@ -17,8 +17,8 @@ Client code lives in `frontend/src/api/`.
 
 - JSON in, JSON out (`jsonify`). Field names are `snake_case` on the server; the typed client in `frontend/src/api/` maps them.
 - Success returns the resource or `{"success": true}`; creates return the new resource.
-- Status codes: `200` ok, `400` invalid input, `401` not authenticated (set by `authenticate_request`), `403` forbidden operation (also an unknown or inactive user),
-  `404` not found (also another user's chat or workspace, so ids are not confirmed), `409` conflict (a chat's turn has not ended in time to delete it), `413` upload too large, `429` over the caller's turn limit (with a `Retry-After` header in seconds), `500` unexpected failure, `503` a feature is not configured (sync pairing).
+- Status codes: `200` ok, `400` invalid input, `401` not authenticated (set by `authenticate_request`), `403` forbidden operation (also an unknown or inactive user, and a revoked device with `code` `device_revoked`),
+  `404` not found (also another user's chat or workspace, so ids are not confirmed), `409` conflict (a chat's turn has not ended in time to delete it), `413` upload too large, `429` over the caller's turn limit, or too many failed device logins (with a `Retry-After` header in seconds), `500` unexpected failure, `503` a feature is not configured (sync pairing).
 - Error body is `{"error": "<short message>"}`. The sync routes (`/api/sync`, `/api/devices`) add a machine `code` and optional `details` (codes in `docs/sync.md`). The personas and skills routes also include `"success": false`; keep that there for
   compatibility but use the plain form elsewhere. Do not return stack traces or `str(e)` of internal exceptions from new code; the wording rules for every user-facing message are in `docs/standards/errors-and-logging.md`.
 - Validate before acting, and fail with `400` (not a partial write).

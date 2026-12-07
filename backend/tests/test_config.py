@@ -182,3 +182,88 @@ def test_temporary_chat_ttl_defaults_to_a_day_and_reads_the_environment():
         importlib.reload(backend.config)
         assert backend.config.TEMPORARY_CHAT_TTL_SECONDS == 120
     importlib.reload(backend.config)
+
+
+# --- device pairing settings ---
+
+def _device_settings(monkeypatch, **env):
+    import backend.config as c
+    for key in ("PUBLIC_BASE_URL", "SYNC_ACCESS_CLIENT_ID", "SYNC_ACCESS_CLIENT_SECRET", "DEVICE_ACCESS_CLAIM",
+                "RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE"):
+        monkeypatch.delenv(key, raising=False)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    importlib.reload(c)
+    return c
+
+
+def test_device_settings_defaults(clean_env, monkeypatch):
+    import backend.config as c
+    try:
+        c = _device_settings(monkeypatch)
+        assert (c.PUBLIC_BASE_URL, c.SYNC_ACCESS_CLIENT_ID, c.SYNC_ACCESS_CLIENT_SECRET) == ("", "", "")
+        assert c.DEVICE_ACCESS_CLAIM == "common_name"
+        assert c.RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE == 10
+    finally:
+        monkeypatch.undo()
+        importlib.reload(c)
+
+
+def test_device_claim_empty_or_blank_falls_back_to_the_default(clean_env, monkeypatch):
+    import backend.config as c
+    try:
+        assert _device_settings(monkeypatch, DEVICE_ACCESS_CLAIM="").DEVICE_ACCESS_CLAIM == "common_name"
+        assert _device_settings(monkeypatch, DEVICE_ACCESS_CLAIM="  ").DEVICE_ACCESS_CLAIM == "common_name"
+        assert _device_settings(monkeypatch, DEVICE_ACCESS_CLAIM=" sub ").DEVICE_ACCESS_CLAIM == "sub"
+    finally:
+        monkeypatch.undo()
+        importlib.reload(c)
+
+
+def test_device_settings_are_read_and_the_base_url_is_normalised(clean_env, monkeypatch):
+    import backend.config as c
+    try:
+        c = _device_settings(monkeypatch, PUBLIC_BASE_URL=" https://my-ai.example.com/ ", SYNC_ACCESS_CLIENT_ID="id.access",
+                             SYNC_ACCESS_CLIENT_SECRET=" s3 ", RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE="3")
+        assert c.PUBLIC_BASE_URL == "https://my-ai.example.com"
+        assert c.SYNC_ACCESS_CLIENT_ID == "id.access" and c.SYNC_ACCESS_CLIENT_SECRET == "s3"
+        assert c.RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE == 3
+    finally:
+        monkeypatch.undo()
+        importlib.reload(c)
+
+
+def test_empty_pairing_settings_do_not_fail_validation():
+    from backend.config import validate_auth_config
+    with _auth(PUBLIC_BASE_URL="", SYNC_ACCESS_CLIENT_ID="", SYNC_ACCESS_CLIENT_SECRET="", DEVICE_ACCESS_CLAIM="common_name"):
+        validate_auth_config()
+
+
+@pytest.mark.parametrize("url", ["https://my-ai.example.com", "https://my-ai.example.com:8443", "http://localhost:5000",
+                                 "http://127.0.0.1", "http://[::1]:5000"])
+def test_valid_public_base_urls(url):
+    from backend.config import validate_auth_config
+    with _auth(PUBLIC_BASE_URL=url):
+        validate_auth_config()
+
+
+@pytest.mark.parametrize("url", ["http://my-ai.example.com", "my-ai.example.com", "https://my-ai.example.com/app",
+                                 "https://my-ai.example.com?x=1", "https://a b.example.com", "ftp://x.example.com",
+                                 "https://", "https://me@my-ai.example.com", "https://my-ai.example.com:port"])
+def test_invalid_public_base_urls_name_the_variable(url):
+    from backend.config import validate_auth_config
+    with _auth(PUBLIC_BASE_URL=url), pytest.raises(ValueError, match="PUBLIC_BASE_URL"):
+        validate_auth_config()
+
+
+def test_device_claim_with_whitespace_is_rejected():
+    from backend.config import validate_auth_config
+    with _auth(DEVICE_ACCESS_CLAIM="common name"), pytest.raises(ValueError, match="DEVICE_ACCESS_CLAIM"):
+        validate_auth_config()
+
+
+def test_pairing_settings_are_not_needed_with_the_static_provider():
+    from backend.config import validate_auth_config
+    with _auth(AUTH_PROVIDER="static", AUTH_STATIC_EMAIL="a@x.io", CF_ACCESS_TEAM_DOMAIN="", CF_ACCESS_AUD="",
+               PUBLIC_BASE_URL=""):
+        validate_auth_config()

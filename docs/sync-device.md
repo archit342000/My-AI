@@ -13,7 +13,7 @@ Every request from a device carries three headers:
 | `Authorization: Bearer <device token>` | identifies the device and its user |
 
 - Device token: `mai_dev_` + 43 base64url characters (32 random bytes). Only its sha256 hex is stored (`devices.token_hash`); the token is shown once.
-- `POST /api/devices` (JSON `{"name": "<label>"}`, an authenticated web session) returns `201` with the pairing payload once. `GET /api/devices` lists devices (never a token or secret). `DELETE /api/devices/<id>` revokes at once; later requests with that token get `403 device_revoked`.
+- `POST /api/devices` (JSON `{"name": "<label>"}`, an authenticated web session) returns `201` with the pairing payload plus a top-level `link` (the pairing link below) once. `GET /api/devices` lists devices (never a token or secret). `DELETE /api/devices/<id>` revokes at once; later requests with that token get `403 device_revoked`.
 - The pairing endpoint returns the service-token secret only over an authenticated session and never logs it.
 
 ## Pairing payload
@@ -39,7 +39,7 @@ The **pairing link** is `myai://pair?p=` followed by the base64url (no padding) 
 
 | Status | `code` | Meaning |
 |--------|--------|---------|
-| 400 | `invalid_request` | missing or empty `name` |
+| 400 | `invalid_request` | missing, empty or over 80 characters `name`, or a body that is not a JSON object |
 | 503 | `pairing_not_configured` | the server has no Cloudflare Access service token configured, so it cannot issue a pairing payload |
 
 ## Blobs
