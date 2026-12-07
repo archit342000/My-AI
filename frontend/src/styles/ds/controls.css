@@ -586,6 +586,24 @@ input[type='range'].ui-slider__input {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ui-select__option-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1) 0;
+}
+.ui-select__option-text > .ui-select__option-label {
+  flex: none;
+}
+.ui-select__option-detail {
+  font-size: var(--text-small);
+  color: var(--muted);
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .ui-select__option-hint {
   flex: none;
   font-size: var(--text-small);

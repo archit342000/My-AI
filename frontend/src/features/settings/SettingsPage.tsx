@@ -12,6 +12,7 @@ import { ChatSection } from './sections/ChatSection';
 import { MemorySection } from './sections/MemorySection';
 import { ModelsSection } from './sections/ModelsSection';
 import { PersonasSection } from './sections/PersonasSection';
+import { ProvidersSection } from './sections/ProvidersSection';
 import { SkillsSection } from './sections/SkillsSection';
 import { SystemSection } from './sections/SystemSection';
 import {
@@ -24,6 +25,7 @@ import {
 const SECTION: Record<SettingsSectionId, () => React.ReactNode> = {
   chat: () => <ChatSection />,
   models: () => <ModelsSection />,
+  providers: () => <ProvidersSection />,
   personas: () => <PersonasSection />,
   skills: () => <SkillsSection />,
   memory: () => <MemorySection />,

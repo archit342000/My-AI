@@ -6,6 +6,42 @@ export interface ModelLike {
   id: string;
   /** Absent when the upstream gives no status object (F8): treated as unknown, never a crash. */
   status?: { value: string };
+  /** From the `/api/models` contract; absent on an older server (the picker then keeps its old shape). */
+  provider?: { name: string; kind: string };
+  context_window?: number | null;
+  capabilities?: {
+    vision?: boolean;
+    tools?: boolean;
+    thinking?: boolean;
+    embedding?: boolean;
+  } | null;
+}
+
+/** The provider name a model without a provider belongs to when others have one. */
+const LLAMACPP = 'llamacpp';
+
+/** Whether a model is served by the local llama.cpp (an older server's models have no provider). */
+export function isLlamaCppModel(m: ModelLike): boolean {
+  return !m.provider || m.provider.kind === 'llamacpp';
+}
+
+/** A context window as "262K" or "1.5M"; nothing for an unknown or non-positive window. */
+export function formatContextWindow(n: number | null | undefined): string | undefined {
+  if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0) return undefined;
+  if (n < 1000) return String(n);
+  if (n >= 999_500) return `${Number((n / 1_000_000).toFixed(1))}M`;
+  return `${Math.round(n / 1000)}K`;
+}
+
+/** "262K context · vision · tools · thinking": only what is known; undefined when nothing is. */
+export function modelDetail(m: ModelLike): string | undefined {
+  const window = formatContextWindow(m.context_window);
+  const parts: string[] = [];
+  if (window) parts.push(`${window} context`);
+  if (m.capabilities?.vision) parts.push('vision');
+  if (m.capabilities?.tools) parts.push('tools');
+  if (m.capabilities?.thinking) parts.push('thinking');
+  return parts.length > 0 ? parts.join(' · ') : undefined;
 }
 
 /** Ids of models that cannot answer chat: embedding models, placeholders and the `default` alias. */
@@ -26,21 +62,53 @@ function dotFor(status: string | undefined): SelectOption['dot'] {
   return 'off';
 }
 
-/**
- * Options for the model picker (plan F-25). Chat models come first, loaded ones before the rest;
- * non-chat models are kept under an "Other" group so they remain reachable.
- */
 /** Loaded models first, then loading, then the rest; ties sort by id. */
 export function sortModels<T extends ModelLike>(models: T[]): T[] {
   const rank = (m: ModelLike) => (statusOf(m) === 'loaded' ? 0 : statusOf(m) === 'loading' ? 1 : 2);
   return [...models].sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
 }
 
+function isChatEntry(m: ModelLike): boolean {
+  return isChatModel(m.id) && !m.capabilities?.embedding;
+}
+
+/**
+ * Options for the model picker. An older server's list (no provider on any entry) keeps the flat
+ * shape: chat models first, loaded ones before the rest, non-chat models under "Other". With
+ * providers, chat models are grouped under their provider, providers in the order the server listed them and
+ * loaded models first within one (a model without a provider counts as llamacpp), each with a detail line for its window and capabilities,
+ * and every non-chat model goes last under "Other".
+ */
 export function modelSelectOptions(models: ModelLike[]): SelectOption[] {
-  return sortModels(models).map((m) => ({
+  const withProviders = models.some((m) => m.provider);
+  if (!withProviders) {
+    return sortModels(models).map((m) => ({
+      value: m.id,
+      label: m.id,
+      group: isChatModel(m.id) ? undefined : 'Other',
+      dot: dotFor(statusOf(m)),
+      hint: statusOf(m) === 'loaded' ? 'Loaded' : statusOf(m) === 'loading' ? 'Loading' : undefined,
+    }));
+  }
+  // Grouped by provider, in the order the server listed them (llamacpp first); every non-chat model
+  // goes after all chat models so the `Other` heading, which `groupOptions` orders by first sight, is last.
+  const providerOf = (m: ModelLike) => m.provider?.name ?? LLAMACPP;
+  const position = new Map<string, number>();
+  for (const m of models)
+    if (!position.has(providerOf(m))) position.set(providerOf(m), position.size);
+  const rank = (m: ModelLike) => (statusOf(m) === 'loaded' ? 0 : statusOf(m) === 'loading' ? 1 : 2);
+  const ordered = [...models].sort(
+    (a, b) =>
+      Number(!isChatEntry(a)) - Number(!isChatEntry(b)) ||
+      (position.get(providerOf(a)) ?? 0) - (position.get(providerOf(b)) ?? 0) ||
+      rank(a) - rank(b) ||
+      a.id.localeCompare(b.id),
+  );
+  return ordered.map((m) => ({
     value: m.id,
     label: m.id,
-    group: isChatModel(m.id) ? undefined : 'Other',
+    group: isChatEntry(m) ? providerOf(m) : 'Other',
+    detail: modelDetail(m),
     dot: dotFor(statusOf(m)),
     hint: statusOf(m) === 'loaded' ? 'Loaded' : statusOf(m) === 'loading' ? 'Loading' : undefined,
   }));

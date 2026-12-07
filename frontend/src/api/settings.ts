@@ -156,6 +156,7 @@ export const settingsKeys = {
   skills: ['skills'] as const,
   personas: ['personas'] as const,
   models: ['models'] as const,
+  providers: ['providers'] as const,
   modelConfig: ['models', 'config'] as const,
   version: ['version'] as const,
 };

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { displayModelName, isChatModel, modelDisplayNames, modelSelectOptions } from './model-options';
+import { groupOptions } from './option-groups';
+import {
+  displayModelName,
+  formatContextWindow,
+  isChatModel,
+  isLlamaCppModel,
+  modelDetail,
+  modelDisplayNames,
+  modelSelectOptions,
+  type ModelLike,
+} from './model-options';
 
 describe('model picker options (F-25)', () => {
   it('hides non-chat models from the chat list', () => {
@@ -17,7 +27,12 @@ describe('model picker options (F-25)', () => {
       { id: 'a-model', status: { value: 'loading' } },
       { id: 'c-model', status: { value: 'loaded' } },
     ]);
-    expect(options.map((o) => o.value)).toEqual(['c-model', 'embeddinggemma', 'a-model', 'b-model']);
+    expect(options.map((o) => o.value)).toEqual([
+      'c-model',
+      'embeddinggemma',
+      'a-model',
+      'b-model',
+    ]);
     expect(options[1]!.group).toBe('Other');
     expect(options[0]!.group).toBeUndefined();
   });
@@ -53,7 +68,9 @@ describe('modelDisplayNames', () => {
     expect(names.get('Google/Gemma4-vis')).toBe('General Vision (Gemma4-vis)');
     expect(names.get('Google/Gemma4-vis-hi')).toBe('General Vision (High) (Gemma4-vis-hi)');
     expect(names.get('Qwen/Qwen3-Coder')).toBe('General Coder (Qwen3-Coder)');
-    expect(names.get('Google/Gemma4-26B-A4B-it-small')).toBe('Vision_small (Gemma4-26B-A4B-it-small)');
+    expect(names.get('Google/Gemma4-26B-A4B-it-small')).toBe(
+      'Vision_small (Gemma4-26B-A4B-it-small)',
+    );
   });
 
   it('keeps the general name when a model is listed in both groups, and skips non-strings', () => {
@@ -69,5 +86,111 @@ describe('modelDisplayNames', () => {
     const names = modelDisplayNames({ general: { text: 'plain' } });
     expect(displayModelName('other/model', names)).toBe('other/model');
     expect(names.get('plain')).toBe('General Text (plain)');
+  });
+});
+
+const llama = (id: string, status: string, extra: Partial<ModelLike> = {}): ModelLike => ({
+  id,
+  status: { value: status },
+  provider: { name: 'llamacpp', kind: 'llamacpp' },
+  ...extra,
+});
+const openai = (id: string, extra: Partial<ModelLike> = {}): ModelLike => ({
+  id,
+  status: { value: 'available' },
+  provider: { name: 'openai', kind: 'openai' },
+  ...extra,
+});
+
+describe('model picker grouped by provider', () => {
+  it('groups chat models by provider with llamacpp first and Other last', () => {
+    const options = modelSelectOptions([
+      llama('embeddinggemma', 'loaded'),
+      llama('b-model', 'unloaded'),
+      llama('a-model', 'loaded'),
+      openai('openai/gpt-4o'),
+      openai('openai/text-embedding-3'),
+      openai('openai/o3', { capabilities: { embedding: true } }),
+    ]);
+    expect(options.map((o) => o.value)).toEqual([
+      'a-model',
+      'b-model',
+      'openai/gpt-4o',
+      'embeddinggemma',
+      'openai/o3',
+      'openai/text-embedding-3',
+    ]);
+    expect(groupOptions(options).map((g) => g.name)).toEqual(['llamacpp', 'openai', 'Other']);
+  });
+
+  it('keeps the server order of providers and treats a missing provider as llamacpp', () => {
+    const options = modelSelectOptions([
+      { id: 'plain', status: { value: 'loaded' } },
+      openai('openai/a'),
+      {
+        id: 'claude',
+        status: { value: 'available' },
+        provider: { name: 'anthropic', kind: 'anthropic' },
+      },
+    ]);
+    expect(groupOptions(options).map((g) => g.name)).toEqual(['llamacpp', 'openai', 'anthropic']);
+    expect(options[0]!.group).toBe('llamacpp');
+  });
+
+  it("keeps today's options for an older server without providers", () => {
+    const options = modelSelectOptions([{ id: 'a', status: { value: 'loaded' } }]);
+    expect(options[0]).toEqual({
+      value: 'a',
+      label: 'a',
+      group: undefined,
+      dot: 'success',
+      hint: 'Loaded',
+    });
+    expect('detail' in options[0]!).toBe(false);
+  });
+
+  it('shows the window and capabilities as the detail line', () => {
+    const [full] = modelSelectOptions([
+      openai('openai/x', {
+        context_window: 262144,
+        capabilities: { vision: true, tools: true, thinking: true },
+      }),
+    ]);
+    expect(full!.detail).toBe('262K context · vision · tools · thinking');
+    expect(full!.hint).toBeUndefined();
+  });
+
+  it('modelDetail leaves out what is unknown', () => {
+    expect(
+      modelDetail(
+        openai('a', {
+          context_window: null,
+          capabilities: { vision: false, tools: true, thinking: false },
+        }),
+      ),
+    ).toBe('tools');
+    expect(modelDetail(openai('a', { context_window: 8000, capabilities: null }))).toBe(
+      '8K context',
+    );
+    expect(modelDetail(openai('a'))).toBeUndefined();
+  });
+
+  it('formatContextWindow', () => {
+    expect(formatContextWindow(262144)).toBe('262K');
+    expect(formatContextWindow(150000)).toBe('150K');
+    expect(formatContextWindow(999499)).toBe('999K');
+    expect(formatContextWindow(999500)).toBe('1M');
+    expect(formatContextWindow(1048576)).toBe('1M');
+    expect(formatContextWindow(1500000)).toBe('1.5M');
+    expect(formatContextWindow(999)).toBe('999');
+    expect(formatContextWindow(0)).toBeUndefined();
+    expect(formatContextWindow(null)).toBeUndefined();
+    expect(formatContextWindow(undefined)).toBeUndefined();
+  });
+
+  it('isLlamaCppModel', () => {
+    expect(isLlamaCppModel({ id: 'a' })).toBe(true);
+    expect(isLlamaCppModel(llama('a', 'loaded'))).toBe(true);
+    expect(isLlamaCppModel(openai('a'))).toBe(false);
   });
 });
