@@ -132,7 +132,7 @@ DROP TABLE IF EXISTS provider_models
 DROP TABLE IF EXISTS providers
 ```
 
-Recovery when `PROVIDER_KEY_SECRET` is lost (the app will not start): restore the secret, or back up `chats.db`, stop the app, run `sqlite3 DATA_DIR/chats.db "UPDATE providers SET key_encrypted = NULL"`, start it; the providers have no key (and are unusable) until the keys are entered again with `PUT /api/providers/<id>/key` (the Providers page). To change the secret, do the same after setting the new one.
+Recovery when `PROVIDER_KEY_SECRET` is lost (the app will not start): restore the secret, or back up `chats.db`, stop the app, run `sqlite3 DATA_DIR/chats.db "UPDATE providers SET key_encrypted = NULL"`, start it; the providers have no key (and are unusable) until the keys are entered again with `PUT /api/providers/<id>/key`. To change the secret, do the same after setting the new one.
 
 ### Signed thinking column and rollback
 

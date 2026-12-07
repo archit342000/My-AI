@@ -49,7 +49,10 @@ SECRET = "acceptance-secret-" + "s" * 40
 KEY_OPENAI = "sk-ACCEPT-openai-7f3a9c1d5e2b4a60"
 KEY_ANTHROPIC = "sk-ant-ACCEPT-anthropic-4b8d2e6a1c9f"
 UPSTREAM_TEXT = "UPSTREAM-ERROR-TEXT-91d3e7b2"
-CANARIES = (KEY_OPENAI, KEY_ANTHROPIC, UPSTREAM_TEXT)
+KEY_BAD = "sk-BAD-ACCEPT-key-0000000000"
+CANARIES = (KEY_OPENAI, KEY_ANTHROPIC, KEY_BAD, UPSTREAM_TEXT)
+# The keys of the developer's environment, read before any fixture removes them: the module must never see a live key.
+LIVE_KEYS_AT_IMPORT = {k: os.environ.get(k) for k in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY")}
 
 OPENAI_MODEL, OPENAI_RID = "gpt-up", "Acme/gpt-up"
 CLAUDE_MODEL, CLAUDE_RID = "claude-sonnet-5", "Claude/claude-sonnet-5"
@@ -101,10 +104,13 @@ def leaks(tmp_path, monkeypatch):
     log_dir = tmp_path / "logs"
     guard = Leaks(log_dir)
     paths = {"LOG_BASE_DIR": log_dir, "LLM_LOG_DIR": log_dir / "llm_calls", "TOOL_LOG_DIR": log_dir / "tool_calls",
-             "GENERAL_LOG_DIR": log_dir / "general", "APP_LOG_FILE": log_dir / "app.log"}
+             "GENERAL_LOG_DIR": log_dir / "general"}
     root = logging.getLogger()
     root.addHandler(guard.records)
-    with patch.multiple("backend.logging.logger", **{k: str(v) for k, v in paths.items()}):
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    with patch.multiple("backend.logging.logger", **{k: str(v) for k, v in paths.items()}), \
+            patch("backend.database.cache_system.CACHE_DIR", str(cache_dir)):
         yield guard
     root.removeHandler(guard.records)
     assert_no_leak(guard.captured())
@@ -112,7 +118,6 @@ def leaks(tmp_path, monkeypatch):
 
 # ---- the harness -----------------------------------------------------------------------------------------------------
 
-LIVE_STATUS = {LLAMA_MODEL: "loaded", LIVE_ONLY_MODEL: "loaded"}
 
 
 class Gateway:
@@ -122,6 +127,7 @@ class Gateway:
         self.app, self.openai, self.anthropic, self.db, self.leaks = app, openai, anthropic, db, leaks
         self._login_as, self.admin, self.user = login_as, admin, user
         self.providers = {}
+        self.chat_ids = []
 
     def as_admin(self):
         self._login_as(self.app, self.admin)
@@ -164,6 +170,7 @@ class Gateway:
         self.db.update_message_order_map(chat_id, [{"type": "message", "id": user_id}, {"type": "sse", "parent_id": user_id}])
         cache_system.initialize_chat(chat_id, overwrite=True)
         response_cache.initialize_chat(chat_id, overwrite=True)
+        self.chat_ids.append(chat_id)
         return chat_id, {"id": user_id, "role": "user", "content": text}
 
     async def turn(self, model, text="What time is it?", chat_id=None):
@@ -197,7 +204,13 @@ def _errors(events) -> list:
 
 
 @pytest.fixture
-def bare_gateway(provider_db, leaks, login_as, admin_a, user_a, real_model_check):
+def live_status():
+    """The llama.cpp models the live server lists, a fresh dict per test (a test may edit it)."""
+    return {LLAMA_MODEL: "loaded", LIVE_ONLY_MODEL: "loaded"}
+
+
+@pytest.fixture
+def bare_gateway(provider_db, leaks, login_as, admin_a, user_a, real_model_check, live_status):
     """The registry holds only the seeded llama.cpp provider; the fakes run; the SSRF resolver and the live list are patched."""
     app = Flask(__name__)
     app.register_blueprint(providers_bp, url_prefix="/api/providers")
@@ -207,10 +220,15 @@ def bare_gateway(provider_db, leaks, login_as, admin_a, user_a, real_model_check
     with FakeOpenAI() as openai, FakeAnthropic() as anthropic, \
             patch("backend.config.PROVIDER_KEY_SECRET", SECRET), \
             patch("backend.providers.routing.check_provider_url", new=AsyncMock()), \
-            patch("backend.models._live_llamacpp_status", side_effect=lambda: dict(LIVE_STATUS)), \
+            patch("backend.models._live_llamacpp_status", side_effect=lambda: dict(live_status)), \
             patch("backend.config.LLM_RETRY_DELAY", 0.01), patch("backend.config.LLM_RETRY_COUNT", 2):
         registry.seed_llamacpp_provider(json.loads(PROXY_CONFIG.read_text()))
-        yield Gateway(app, openai, anthropic, provider_db, leaks, login_as, admin_a, user_a)
+        g = Gateway(app, openai, anthropic, provider_db, leaks, login_as, admin_a, user_a)
+        g.live_status = live_status
+        yield g
+        from backend.database.cache_system import cache_system
+        for chat_id in g.chat_ids:
+            cache_system.cleanup_chat(chat_id)
 
 
 @pytest.fixture
@@ -228,6 +246,7 @@ def gateway(bare_gateway):
 def _anthropic_tool_stream(tool="get_time", args="{}"):
     """The recorded `thinking_tool_use` stream (a thinking block, then a tool call) with another tool name and arguments."""
     text = fake_anthropic.fixture(STREAM_FIXTURE)
+    assert '"name": "get_weather"' in text and '{\\"city\\":\\"Rome\\"}' in text, "the fixture changed: update the substitutions"
     return text.replace('"name": "get_weather"', f'"name": "{tool}"').replace('{\\"city\\":\\"Rome\\"}', args.replace('"', '\\"'))
 
 
@@ -247,11 +266,22 @@ def _openai_text_stream(text="It is noon."):
             {"choices": [], "usage": {"prompt_tokens": 20, "completion_tokens": 4, "total_tokens": 24}}]
 
 
+AGENT_CALLS = []
+
+
 async def _agent_flow(agent, agent_name, **kwargs):
-    """The sub-agent boundary, stubbed: the agent's own behaviour is covered by the agent tests."""
+    """The sub-agent boundary, stubbed: the agent's own behaviour is covered by the agent tests. Records what it was called with."""
+    AGENT_CALLS.append((agent_name, kwargs))
     agent.result = "Agent result: it is sunny in Rome."
     return
     yield
+
+
+@pytest.fixture
+def agent_calls():
+    AGENT_CALLS.clear()
+    yield AGENT_CALLS
+    AGENT_CALLS.clear()
 
 
 @pytest.fixture
@@ -334,8 +364,8 @@ def test_criterion_2_models_list_for_everyone_providers_admin_only(gateway):
     g = gateway
     expected_ids = {OPENAI_RID, CLAUDE_RID, LIVE_ONLY_MODEL, *(m["model_id"] for p in g.db.list_providers() if p["kind"] == "llamacpp"
                                                                 for m in g.db.list_provider_models(p["id"], ) if m["enabled"])}
-    for client in (g.as_user(), g.as_admin()):
-        body = g.call(client, "get", "/api/models").get_json()
+    for login in (g.as_user, g.as_admin):
+        body = g.call(login(), "get", "/api/models").get_json()
         entries = {e["id"]: e for e in body["data"]}
         assert set(entries) == expected_ids
         assert "Acme/gpt-off" not in entries and not any(i.startswith("Dormant/") for i in entries)
@@ -382,7 +412,7 @@ async def test_criterion_3_anthropic_turn_with_tools(gateway, usage_spy):
 
 
 @pytest.mark.anyio
-async def test_criterion_3_anthropic_turn_with_an_agent_tool(gateway):
+async def test_criterion_3_anthropic_turn_with_an_agent_tool(gateway, agent_calls):
     """Epic criterion 3 (agent tools): a turn that calls an agent tool gets the agent's result back and answers."""
     g, fake = gateway, gateway.anthropic
     fake.enqueue(fake_anthropic.Reply(sse=_anthropic_tool_stream("search_web", '{"query": "weather rome"}')),
@@ -390,6 +420,7 @@ async def test_criterion_3_anthropic_turn_with_an_agent_tool(gateway):
     with patch("backend.tools.ToolRegistry.resolve_implementation", return_value=_agent_flow):
         events = await g.turn(CLAUDE_RID, text="Search the weather in Rome")
     assert _errors(events) == []
+    assert agent_calls == [("search_web", {"query": "weather rome"})]
     results = _tool_results(events)
     assert results and "Agent result: it is sunny in Rome." in json.dumps(results)
     assert "Hello" in _content(events) and len(fake.requests) == 2
@@ -418,13 +449,14 @@ async def test_criterion_4_openai_turn_with_tools(gateway, usage_spy):
 
 
 @pytest.mark.anyio
-async def test_criterion_4_openai_turn_with_an_agent_tool(gateway):
+async def test_criterion_4_openai_turn_with_an_agent_tool(gateway, agent_calls):
     """Epic criterion 4 (agent tools): an agent tool call on an OpenAI-compatible model."""
     g, fake = gateway, gateway.openai
     fake.enqueue(OpenAIReply(sse=_openai_tool_stream("search_web", '{"query": "weather rome"}')), OpenAIReply(sse=_openai_text_stream("Sunny.")))
     with patch("backend.tools.ToolRegistry.resolve_implementation", return_value=_agent_flow):
         events = await g.turn(OPENAI_RID, text="Search the weather in Rome")
     assert _errors(events) == [] and "Sunny." in _content(events)
+    assert agent_calls == [("search_web", {"query": "weather rome"})]
     assert "sunny in Rome" in json.dumps(_tool_results(events))
     assert "sunny in Rome" in fake.requests[1]["body"]["messages"][-1]["content"]
 
@@ -471,18 +503,26 @@ def _gone(events, rid):
     assert len(errors) == 1 and rid in errors[0] and REMOVED in errors[0], errors
 
 
+GONE_CASES = ["model removed", "model disabled", "provider disabled", "provider deleted"]
+
+
+def _make_gone(g, how):
+    """Take `Acme/gpt-up` away from the registry the way an admin does, in one of the four ways."""
+    admin, pid = g.as_admin(), g.providers["Acme"]
+    change = {"model removed": lambda: g.call(admin, "delete", f"/api/providers/{pid}/models/{OPENAI_MODEL}"),
+              "model disabled": lambda: g.call(admin, "patch", f"/api/providers/{pid}/models/{OPENAI_MODEL}",
+                                               json={"context_window": 128000, "capabilities": {"tools": True}, "enabled": False}),
+              "provider disabled": lambda: g.call(admin, "patch", f"/api/providers/{pid}", json={"enabled": False}),
+              "provider deleted": lambda: g.call(admin, "delete", f"/api/providers/{pid}")}[how]()
+    assert change.status_code == 200, change.get_data(as_text=True)
+
+
 @pytest.mark.anyio
-@pytest.mark.parametrize("how", ["model removed", "model disabled", "provider disabled", "provider deleted"])
+@pytest.mark.parametrize("how", GONE_CASES)
 async def test_criterion_6_removed_model_fails_clearly_on_a_new_turn(how, gateway):
     """Epic criterion 6: a chat whose model was removed or disabled ends with a clear error; nothing falls back to another model."""
     g = gateway
-    admin, pid = g.as_admin(), g.providers["Acme"]
-    ok = {"model removed": lambda: g.call(admin, "delete", f"/api/providers/{pid}/models/{OPENAI_MODEL}"),
-          "model disabled": lambda: g.call(admin, "patch", f"/api/providers/{pid}/models/{OPENAI_MODEL}",
-                                           json={"context_window": 128000, "capabilities": {"tools": True}, "enabled": False}),
-          "provider disabled": lambda: g.call(admin, "patch", f"/api/providers/{pid}", json={"enabled": False}),
-          "provider deleted": lambda: g.call(admin, "delete", f"/api/providers/{pid}")}[how]()
-    assert ok.status_code == 200, ok.get_data(as_text=True)
+    _make_gone(g, how)
     events = await g.turn(OPENAI_RID)
     _gone(events, OPENAI_RID)
     assert not g.openai.requests and not g.anthropic.requests and not MockServerState.requests
@@ -497,11 +537,8 @@ async def test_criterion_6_a_removed_llamacpp_model_is_unavailable_but_a_live_on
     # still listed by the live server, so a bare id keeps working (the live list is the authority for unregistered ids)
     MockServerState.chat_responses.append([{"choices": [{"delta": {"content": "still live"}}]}, {"timings": {"prompt_n": 1}}])
     assert "still live" in _content(await g.turn(LLAMA_MODEL))
-    LIVE_STATUS.pop(LLAMA_MODEL)
-    try:
-        _gone(await g.turn(LLAMA_MODEL), LLAMA_MODEL)
-    finally:
-        LIVE_STATUS[LLAMA_MODEL] = "loaded"
+    g.live_status.pop(LLAMA_MODEL)
+    _gone(await g.turn(LLAMA_MODEL), LLAMA_MODEL)
 
 
 def _read_stream(response, g, where):
@@ -511,17 +548,18 @@ def _read_stream(response, g, where):
     return [json.loads(line[6:]) for line in text.splitlines() if line.startswith("data: {")]
 
 
-def test_criterion_6_resume_of_a_removed_model_fails_clearly(gateway, user_a):
+@pytest.mark.parametrize("how", GONE_CASES)
+def test_criterion_6_resume_of_a_removed_model_fails_clearly(how, gateway, user_a):
     """Epic criterion 6 (resume): retrying a turn whose model is gone ends with the same clear error, and nothing is sent anywhere."""
     g = gateway
     chat_id, _ = g.new_chat(OPENAI_RID)
     g.db.ensure_chat_exists(chat_id, user_a["id"])
-    g.call(g.as_admin(), "delete", f"/api/providers/{g.providers['Acme']}/models/{OPENAI_MODEL}")
+    _make_gone(g, how)
     g._login_as(g.app, {**user_a, "id": "u1"})
     response = g.app.test_client().post(f"/api/chats/{chat_id}/resume", json={})
     assert response.status_code == 200
     _gone(_read_stream(response, g, "the resume stream"), OPENAI_RID)
-    assert not g.openai.requests and not MockServerState.requests
+    assert not g.openai.requests and not g.anthropic.requests and not MockServerState.requests
 
 
 def test_criterion_6_a_turn_without_a_model_says_so_and_sends_nothing(gateway):
@@ -588,7 +626,7 @@ def test_criterion_7_a_failed_provider_test_is_a_readable_sentence(kind, gateway
     with fake_models_server.FakeModelsServer() as server:
         server.enqueue(fake_models_server.Reply(status=401, json={"error": {"message": UPSTREAM_TEXT}}))
         base = server.base_url if kind == "openai" else server.root
-        pid = g.register(f"Bad{kind}", kind, base, "sk-BAD-ACCEPT-key-0000000000", [])
+        pid = g.register(f"Bad{kind}", kind, base, KEY_BAD, [])
         response = g.call(g.as_admin(), "post", f"/api/providers/{pid}/test", json={})
     body = response.get_json()
     assert response.status_code == 200 and body["ok"] is False
@@ -601,7 +639,7 @@ def test_criterion_8_tests_run_offline_on_recorded_fixtures():
     """Epic criterion 8: the provider tests use recorded stream fixtures and need no live key."""
     recorded = sorted(fake_anthropic.FIXTURES.glob("*.sse"))
     assert len(recorded) >= 10 and (fake_anthropic.FIXTURES / f"{STREAM_FIXTURE}.sse") in recorded
-    assert not os.environ.get("ANTHROPIC_API_KEY") and not os.environ.get("OPENAI_API_KEY")
+    assert not os.environ.get("ANTHROPIC_API_KEY") and not os.environ.get("OPENAI_API_KEY"), "the autouse fixture removes live keys"
     assert '"name": "get_time"' in _anthropic_tool_stream() and '"name": "get_weather"' in fake_anthropic.fixture(STREAM_FIXTURE)
     for live in ("test_anthropic_live.py", "test_openai_live.py"):
         source = (Path(fake_anthropic.__file__).parent / live).read_text()

@@ -25,7 +25,7 @@
 | `tests/test_routing.py`, `test_openai_compat.py`, `test_url_check.py` | Targets and the factory seam, request building and error table (no key or upstream text), the address check. |
 | `tests/test_anthropic_request.py` | Unit tests per function, every raise path, and the static JSON fixtures in `tests/fixtures/anthropic_request/`. |
 | `tests/test_anthropic_stream.py`, `test_anthropic_errors.py`, `test_anthropic_target.py` | Recorded event fixtures (`tests/fixtures/anthropic_stream/`), the error table, URL and headers, replay window, binding retry, stream cut. |
-| `tests/fake_anthropic.py`, `test_fake_anthropic.py`, `test_anthropic_live.py` | A threaded fake Anthropic server for the engine and pipeline tests; a live smoke test that is skipped unless `ANTHROPIC_API_KEY` is set (model from `ANTHROPIC_SMOKE_MODEL`). |
+| `tests/fake_anthropic.py`, `test_fake_anthropic.py`, `test_anthropic_live.py`, `test_openai_live.py` | A threaded fake Anthropic server for the engine and pipeline tests; live smoke tests skipped unless `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is set (models from `ANTHROPIC_SMOKE_MODEL`, `OPENAI_SMOKE_MODEL`). |
 | `tests/fake_openai.py`, `test_fake_openai.py` | A threaded fake OpenAI server used by the engine and pipeline tests. |
 | `tests/test_model_fetch.py`, `test_probe.py`, `fake_models_server.py`, `test_fake_models_server.py` | Parsers and merge rules, the test and refresh calls against a threaded fake provider (requests, paging, caps, errors, no key or upstream text anywhere), the fake itself. |
 | `tests/test_router.py` | CRUD, write-only keys (never in a response, log or row), unknown fields, conflicts, `403` for non-admins, the test and refresh routes (`200` with `ok: false`, `llamacpp` refresh `400`, `404`). |

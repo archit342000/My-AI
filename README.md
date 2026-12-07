@@ -1,7 +1,7 @@
 # 🌌 My-AI v5.0.0
 
 
-A high-performance, Multi-Agent AI Workspace powered by [llama.cpp](https://github.com/ggerganov/llama.cpp) or by OpenAI-compatible and Anthropic providers (keys held on the server) for deep autonomy and statful collaboration. My-AI seamlessly unifies specialized agents for research, autonomous web browsing, file attachments, and long-term semantic memory with a virtualized agentic file system, creating a premium chat interface running entirely on local hardware. The multi-agent orchestration offloads complex tasks to transient agents, thus preserving the context window. This allows for long conversations without the AI losing coherence. 
+A high-performance, Multi-Agent AI Workspace powered by [llama.cpp](https://github.com/ggerganov/llama.cpp) or by OpenAI-compatible and Anthropic providers (keys held on the server) for deep autonomy and statful collaboration. My-AI seamlessly unifies specialized agents for research, autonomous web browsing, file attachments, and long-term semantic memory with a virtualized agentic file system, creating a premium chat interface running on local hardware or against providers you register. The multi-agent orchestration offloads complex tasks to transient agents, thus preserving the context window. This allows for long conversations without the AI losing coherence. 
 
 ## ✨ Core Logic & Features
 
