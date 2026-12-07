@@ -1,7 +1,7 @@
 import pytest
 import json
 from unittest.mock import patch, MagicMock
-from backend.inference.compression import check_and_trigger_compression
+from backend.inference.compression import check_and_trigger_compression, _estimate_tokens
 
 
 @pytest.mark.anyio
@@ -163,3 +163,60 @@ async def test_compression_summarizer_failure_graceful(
 
     assert result == messages
     mock_db.update_chat.assert_not_called()
+
+
+def test_estimate_counts_text_parts_strings_tool_calls_and_images():
+    assert _estimate_tokens([]) == 0
+    assert _estimate_tokens([{"role": "user", "content": "abc" * 10}]) == 10 + 4
+    parts = [{"type": "text", "text": "a" * 6}, {"type": "image_url", "image_url": {"url": "x"}}, "bb"]
+    assert _estimate_tokens([{"role": "user", "content": parts}]) == 3 + 1000 + 4
+    calls = [{"id": "1", "function": {"name": "t", "arguments": "{}"}}]
+    with_calls = _estimate_tokens([{"role": "assistant", "content": None, "tool_calls": calls}])
+    assert with_calls == -(-len(json.dumps(calls)) // 3) + 4
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("text_len,compacts", [(1000, True), (30, False)])
+@patch("backend.inference.compression.get_model_metadata")
+@patch("backend.inference.compression.db")
+@patch("backend.inference.compression.count_chat_tokens", side_effect=AssertionError("tokenizer must not be used"))
+@patch("backend.inference.engine.InferenceEngine.chat")
+async def test_an_approximate_model_is_counted_by_estimate_not_the_tokenizer(mock_chat, mock_count, mock_db, mock_meta, text_len, compacts):
+    mock_meta.return_value = {"context_window": 300, "approximate_tokens": True}
+    mock_db.get_chat.return_value = {"id": "c", "history_compression": None}
+    mock_db.get_chat_files.return_value = []
+    mock_chat.return_value = {"choices": [{"message": {"role": "assistant", "content": "summary"}}]}
+    messages = [
+        {"role": "system", "content": "s"},
+        {"role": "user", "content": "u" * text_len, "id": 1},
+        {"role": "assistant", "content": "a" * text_len, "id": 2},
+        {"role": "user", "content": "u2", "id": 3},
+    ]
+    result = await check_and_trigger_compression(chat_id="c", messages=messages, model="OpenAI/x", max_tokens=10)
+    assert (result != messages) is compacts
+    mock_count.assert_not_called()
+
+
+@pytest.mark.anyio
+@patch("backend.inference.compression.get_model_metadata")
+@patch("backend.inference.compression.db")
+@patch("backend.inference.compression.count_chat_tokens", return_value=1)
+async def test_metadata_without_the_marker_uses_the_tokenizer(mock_count, mock_db, mock_meta):
+    mock_meta.return_value = {"context_window": 1000000}
+    mock_db.get_chat.return_value = {"id": "c", "history_compression": None}
+    messages = [{"role": "system", "content": "s"}, {"role": "user", "content": "u", "id": 1}]
+    await check_and_trigger_compression(chat_id="c", messages=messages, model="m")
+    mock_count.assert_called_once()
+
+
+@pytest.mark.anyio
+@patch("backend.inference.compression.db")
+async def test_a_provider_model_with_no_window_skips_compaction_with_a_warning(mock_db, provider_db, caplog):
+    provider = provider_db.create_provider("OpenAI", "openai", "http://p.test")
+    provider_db.upsert_provider_model(provider["id"], "gpt-x", None, {})
+    messages = [{"role": "user", "content": "hello", "id": 1}]
+    with caplog.at_level("WARNING"):
+        result = await check_and_trigger_compression(chat_id="c", messages=messages, model="OpenAI/gpt-x")
+    assert result == messages
+    assert "Skipping compression" in caplog.text
+    mock_db.get_chat.assert_not_called()

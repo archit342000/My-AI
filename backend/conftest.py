@@ -30,6 +30,27 @@ def _registry_miss_unless_provider_db(request):
         yield
 
 
+@pytest.fixture(autouse=True)
+def _model_check_noop_unless_real_model_check(request):
+    """
+    A chat turn checks its model before any work (`ensure_model_available`), which reads the registry and the live list.
+
+    Unless a test requests `real_model_check`, the handler's check is a no-op, so turn tests need neither a database nor
+    a proxy.
+    """
+    if "real_model_check" in request.fixturenames:
+        yield
+        return
+    with patch("backend.chat.handler.ensure_model_available"):
+        yield
+
+
+@pytest.fixture
+def real_model_check():
+    """Marker fixture: keeps the handler's real model check (see `_model_check_noop_unless_real_model_check`)."""
+    yield
+
+
 @pytest.fixture
 def user_a():
     """A regular user."""

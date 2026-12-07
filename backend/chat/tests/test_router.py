@@ -461,6 +461,15 @@ def test_resume_chat(mock_chat_handler_class, mock_db, client):
         model="last-asst-model"
     )
 
+    # No model anywhere: nothing is invented, the handler gets None (its turn check then reports it)
+    mock_db.get_chat.return_value = None
+    mock_db.get_last_assistant_message.return_value = None
+    mock_handler.initiate_chat.reset_mock()
+    mock_handler.initiate_chat.return_value = mock_initiate_chat()
+    response = client.post('/api/chats/chat1/resume', json={})
+    assert response.status_code == 200
+    assert mock_handler.initiate_chat.call_args.kwargs["model"] is None
+
     # Resume regenerates from the stored last user message (its attachments included)
     # and never adds a user row, which is what Retry relies on.
     stored = {"id": 7, "role": "user", "content": "see file",

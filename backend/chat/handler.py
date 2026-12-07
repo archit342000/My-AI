@@ -16,6 +16,7 @@ from backend.logging import log_event, error_detail
 from backend.task_manager import task_manager
 from backend import config
 from backend.error_handling import user_stream_error
+from backend.models import ensure_model_available
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +117,7 @@ class ChatHandler:
         self, 
         files: Optional[List[Dict]] = None, 
         user_message: Optional[Dict] = None,
-        model: str = "gpt-4o",
+        model: Optional[str] = None,
         **kwargs
     ) -> AsyncGenerator[str, None]:
         """
@@ -259,6 +260,7 @@ class ChatHandler:
         self.source_registry = self._load_source_registry()
 
         try:
+            await asyncio.to_thread(ensure_model_available, model_name)
             # Run via the TurnHandler to ensure serial execution even in background
             async for chunk in TurnHandler.handle_turn(
                 chat_id=self.chat_id,

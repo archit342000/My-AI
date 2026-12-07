@@ -8,7 +8,10 @@ from unittest.mock import patch, MagicMock, mock_open
 from flask import Flask
 
 # Import the models package
+from backend.error_handling import ProviderError
+from backend.providers.registry import seed_llamacpp_provider
 from backend.models import (
+    ensure_model_available,
     models_bp,
     load_model_config,
     get_embedding_model,
@@ -594,3 +597,142 @@ def test_the_proxy_is_not_called_without_an_enabled_llamacpp_provider(registry_a
     response, mock_get = _get(registry_app, live=_live({"x": "loaded"}))
     assert [e["id"] for e in response.get_json()["data"]] == ["OpenAI/gpt"]
     mock_get.assert_not_called()
+
+
+# -------------------------------------------------------------------------
+# Registry windows in get_model_metadata
+# -------------------------------------------------------------------------
+
+REAL_CONFIG = os.path.join(os.path.dirname(__file__), "..", "..", "..", "inference_proxy", "config.json")
+
+
+def _provider(db, name, kind, models):
+    provider = db.create_provider(name, kind, "http://p.test")
+    for model_id, window, caps in models:
+        db.upsert_provider_model(provider["id"], model_id, window, caps)
+    return provider
+
+
+def test_an_openai_registry_model_gets_its_window_and_an_estimate_marker(provider_db):
+    _provider(provider_db, "OpenAI", "openai", [("gpt-x", 128000, {})])
+    assert get_model_metadata("OpenAI/gpt-x") == {"context_window": 128000, "approximate_tokens": True}
+
+
+def test_a_registry_model_without_a_window_raises_so_compaction_skips(provider_db):
+    _provider(provider_db, "OpenAI", "openai", [("gpt-x", None, {})])
+    with pytest.raises(ValueError):
+        get_model_metadata("OpenAI/gpt-x")
+
+
+def test_a_llamacpp_registry_window_wins_and_the_config_tokenizer_is_kept(provider_db):
+    cfg = {"model_metadata": {"m": {"context_window": 1000, "tokenizer": "org/tok"}}}
+    _provider(provider_db, "llamacpp", "llamacpp", [("m", 2000, {})])
+    with patch("backend.models.load_model_config", return_value=cfg):
+        assert get_model_metadata("m") == {"context_window": 2000, "tokenizer": "org/tok"}
+
+
+def test_a_llamacpp_model_without_a_window_returns_the_config_values(provider_db):
+    cfg = {"model_metadata": {"m": {"context_window": 1000, "tokenizer": "org/tok"}}}
+    _provider(provider_db, "llamacpp", "llamacpp", [("m", None, {})])
+    with patch("backend.models.load_model_config", return_value=cfg):
+        assert get_model_metadata("m") == {"context_window": 1000, "tokenizer": "org/tok"}
+
+
+def test_every_seeded_llamacpp_model_resolves_like_the_config_path(provider_db):
+    with open(REAL_CONFIG, encoding="utf-8") as f:
+        cfg = json.load(f)
+    seed_llamacpp_provider(cfg)
+    with patch("backend.models.load_model_config", return_value=cfg):
+        seeded = [m["model_id"] for m in provider_db.list_provider_models()]
+        compared = 0
+        for model_id in seeded:
+            if model_id not in cfg["model_metadata"]:
+                continue
+            assert get_model_metadata(model_id) == backend.models._config_model_metadata(model_id)
+            compared += 1
+    assert compared >= 1
+
+
+def test_an_admin_added_llamacpp_model_without_config_gets_the_window_and_the_marker(provider_db):
+    _provider(provider_db, "llamacpp", "llamacpp", [("new", 4096, {})])
+    with patch("backend.models.load_model_config", return_value={"model_metadata": {}}):
+        assert get_model_metadata("new") == {"context_window": 4096, "approximate_tokens": True}
+
+
+def test_a_disabled_registry_model_and_an_unregistered_id_use_the_config_path(provider_db):
+    cfg = {"model_metadata": {"m": {"context_window": 1000, "tokenizer": "t"}}}
+    provider = _provider(provider_db, "llamacpp", "llamacpp", [("m", 2000, {}), ("off", 5, {})])
+    provider_db.update_provider_model(provider["id"], "m", enabled=False)
+    with patch("backend.models.load_model_config", return_value=cfg):
+        assert get_model_metadata("m") == {"context_window": 1000, "tokenizer": "t"}
+        with pytest.raises(ValueError):
+            get_model_metadata("off-not-in-config")
+
+
+# -------------------------------------------------------------------------
+# ensure_model_available
+# -------------------------------------------------------------------------
+
+@pytest.mark.parametrize("model", [None, "", "   ", 7])
+def test_no_model_gives_the_no_model_sentence(model):
+    with pytest.raises(ProviderError) as e:
+        ensure_model_available(model)
+    assert e.value.message == "No model is selected for this chat. Pick a model and try again."
+    assert e.value.retryable is False
+
+
+def test_an_enabled_registry_model_is_available_without_asking_the_live_list(provider_db):
+    _provider(provider_db, "OpenAI", "openai", [("gpt-x", 1, {})])
+    with patch("backend.models._live_llamacpp_status") as live:
+        ensure_model_available("OpenAI/gpt-x")
+    live.assert_not_called()
+
+
+def test_a_disabled_model_or_provider_is_unavailable_even_when_the_live_list_has_it(provider_db):
+    llama = _provider(provider_db, "llamacpp", "llamacpp", [("m", 1, {})])
+    openai = _provider(provider_db, "OpenAI", "openai", [("gpt-x", 1, {})])
+    provider_db.update_provider_model(llama["id"], "m", enabled=False)
+    provider_db.update_provider(openai["id"], enabled=False)
+    with patch("backend.models._live_llamacpp_status", return_value={"m": "loaded"}):
+        for model in ("m", "OpenAI/gpt-x"):
+            with pytest.raises(ProviderError) as e:
+                ensure_model_available(model)
+            assert e.value.message == f"The model '{model}' is no longer available: it was removed or disabled. Pick another model and try again."
+            assert e.value.retryable is False
+
+
+def test_disabling_takes_effect_on_the_next_call(provider_db):
+    provider = _provider(provider_db, "OpenAI", "openai", [("gpt-x", 1, {})])
+    ensure_model_available("OpenAI/gpt-x")
+    provider_db.update_provider_model(provider["id"], "gpt-x", enabled=False)
+    with patch("backend.models._live_llamacpp_status", return_value={}), pytest.raises(ProviderError):
+        ensure_model_available("OpenAI/gpt-x")
+
+
+def test_a_deleted_registry_model_is_unavailable(provider_db):
+    provider = _provider(provider_db, "OpenAI", "openai", [("gpt-x", 1, {})])
+    provider_db.delete_provider_model(provider["id"], "gpt-x")
+    with patch("backend.models._live_llamacpp_status", return_value={"other": "loaded"}), pytest.raises(ProviderError):
+        ensure_model_available("OpenAI/gpt-x")
+
+
+def test_an_unregistered_id_absent_from_a_readable_live_list_is_unavailable(provider_db):
+    with patch("backend.models._live_llamacpp_status", return_value={"other": "loaded"}), pytest.raises(ProviderError):
+        ensure_model_available("gone")
+
+
+def test_a_live_llamacpp_model_missing_from_the_registry_keeps_working(provider_db):
+    with patch("backend.models._live_llamacpp_status", return_value={"live-only": "unloaded"}):
+        ensure_model_available("live-only")
+
+
+def test_an_unreadable_live_list_lets_the_turn_through_and_logs_a_warning(provider_db):
+    with patch("backend.models._live_llamacpp_status", return_value=None), patch("backend.models.log_event") as events:
+        ensure_model_available("whatever")
+    assert events.call_args.args[0] == "model_check_live_list_unreadable"
+
+
+def test_a_long_model_name_is_cut_in_the_sentence(provider_db):
+    with patch("backend.models._live_llamacpp_status", return_value={}), pytest.raises(ProviderError) as e:
+        ensure_model_available("x" * 300)
+    assert "x" * 100 in e.value.message and "x" * 101 not in e.value.message

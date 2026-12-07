@@ -29,7 +29,7 @@ def chat(provider_db, fake):
          patch("backend.config.LLM_RETRY_DELAY", 0.01):
         task_manager.is_interrupted.return_value = False
         row = provider_db.create_provider("Acme", "openai", fake.base_url)
-        provider_db.upsert_provider_model(row["id"], "gpt-up", 1000, {})
+        provider_db.upsert_provider_model(row["id"], "gpt-up", 1000000, {})  # large: the registry window is what compaction reads
         set_provider_key(row["id"], KEY)
         response_cache.initialize_chat("chat_p", overwrite=True)
         provider_db.ensure_chat_exists("chat_p", "u1")

@@ -1,11 +1,15 @@
 import os
 import json
+from typing import Optional
 from flask import Blueprint, request, Response, jsonify
 import requests
 
 from backend import config
 from backend.auth.context import forbid_non_admin
 from backend.logging.logger import error_detail, log_event
+from backend.database import db
+from backend.error_handling import ProviderError
+from backend.providers import registry
 from backend.providers.registry import STATUS_VALUES, has_enabled_llamacpp, list_model_entries
 
 models_bp = Blueprint('models', __name__)
@@ -195,7 +199,8 @@ def get_general_vision2_model() -> str:
 def get_general_coder_model() -> str:
     return load_model_config()['general']['coder']
 
-def get_model_metadata(model_name: str) -> dict:
+def _config_model_metadata(model_name: str) -> dict:
+    """The proxy config's metadata for a model (exact key, HF-name map, then a case-insensitive match); raises `ValueError` when absent."""
     config_data = load_model_config()
     metadata = config_data.get("model_metadata", {})
     if model_name in metadata:
@@ -217,3 +222,73 @@ def get_model_metadata(model_name: str) -> dict:
             return v
             
     raise ValueError(f"Model metadata not found for model: '{model_name}'")
+
+
+def get_model_metadata(model_name: str) -> dict:
+    """
+    The metadata compaction needs for a model: `context_window` and, when the model has a tokenizer, `tokenizer`.
+
+    A registry model (enabled provider and model) takes its window from the registry, an admin edit winning over the
+    proxy config; a `llamacpp` one keeps the config's other keys. A result without a `tokenizer` gets
+    `approximate_tokens: True`, so tokens are estimated (`count_chat_tokens` in `backend/rag/token_counter.py` needs a
+    `tokenizer` and is only called for models without that marker). Any other id (a live-only llama.cpp model, a disabled one) is
+    read from the proxy config as before. Raises `ValueError` when no window is known, so compaction is skipped.
+    """
+    hit = registry.resolve_routing_id(model_name)
+    if hit is None:
+        return _config_model_metadata(model_name)
+    provider, model = hit
+    metadata = {}
+    if provider["kind"] == registry.LLAMACPP_KIND:
+        try:
+            metadata = dict(_config_model_metadata(model["model_id"]))
+        except ValueError:
+            metadata = {}
+    window = model.get("context_window")
+    if window is not None:
+        metadata["context_window"] = window
+    if metadata.get("context_window") is None:
+        raise ValueError(f"Model metadata not found for model: '{model_name}'")
+    if not metadata.get("tokenizer"):
+        metadata["approximate_tokens"] = True
+    return metadata
+
+
+_NO_MODEL_MESSAGE = "No model is selected for this chat. Pick a model and try again."
+_MODEL_NAME_LIMIT = 100
+
+
+def _is_registered(model: str) -> bool:
+    """True when the routing id belongs to a registry model, enabled or not."""
+    providers = {p["id"]: p for p in db.list_providers(enabled_only=False)}
+    for row in db.list_provider_models(enabled_only=False):
+        provider = providers.get(row["provider_id"])
+        if provider is not None and registry.routing_id(provider, row["model_id"]) == model:
+            return True
+    return False
+
+
+def ensure_model_available(model: Optional[str]) -> None:
+    """
+    Raise `ProviderError` unless a turn on this model can start; the one place that decides "the model no longer exists".
+
+    Available: an enabled registry model, or an id the live llama.cpp server lists that the registry does not hold. A
+    disabled model or provider is unavailable even when the live server lists it (the registry entry wins). When the live
+    list cannot be read the turn is let through (a warning is logged) and llama.cpp answers for itself. Does db and
+    network work: call it from a worker thread.
+    """
+    if not isinstance(model, str) or not model.strip():
+        raise ProviderError(_NO_MODEL_MESSAGE)
+    if registry.resolve_routing_id(model) is not None:
+        return
+    unavailable = ProviderError(
+        f"The model '{model[:_MODEL_NAME_LIMIT]}' is no longer available: it was removed or disabled. Pick another model and try again."
+    )
+    if _is_registered(model):
+        raise unavailable
+    live = _live_llamacpp_status()
+    if live is None:
+        log_event("model_check_live_list_unreadable", {"model": model[:_MODEL_NAME_LIMIT]})
+        return
+    if model not in live:
+        raise unavailable

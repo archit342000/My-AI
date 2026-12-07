@@ -7,6 +7,41 @@ from backend.database import db
 
 logger = logging.getLogger(__name__)
 
+_TOKENS_PER_MESSAGE = 4
+_TOKENS_PER_IMAGE = 1000  # the same figure `count_chat_tokens` uses
+
+
+def _estimate_tokens(messages: List[Dict[str, Any]]) -> int:
+    """
+    A deliberately high token estimate for models without a tokenizer: text and tool-call characters divided by 3
+    (rounded up) plus a constant per message, and 1000 per image.
+    """
+    chars = 0
+    images = 0
+    for msg in messages:
+        content = msg.get("content")
+        if isinstance(content, list):
+            for part in content:
+                if isinstance(part, dict):
+                    if part.get("type") == "text":
+                        chars += len(part.get("text") or "")
+                    elif part.get("type") == "image_url":
+                        images += 1
+                elif isinstance(part, str):
+                    chars += len(part)
+        elif content:
+            chars += len(str(content))
+        if msg.get("tool_calls"):
+            chars += len(json.dumps(msg["tool_calls"], default=str))
+    return -(-chars // 3) + _TOKENS_PER_MESSAGE * len(messages) + _TOKENS_PER_IMAGE * images
+
+
+def _count_tokens(messages: List[Dict[str, Any]], model: str, approximate: bool) -> int:
+    """Exact tokens through the model's tokenizer, or the estimate when the model has none."""
+    if approximate:
+        return _estimate_tokens(messages)
+    return count_chat_tokens(messages, model)
+
 
 async def check_and_trigger_compression(
     chat_id: str,
@@ -35,6 +70,7 @@ async def check_and_trigger_compression(
     try:
         metadata = get_model_metadata(model)
         context_window = metadata["context_window"]
+        approximate = bool(metadata.get("approximate_tokens"))
     except Exception as e:
         logger.warning(
             f"Failed to get model metadata for {model}: {e}. Skipping compression."
@@ -96,7 +132,7 @@ async def check_and_trigger_compression(
             ] + messages[boundary_idx + 1 :]
 
     # 3. Calculate context occupancy
-    total_tokens = count_chat_tokens(sliced_messages, model)
+    total_tokens = _count_tokens(sliced_messages, model, approximate)
     occupancy = total_tokens + expected_output
 
     if occupancy < 0.8 * context_window:
@@ -114,7 +150,7 @@ async def check_and_trigger_compression(
         return sliced_messages
 
     # Accumulate tokens to find the 70% threshold
-    msg_tokens = [count_chat_tokens([msg], model) for msg in db_messages]
+    msg_tokens = [_count_tokens([msg], model, approximate) for msg in db_messages]
     total_db_tokens = sum(msg_tokens)
     target_tokens = 0.7 * total_db_tokens
     acc = 0

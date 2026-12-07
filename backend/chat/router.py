@@ -713,7 +713,7 @@ def resume_chat(chat_id):
             model = chat_meta.get('last_model') if chat_meta else None
         if not model:
             last_asst = db.get_last_assistant_message(chat_id)
-            model = last_asst.get('model') if last_asst else 'gpt-4o'
+            model = last_asst.get('model') if last_asst else None
         # Strip mode flags — DB already has the correct state from the original turn.
         # Syncing from the frontend would corrupt mid-execution state (R2 fix).
         RESUME_STRIP_KEYS = {'model', 'researchMode', 'userPreferences', 'fileSystemMode', 'browsingMode'}

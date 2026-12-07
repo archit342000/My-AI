@@ -26,6 +26,7 @@
 
 ## 🛠️ Usage & Conventions
 *   **Patterns:** 
+    - **Compaction windows:** `compression.py` reads the context window from `get_model_metadata` (the provider registry); a model without a tokenizer (`approximate_tokens`) is counted with a high character-based estimate, and an unknown window skips compaction.
     - **Singleton:** The `InferenceEngine` maintains shared state and configuration for the entire application.
     - **SSE Emulation:** `ManualChunkEmitter` allows agents to inject status events and content into the UI stream without making an LLM call.
     *   **Multimodal Handling:** Specifically handles browser screenshots and image-based context injection for vision-capable models.
