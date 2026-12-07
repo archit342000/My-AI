@@ -50,6 +50,7 @@ A message's content is immutable from a device. Messages are created by `message
 | `role` | `user`, `assistant`, `tool` | `role` | imm |
 | `content` | string, at most 1 MiB | `content` | imm (server may edit in place) |
 | `reasoning_content` | string or null | `reasoning_content` | imm |
+| (none) | `anthropic_thinking` | - | server-only: stored signed thinking blocks, never on the wire |
 | `model` | string or null | `model` | imm |
 | `tool_calls` | list or null (OpenAI shape) | `tool_calls` | imm |
 | `tool_call_id` | string or null | `tool_call_id` | imm |

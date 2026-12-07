@@ -197,3 +197,59 @@ def test_flush_sse_chunks_sub_agent(temp_db):
     assert sub_msg["parent_type"] == "sub_agent_x"
     assert sub_msg["agent_name"] == "sub_agent_x"
     assert int(sub_msg["sequence_order"]) == 1
+
+
+BLOCK_A = {"type": "thinking", "thinking": "first", "signature": "sigA=="}
+BLOCK_B = {"type": "redacted_thinking", "data": "DATA=="}
+
+
+def _turn(db, chat_id):
+    db.ensure_chat_exists(chat_id, "u1")
+    parent = db.add_message(chat_id=chat_id, role="user", content="go")
+    db.update_message_order_map(chat_id, [{"type": "message", "id": parent}, {"type": "sse", "parent_id": parent}])
+    cache_system.initialize_chat(chat_id, overwrite=True)
+    return parent
+
+
+def test_flush_stores_signed_thinking_blocks_in_order_on_the_assistant_row(temp_db):
+    db = temp_db
+    parent = _turn(db, "flush_signed_main")
+    cache_system.add_sse_chunk("flush_signed_main", parent, "main", 0, "anthropic_thinking", json.dumps([BLOCK_A]))
+    cache_system.add_sse_chunk("flush_signed_main", parent, "main", 1, "content", "Answer")
+    cache_system.add_sse_chunk("flush_signed_main", parent, "main", 2, "anthropic_thinking", json.dumps([BLOCK_B]))
+    assert db.flush_sse_chunks("flush_signed_main", model="m", parent_message_id=parent, parent_type="main") is True
+    assistant = db.get_messages("flush_signed_main")[1]
+    assert assistant["content"] == "Answer" and assistant["anthropic_thinking"] == [BLOCK_A, BLOCK_B]
+
+
+def test_flush_writes_null_without_blocks_and_the_user_row_has_none(temp_db):
+    db = temp_db
+    parent = _turn(db, "flush_signed_none")
+    cache_system.add_sse_chunk("flush_signed_none", parent, "main", 0, "content", "Plain")
+    assert db.flush_sse_chunks("flush_signed_none", model="m", parent_message_id=parent, parent_type="main") is True
+    rows = db.get_messages("flush_signed_none")
+    assert rows[1]["anthropic_thinking"] is None and rows[0]["anthropic_thinking"] is None
+
+
+def test_flush_stores_signed_thinking_blocks_for_a_sub_agent_turn(temp_db):
+    db = temp_db
+    chat_id = "flush_signed_sub"
+    db.ensure_chat_exists(chat_id, "u1")
+    parent = db.add_message(chat_id=chat_id, role="assistant", content="starting")
+    cache_system.initialize_chat(chat_id, overwrite=True)
+    cache_system.add_sse_chunk(chat_id, parent, "agent_x", 0, "anthropic_thinking", json.dumps([BLOCK_A]))
+    cache_system.add_sse_chunk(chat_id, parent, "agent_x", 1, "content", "Done")
+    assert db.flush_sse_chunks(chat_id, model="m", parent_message_id=parent, parent_type="agent_x") is True
+    assert db.get_all_sub_agent_messages(chat_id)[0]["anthropic_thinking"] == [BLOCK_A]
+    assert db.get_messages(chat_id, parent_message_id=parent, parent_type="agent_x")[0]["anthropic_thinking"] == [BLOCK_A]
+
+
+@pytest.mark.parametrize("name,bad", [("text", "not json"), ("dict", json.dumps({"type": "thinking"})), ("elements", json.dumps(["x", 1]))])
+def test_flush_with_a_malformed_thinking_chunk_returns_false_and_writes_no_row(temp_db, name, bad):
+    db = temp_db
+    chat_id = "flush_signed_bad_" + name
+    parent = _turn(db, chat_id)
+    cache_system.add_sse_chunk(chat_id, parent, "main", 0, "content", "Text")
+    cache_system.add_sse_chunk(chat_id, parent, "main", 1, "anthropic_thinking", bad)
+    assert db.flush_sse_chunks(chat_id, model="m", parent_message_id=parent, parent_type="main") is False
+    assert len(db.get_messages(chat_id)) == 1

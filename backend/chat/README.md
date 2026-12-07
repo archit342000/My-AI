@@ -32,7 +32,7 @@
     2. **Orchestration:** `ChatHandler` initiates a background task.
     3. **Execution:** `TurnHandler` wraps the turn logic, ensuring serial execution.
     4. **Inference & Tools:** `ChatHandler` streams from `InferenceEngine`. If tool calls are detected, `ToolHandler` executes them, potentially delegating to `AgentHandler` for sub-agent flows.
-    5. **Streaming:** Chunks are delivered to the client via a response cache and SSE.
+    5. **Streaming:** Chunks are delivered to the client via a response cache and SSE. A chunk with `anthropic_thinking` (the signed thinking blocks of an Anthropic model, `SSEEventType.ANTHROPIC_THINKING`) is cached and stored with the assistant row but never forwarded; `ChatHandler.get_history` removes the key from every message, sub-agent row and active-turn chunk it returns, as copies.
     6. **Edits:** `PUT /api/chats/<id>/messages/<id>` edits user messages only (403 otherwise) and merges the new text into the stored content with `merge_edited_user_content`, so images and the attachment note survive; the client then regenerates with `POST /api/chats/<id>/resume`.
 
 ## 🛠️ Usage & Conventions

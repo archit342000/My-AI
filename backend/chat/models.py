@@ -11,6 +11,7 @@ class SSEEventType(str, Enum):
     TOOL_RESULT = "tool_result"
     EVENT = "event"
     REDACT = "redact"
+    ANTHROPIC_THINKING = "anthropic_thinking"  # opaque signed blocks for replay; stored, never sent to the client
 
 
 class SSEEvent(BaseModel):

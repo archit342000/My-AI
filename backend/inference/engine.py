@@ -613,15 +613,72 @@ class InferenceEngine:
                 if not m.get("name"): m["name"] = "unknown"
 
             if m.get("content") is None: m["content"] = ""
+            signed_blocks = self._signed_thinking_blocks(m, role, len(normalized))
             m = {k: v for k, v in m.items() if k in ["role", "content", "name", "tool_calls", "tool_call_id", "reasoning_content"] and v is not None}
+            if signed_blocks:
+                m["anthropic_thinking"] = signed_blocks
             normalized.append(m)
         return normalized
 
+    @staticmethod
+    def _signed_thinking_blocks(message: Dict[str, Any], role: str, position: int) -> Optional[list]:
+        """
+        The signed thinking blocks of a stored message (`anthropic_thinking`), or None when there are none.
+
+        None and an empty list mean absence (every stored row carries the column, usually empty). A non-empty list is kept
+        on assistant messages only; any other value is corrupt stored data and raises, so the turn fails loudly instead of
+        silently losing the blocks the API needs back.
+        """
+        value = message.get("anthropic_thinking")
+        if value is None or value == []:
+            return None
+        if role != "assistant":
+            raise ValueError(f"message {position} ({role}) carries anthropic_thinking, which only assistant messages may have")
+        if not isinstance(value, list) or not all(isinstance(b, dict) for b in value):
+            raise ValueError(f"message {position} (assistant) has anthropic_thinking that is not a list of blocks")
+        return value
+
     def _log_llm_call(self, payload: dict, response_text: str, model: str, chat_id: str, duration: float, call_type: str, timings: Optional[dict] = None, tool_calls: Optional[list] = None, parsed_response: Optional[str] = None, raw_response: Optional[Any] = None):
         try:
-            log_llm_call(payload=payload, response_text=response_text, model=model, chat_id=chat_id, duration_s=duration, call_type=call_type, timings=timings, tool_calls=tool_calls, parsed_response=parsed_response, raw_response=raw_response)
+            log_llm_call(payload=self._redact_signatures(payload), response_text=response_text, model=model, chat_id=chat_id, duration_s=duration, call_type=call_type, timings=timings, tool_calls=tool_calls, parsed_response=parsed_response, raw_response=raw_response)
         except Exception as e:
             logger.warning(f"Failed to log LLM call: {e}")
+
+    @staticmethod
+    def _redact_signatures(payload: Any) -> Any:
+        """
+        A copy of the payload for the LLM log in which the opaque data of signed thinking blocks (`anthropic_thinking` lists
+        in an engine payload, `thinking` and `redacted_thinking` content blocks in a prepared Anthropic body) is replaced by a
+        length marker. The payload that is sent is untouched.
+        """
+        def marker(value: Any) -> str:
+            return f"[omitted, {len(value) if isinstance(value, str) else 0} chars]"
+
+        def redact_block(block: Any) -> Any:
+            if isinstance(block, dict) and block.get("type") in ("thinking", "redacted_thinking"):
+                block = dict(block)
+                for field in ("signature", "data"):
+                    if field in block:
+                        block[field] = marker(block[field])
+            return block
+
+        try:
+            messages = payload.get("messages") if isinstance(payload, dict) else None
+            if not isinstance(messages, list):
+                return payload
+            cleaned = []
+            for message in messages:
+                if isinstance(message, dict):
+                    message = dict(message)
+                    if isinstance(message.get("anthropic_thinking"), list):
+                        message["anthropic_thinking"] = [redact_block(b) for b in message["anthropic_thinking"]]
+                    if isinstance(message.get("content"), list):
+                        message["content"] = [redact_block(b) for b in message["content"]]
+                cleaned.append(message)
+            return {**payload, "messages": cleaned}
+        except Exception as e:  # logging must never fail the turn; log without any messages (and say so)
+            logger.warning(f"Could not redact thinking signatures for the LLM log, messages left out: {type(e).__name__}")
+            return {k: v for k, v in payload.items() if k != "messages"} if isinstance(payload, dict) else payload
 
     def _reconstruct_raw_response(self, model: str, content: str, reasoning: Optional[str], tool_calls: Optional[list]) -> str:
         try:

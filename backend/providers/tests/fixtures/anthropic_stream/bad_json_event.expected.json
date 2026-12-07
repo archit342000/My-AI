@@ -1,0 +1,8 @@
+{
+ "lines": [],
+ "raises": {
+  "message": "Claude sent a response that could not be read.",
+  "retryable": true,
+  "detail": "JSONDecodeError"
+ }
+}

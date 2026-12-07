@@ -29,6 +29,7 @@ Mount it as a volume; losing it loses chats, files and vectors.
   data; see Migrations rule 4 below.
 - `chats.is_temporary` (integer, default 0) is 1 for a temporary chat nobody has saved: it is left out of the chat lists and removed after `TEMPORARY_CHAT_TTL_SECONDS` of inactivity, on its owner's next chat-list request; saving clears it.
 - `messages.duration_ms` and `sub_agent_messages.duration_ms` are nullable integers (milliseconds): on a `tool` row the call's run time, on a turn's last assistant row the whole turn's time (`set_turn_duration`); `NULL` on rows written before the column existed (no backfill).
+- `messages.anthropic_thinking` and `sub_agent_messages.anthropic_thinking` are nullable JSON lists of the signed thinking blocks an Anthropic model returned for that assistant message: opaque, server-only replay state (see "Signed thinking column and rollback" below); the chat read removes them.
 - `messages.attachments` is a nullable JSON list of file references (`file_id`, `name`, `size`, `mime_type`) kept on user messages
   so attachments survive a reload and Retry. It is an additive column; `init_db()` backfills it once from existing `files` collections.
 - Sync (`docs/sync.md`): `chats`, `messages`, `skills`, `personas` and `memories` also carry `uuid` (unique UUIDv7, the sync identity; a chat whose `id` is already a UUIDv7 keeps it), `rev` (starts at 1),
@@ -132,6 +133,15 @@ DROP TABLE IF EXISTS providers
 ```
 
 Recovery when `PROVIDER_KEY_SECRET` is lost (no route or CLI exists yet, and the app will not start): restore the secret, or back up `chats.db`, stop the app, run `sqlite3 DATA_DIR/chats.db "UPDATE providers SET key_encrypted = NULL"`, start it; the providers have no key (and are unusable) until the provider routes exist and the keys are entered again. To change the secret, do the same after setting the new one.
+
+### Signed thinking column and rollback
+
+`messages.anthropic_thinking` and `sub_agent_messages.anthropic_thinking` are nullable JSON lists of the signed `thinking` and `redacted_thinking` blocks an Anthropic model returned for that assistant message (one row per model call). They are opaque server state used to replay the open tool loop: never edited, never sent to the client (the stream does not carry them and the chat read removes them), and not part of the sync contract. `NULL` for every other row. The column comes from the `message_cols` and `sub_agent_cols` lists and both migration-11 rebuild templates. Rollback never runs automatically and is only needed to remove the column (an older release ignores it); it deletes the stored blocks. Stop the app and run these statements in one transaction (`BEGIN;` before, `COMMIT;` after; SQLite 3.35 or newer):
+
+```sql
+ALTER TABLE messages DROP COLUMN anthropic_thinking
+ALTER TABLE sub_agent_messages DROP COLUMN anthropic_thinking
+```
 
 ## Vector store
 

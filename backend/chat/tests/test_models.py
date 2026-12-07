@@ -62,3 +62,8 @@ def test_tool_result_and_agent_result():
 
     agent_res = AgentResult(agent_name="file_system_agent", status="completed", content="Done")
     assert agent_res.status == "completed"
+
+
+def test_the_anthropic_thinking_event_type_exists_with_its_wire_value():
+    assert SSEEventType.ANTHROPIC_THINKING.value == "anthropic_thinking"
+    assert SSEEvent(type=SSEEventType.ANTHROPIC_THINKING, content="[]").type == SSEEventType.ANTHROPIC_THINKING

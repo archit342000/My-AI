@@ -5,7 +5,8 @@ Where a chat's model is sent: the inference proxy (llama.cpp) or a registered pr
 nothing else, so the engine never branches on a provider kind. A registry miss, a disabled provider or model and the
 `llamacpp` kind all give `ProxyTarget` with the model string unchanged (live llama.cpp models that are not in the registry
 keep working by their bare id). Kind `openai` gives `OpenAITarget`. A provider kind is added by registering a factory in
-`TARGET_FACTORIES`; `anthropic` has none yet and raises a readable "not available yet" error.
+`TARGET_FACTORIES`; kind `anthropic` gives `AnthropicTarget` (`anthropic_target.py`). A kind without a factory raises a
+readable "not available yet" error.
 
 Errors are `ProviderError`s with fixed sentences. A target holds the plaintext key only in a private field that `repr` hides.
 """
@@ -75,6 +76,14 @@ class ProxyTarget(ChatTarget):
 
     def __repr__(self) -> str:
         return f"ProxyTarget(url={self.url!r})"
+
+    def prepare(self, payload: dict) -> dict:
+        """The payload with the Anthropic-only `anthropic_thinking` removed from messages, so llama.cpp never receives it."""
+        messages = payload.get("messages")
+        if not isinstance(messages, list) or not any(isinstance(m, dict) and "anthropic_thinking" in m for m in messages):
+            return payload
+        cleaned = [{k: v for k, v in m.items() if k != "anthropic_thinking"} if isinstance(m, dict) else m for m in messages]
+        return {**payload, "messages": cleaned}
 
 
 @dataclass(repr=False)
@@ -175,7 +184,14 @@ async def _openai_factory(provider: dict, model: dict, proxy_url: str, proxy_hea
                         headers=openai_compat.build_headers(key), _key=key)
 
 
-TARGET_FACTORIES: Dict[str, TargetFactory] = {"llamacpp": _proxy_factory, "openai": _openai_factory}
+async def _anthropic_factory(provider: dict, model: dict, proxy_url: str, proxy_headers: Dict[str, str]) -> ChatTarget:
+    from backend.providers import anthropic_target  # local import: anthropic_target imports this module
+
+    return await anthropic_target.anthropic_factory(provider, model, proxy_url, proxy_headers)
+
+
+TARGET_FACTORIES: Dict[str, TargetFactory] = {"llamacpp": _proxy_factory, "openai": _openai_factory,
+                                              "anthropic": _anthropic_factory}
 
 
 async def resolve_chat_target(model: str, proxy_url: str, proxy_headers: Dict[str, str]) -> ChatTarget:

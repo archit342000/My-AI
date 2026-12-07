@@ -256,3 +256,23 @@ def test_set_turn_duration_does_nothing_when_no_assistant_row_follows(temp_db):
     db.ensure_chat_exists(chat_id, "u1")
     user = db.add_message(chat_id=chat_id, role="user", content="q")
     assert db.set_turn_duration(chat_id, user, 10) is False
+
+
+def test_get_messages_parses_anthropic_thinking_and_keeps_a_non_json_string(temp_db):
+    db = temp_db
+    chat_id = "parse_signed"
+    db.ensure_chat_exists(chat_id, "u1")
+    from backend.database.db_layer import make_connection
+    conn = make_connection()
+    try:
+        blocks = [{"type": "thinking", "thinking": "t", "signature": "s"}]
+        conn.execute("INSERT INTO messages (chat_id, role, content, anthropic_thinking) VALUES (?, 'assistant', 'a', ?)", (chat_id, json.dumps(blocks)))
+        conn.execute("INSERT INTO messages (chat_id, role, content, anthropic_thinking) VALUES (?, 'assistant', 'b', 'garbled')", (chat_id,))
+        conn.execute("INSERT INTO messages (chat_id, role, content) VALUES (?, 'user', 'c')", (chat_id,))
+        conn.commit()
+    finally:
+        conn.close()
+    from backend.database.cache_layer import cache_layer
+    cache_layer.invalidate("messages", f"chat:{chat_id}")
+    rows = db.get_messages(chat_id)
+    assert rows[0]["anthropic_thinking"] == blocks and rows[1]["anthropic_thinking"] == "garbled" and rows[2]["anthropic_thinking"] is None

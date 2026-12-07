@@ -1393,3 +1393,91 @@ def test_sync_contract_names_no_provider_entity():
     for doc in ("sync.md", "sync-entities.md"):
         text = (root / "docs" / doc).read_text(encoding="utf-8")
         assert "provider_models" not in text and "`providers`" not in text, doc
+
+
+# ---- anthropic_thinking column on both message tables --------------------------------------------------------
+
+def _columns(conn, table):
+    return [r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+
+
+def test_a_fresh_database_has_the_anthropic_thinking_column_on_both_message_tables_and_a_second_run_changes_nothing():
+    init_db()
+    conn = make_connection()
+    before = {t: conn.execute("SELECT sql FROM sqlite_master WHERE name = ?", (t,)).fetchone()[0] for t in ("messages", "sub_agent_messages")}
+    assert all("anthropic_thinking" in _columns(conn, t) for t in before)
+    conn.close()
+    init_db()
+    conn = make_connection()
+    after = {t: conn.execute("SELECT sql FROM sqlite_master WHERE name = ?", (t,)).fetchone()[0] for t in before}
+    conn.close()
+    assert before == after
+
+
+def test_an_old_database_gets_the_column_keeps_its_rows_and_cascades_after_the_migration_11_rebuild():
+    conn = make_connection()
+    conn.execute("CREATE TABLE chats (id TEXT PRIMARY KEY, title TEXT, timestamp REAL)")
+    conn.execute("CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id TEXT, role TEXT, content TEXT, "
+                 "timestamp REAL, parent_type TEXT DEFAULT 'main', reasoning_content TEXT)")
+    conn.execute("CREATE TABLE sub_agent_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id TEXT NOT NULL, "
+                 "parent_message_id TEXT NOT NULL, parent_type TEXT DEFAULT 'main', agent_name TEXT NOT NULL, "
+                 "sequence_order INTEGER NOT NULL, role TEXT NOT NULL, content TEXT, reasoning_content TEXT)")
+    conn.execute("INSERT INTO chats (id, title, timestamp) VALUES ('c1', 't', 1.0)")
+    conn.execute("INSERT INTO messages (chat_id, role, content, reasoning_content) VALUES ('c1', 'assistant', 'kept', 'why')")
+    conn.execute("INSERT INTO sub_agent_messages (chat_id, parent_message_id, agent_name, sequence_order, role, content) "
+                 "VALUES ('c1', '1', 'a', 1, 'assistant', 'sub kept')")
+    conn.commit()
+    conn.close()
+
+    init_db()
+    init_db()
+
+    conn = make_connection()
+    for table in ("messages", "sub_agent_messages"):
+        assert "anthropic_thinking" in _columns(conn, table)
+        assert "ON DELETE CASCADE" in conn.execute("SELECT sql FROM sqlite_master WHERE name = ?", (table,)).fetchone()[0]
+    assert conn.execute("SELECT content, reasoning_content, anthropic_thinking FROM messages").fetchone() == ("kept", "why", None)
+    assert conn.execute("SELECT content, anthropic_thinking FROM sub_agent_messages").fetchone() == ("sub kept", None)
+    conn.close()
+
+
+def test_a_database_that_already_cascades_still_gets_the_column_by_the_migration_list():
+    init_db()
+    conn = make_connection()
+    conn.execute("ALTER TABLE messages DROP COLUMN anthropic_thinking")
+    conn.execute("ALTER TABLE sub_agent_messages DROP COLUMN anthropic_thinking")
+    conn.commit()
+    conn.close()
+    init_db()
+    conn = make_connection()
+    assert "anthropic_thinking" in _columns(conn, "messages") and "anthropic_thinking" in _columns(conn, "sub_agent_messages")
+    conn.close()
+
+
+def test_thinking_rollback_drops_exactly_the_two_columns_and_keeps_the_rest():
+    from backend.database.init_db import THINKING_ROLLBACK_STATEMENTS
+    init_db()
+    conn = make_connection()
+    conn.execute("INSERT INTO chats (id, title, timestamp) VALUES ('c', 't', 1.0)")
+    conn.execute("INSERT INTO messages (chat_id, role, content, anthropic_thinking) VALUES ('c', 'assistant', 'x', '[]')")
+    conn.commit()
+    before = {t: set(_columns(conn, t)) for t in ("messages", "sub_agent_messages")}
+    for statement in THINKING_ROLLBACK_STATEMENTS:
+        conn.execute(statement)
+    conn.commit()
+    for table, columns in before.items():
+        assert set(_columns(conn, table)) == columns - {"anthropic_thinking"}
+    assert conn.execute("SELECT content FROM messages").fetchone() == ("x",)
+    conn.close()
+    init_db()  # the next start adds the columns again
+    conn = make_connection()
+    assert "anthropic_thinking" in _columns(conn, "messages")
+    conn.close()
+
+
+def test_thinking_rollback_statements_are_documented_verbatim():
+    from pathlib import Path
+    from backend.database.init_db import THINKING_ROLLBACK_STATEMENTS
+    text = (Path(__file__).resolve().parents[3] / "docs" / "data.md").read_text(encoding="utf-8")
+    block = text.split("### Signed thinking column and rollback", 1)[1].split("```sql\n", 1)[1].split("\n```", 1)[0]
+    assert block == "\n".join(THINKING_ROLLBACK_STATEMENTS)

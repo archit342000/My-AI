@@ -1,0 +1,21 @@
+{
+ "id": "msg_b3",
+ "type": "message",
+ "role": "assistant",
+ "model": "claude-sonnet-5",
+ "content": [
+  {
+   "type": "redacted_thinking",
+   "data": "XYZ=="
+  },
+  {
+   "type": "text",
+   "text": "Fine"
+  }
+ ],
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1,
+  "output_tokens": 1
+ }
+}

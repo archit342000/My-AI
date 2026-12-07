@@ -11,6 +11,8 @@ from backend.error_handling import ProviderError
 from backend.inference.engine import InferenceEngine
 from backend.providers import routing as routing_module
 from backend.providers.crypto import set_provider_key
+from pathlib import Path
+from backend.providers.tests.fake_anthropic import FakeAnthropic, Reply as AnthropicReply, fixture as sse_fixture
 from backend.providers.tests.fake_openai import FakeOpenAI, Reply, default_stream
 import multiprocessing
 
@@ -901,10 +903,11 @@ async def test_a_live_only_llamacpp_model_missing_from_the_registry_streams_thro
 
 
 @pytest.mark.anyio
-async def test_anthropic_kind_raises_the_not_available_error_and_logs_it(engine, provider_db):
+async def test_a_kind_without_a_factory_raises_the_not_available_error_and_logs_it(engine, provider_db):
     prov = provider_db.create_provider("Claude", "anthropic", "https://api.anthropic.test")
     provider_db.upsert_provider_model(prov["id"], "c1", 1, {})
-    with patch("backend.inference.engine.log_event") as events:
+    without = {k: v for k, v in routing_module.TARGET_FACTORIES.items() if k != "anthropic"}
+    with patch.dict(routing_module.TARGET_FACTORIES, without, clear=True), patch("backend.inference.engine.log_event") as events:
         with pytest.raises(ProviderError) as info:
             await engine.chat(MSGS, model="Claude/c1", skip_compression=True)
     assert info.value.message == "Claude: this provider type is not available yet."
@@ -963,3 +966,222 @@ async def test_a_200_reply_that_is_not_json_is_a_readable_provider_error(engine,
     with pytest.raises(ProviderError) as info:
         await engine.chat(MSGS, model="Acme/gpt-up", skip_compression=True)
     assert info.value.message.startswith("Acme sent a reply that could not be read") and len(fake_openai.requests) == 1
+
+
+# ---------------------------------------------------------------------------
+# Provider routing (kind anthropic) against a fake Anthropic server
+# ---------------------------------------------------------------------------
+
+A_KEY = "sk-ant-ENGINE-DISTINCTIVE-key-0123456789"
+A_FIXTURES = Path(__file__).resolve().parents[2] / "providers" / "tests" / "fixtures" / "anthropic_stream"
+A_MODEL = "Claude/claude-sonnet-5"
+
+
+@pytest.fixture
+def fake_anthropic():
+    with FakeAnthropic() as fake:
+        yield fake
+
+
+@pytest.fixture
+def anthropic_provider(provider_db, fake_anthropic, engine):
+    """A stored `anthropic` provider pointing at the fake server, with a key; the SSRF check is patched (loopback)."""
+    with patch("backend.config.PROVIDER_KEY_SECRET", PROVIDER_SECRET), \
+         patch("backend.providers.routing.check_provider_url", new=AsyncMock()), \
+         patch("backend.config.LLM_RETRY_COUNT", 3), patch("backend.config.LLM_RETRY_DELAY", 0.01):
+        row = provider_db.create_provider("Claude", "anthropic", fake_anthropic.base_url)
+        provider_db.upsert_provider_model(row["id"], "claude-sonnet-5", 1000, {})
+        set_provider_key(row["id"], A_KEY)
+        yield row
+
+
+async def _astream(engine, messages=MSGS, **kwargs):
+    return [line async for line in engine.stream(messages, model=A_MODEL, skip_compression=True, **kwargs)]
+
+
+def _expected_lines(name):
+    return json.loads((A_FIXTURES / f"{name}.expected.json").read_text())["lines"]
+
+
+@pytest.mark.anyio
+async def test_anthropic_stream_yields_the_fixture_lines_and_sends_the_translated_request(engine, anthropic_provider, fake_anthropic):
+    fake_anthropic.enqueue(AnthropicReply(sse=sse_fixture("thinking_tool_use")))
+    lines = await _astream(engine, tools=[{"type": "function", "function": {"name": "get_weather", "parameters": {"type": "object"}}}],
+                           temperature=0.3, top_k=20)
+    assert lines == [ln for ln in _expected_lines("thinking_tool_use") if ln != "data: [DONE]"]
+    request = fake_anthropic.requests[0]
+    assert request["path"] == "/v1/messages" and request["headers"]["x-api-key"] == A_KEY
+    assert request["headers"]["anthropic-version"] == "2023-06-01"
+    body = request["body"]
+    assert body["model"] == "claude-sonnet-5" and body["stream"] is True and body["messages"] == [{"role": "user", "content": [{"type": "text", "text": "Hi"}]}]
+    assert "temperature" not in body and "top_k" not in body and body["tools"][0]["name"] == "get_weather"
+
+
+@pytest.mark.anyio
+async def test_anthropic_stream_usage_reaches_log_llm_call_timings(engine, anthropic_provider, fake_anthropic):
+    fake_anthropic.enqueue(AnthropicReply(sse=sse_fixture("usage_cache")))
+    with patch("backend.inference.engine.log_llm_call") as llm_log:
+        await _astream(engine)
+    timings = llm_log.call_args.kwargs["timings"]
+    assert timings["usage"]["prompt_tokens"] == 310 and timings["usage"]["cache_read_input_tokens"] == 200
+    assert timings["usage"]["predicted_n"] == 7
+
+
+@pytest.mark.anyio
+async def test_anthropic_blocking_turn_translates_and_logs_usage(engine, anthropic_provider, fake_anthropic):
+    body = json.loads((A_FIXTURES / "thinking_tool_use.message.json").read_text())
+    fake_anthropic.enqueue(AnthropicReply(json=body))
+    with patch("backend.inference.engine.log_llm_call") as llm_log:
+        res = await engine.chat(MSGS, model=A_MODEL, skip_compression=True)
+    message = res["choices"][0]["message"]
+    assert message["content"] == "Calling." and message["tool_calls"][0]["function"]["name"] == "get_weather"
+    assert message["anthropic_thinking"][0]["signature"] == "sigB=="
+    assert llm_log.call_args.kwargs["timings"]["usage"]["cache_read_input_tokens"] == 5
+    assert fake_anthropic.requests[0]["body"].get("stream") is None
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("status,error_type,fragment,count", [
+    (401, "authentication_error", "API key was rejected", 1),
+    (403, "permission_error", "API key was rejected", 1),
+    (404, "not_found_error", "unknown model 'claude-sonnet-5'", 1),
+    (429, "rate_limit_error", "rate limit reached", 3),
+    (529, "overloaded_error", "unavailable right now", 3),
+    (500, "api_error", "unavailable right now", 3),
+])
+@pytest.mark.parametrize("streaming", [False, True])
+async def test_anthropic_errors_are_readable_leak_nothing_and_retry_only_when_retryable(
+        engine, anthropic_provider, fake_anthropic, status, error_type, fragment, count, streaming):
+    fake_anthropic.enqueue(AnthropicReply(status=status, json={"type": "error", "error": {"type": error_type, "message": f"bad key {A_KEY}"}, "request_id": "req_01XYZ"}))
+    with patch("backend.inference.engine.log_event") as events, patch("backend.inference.engine.log_llm_call") as llm_log:
+        with pytest.raises(ProviderError) as info:
+            if streaming:
+                await _astream(engine)
+            else:
+                await engine.chat(MSGS, model=A_MODEL, skip_compression=True)
+        dump = _event_dump(events, llm_log) + "".join(traceback.format_exception(info.value))
+    assert info.value.message.startswith("Claude") and fragment in info.value.message
+    assert len(fake_anthropic.requests) == count
+    assert A_KEY not in dump and "bad key" not in dump and fake_anthropic.base_url not in dump
+    logged = [c for c in events.call_args_list if c.args[0] == "provider_request_error"]
+    assert logged and f"status={status}" in logged[0].args[1]["detail"] and "request_id=req_01XYZ" in logged[0].args[1]["detail"]
+
+
+@pytest.mark.anyio
+async def test_anthropic_midstream_overloaded_error_redacts_then_the_retry_completes(engine, anthropic_provider, fake_anthropic):
+    fake_anthropic.enqueue(AnthropicReply(sse=sse_fixture("error_midstream")), AnthropicReply(sse=sse_fixture("text_only")))
+    lines = await _astream(engine)
+    marker = next(i for i, ln in enumerate(lines) if "__redact__" in ln)
+    assert any("Partial" in ln for ln in lines[:marker]) and any("world" in ln for ln in lines[marker:])
+    assert len(fake_anthropic.requests) == 2
+
+
+@pytest.mark.anyio
+async def test_anthropic_stream_cut_without_message_stop_is_retried(engine, anthropic_provider, fake_anthropic):
+    fake_anthropic.enqueue(AnthropicReply(sse=sse_fixture("text_only"), cut=4), AnthropicReply(sse=sse_fixture("text_only")))
+    lines = await _astream(engine)
+    assert any("__redact__" in ln for ln in lines) and json.loads(lines[-1][6:])["choices"][0]["finish_reason"] == "stop" and len(fake_anthropic.requests) == 2
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("name,fragment", [("refusal", "declined"), ("max_tokens_tool", "cut off before the tool call finished"),
+                                           ("pause_turn", "unexpected way"), ("context_exceeded", "too long")])
+async def test_anthropic_stops_that_must_fail_raise_once_without_retry_and_emit_no_finish(engine, anthropic_provider, fake_anthropic, name, fragment):
+    fake_anthropic.enqueue(AnthropicReply(sse=sse_fixture(name)))
+    seen = []
+    with pytest.raises(ProviderError) as info:
+        async for line in engine.stream(MSGS, model=A_MODEL, skip_compression=True):
+            seen.append(line)
+    assert fragment in info.value.message and len(fake_anthropic.requests) == 1
+    assert not any('"finish_reason": "' in ln for ln in seen)
+
+
+@pytest.mark.anyio
+async def test_anthropic_binding_400_is_retried_once_without_thinking_blocks(engine, anthropic_provider, fake_anthropic):
+    history = [{"role": "user", "content": "go"},
+               {"role": "assistant", "content": "", "anthropic_thinking": [{"type": "thinking", "thinking": "t", "signature": "S=="}],
+                "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "f", "arguments": "{}"}}]},
+               {"role": "tool", "tool_call_id": "c1", "name": "f", "content": "r"}]
+    binding = {"type": "error", "error": {"type": "invalid_request_error", "message": "Invalid `signature` in `thinking` block"}}
+    fake_anthropic.enqueue(AnthropicReply(status=400, json=binding), AnthropicReply(sse=sse_fixture("text_only")))
+    tools = [{"type": "function", "function": {"name": "f", "parameters": {"type": "object"}}}]
+    lines = await _astream(engine, history, tools=tools)
+    assert len(fake_anthropic.requests) == 2 and any("Hello" in ln for ln in lines)
+    first, second = (r["body"]["messages"] for r in fake_anthropic.requests)
+    assert first[1]["content"][0]["type"] == "thinking" and second[1]["content"][0]["type"] == "tool_use"
+
+
+@pytest.mark.anyio
+async def test_anthropic_binding_400_twice_fails_with_the_fixed_sentence(engine, anthropic_provider, fake_anthropic):
+    binding = {"type": "error", "error": {"type": "invalid_request_error", "message": "Invalid `signature` in `thinking` block"}}
+    fake_anthropic.enqueue(AnthropicReply(status=400, json=binding))
+    with pytest.raises(ProviderError) as info:
+        await _astream(engine)
+    assert "Start a new chat" in info.value.message and len(fake_anthropic.requests) == 2
+
+
+@pytest.mark.anyio
+async def test_a_request_the_translator_rejects_fails_readably_before_any_call(engine, anthropic_provider, fake_anthropic):
+    with pytest.raises(ProviderError) as info:
+        await engine.chat([{"role": "assistant", "content": "SECRET text"}], model=A_MODEL, skip_compression=True)
+    assert info.value.retryable is False and "SECRET" not in info.value.message and fake_anthropic.requests == []
+
+
+@pytest.mark.anyio
+async def test_a_signature_never_reaches_the_llm_log(engine, anthropic_provider, fake_anthropic):
+    history = [{"role": "user", "content": "go"},
+               {"role": "assistant", "content": "", "anthropic_thinking": [{"type": "thinking", "thinking": "t", "signature": "SIGNATURE-SECRET=="}],
+                "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "f", "arguments": "{}"}}]},
+               {"role": "tool", "tool_call_id": "c1", "name": "f", "content": "r"}]
+    with patch("backend.inference.engine.log_llm_call") as llm_log:
+        await _astream(engine, history, tools=[{"type": "function", "function": {"name": "f", "parameters": {"type": "object"}}}])
+    assert "SIGNATURE-SECRET" not in repr(llm_log.call_args_list) and "omitted" in repr(llm_log.call_args_list)
+    assert fake_anthropic.requests[0]["body"]["messages"][1]["content"][0]["signature"] == "SIGNATURE-SECRET=="
+
+
+def test_redact_signatures_replaces_signatures_and_data_in_both_payload_shapes_and_leaves_the_input_alone(engine):
+    engine_payload = {"messages": [{"role": "assistant", "anthropic_thinking": [{"type": "thinking", "thinking": "t", "signature": "abc"},
+                                                                              {"type": "redacted_thinking", "data": "xyzxyz"}]}]}
+    body = {"messages": [{"role": "assistant", "content": [{"type": "thinking", "thinking": "t", "signature": "abcd"}, {"type": "text", "text": "x"}]}]}
+    for payload in (engine_payload, body):
+        copy = json.loads(json.dumps(payload))
+        engine._redact_signatures(payload)
+        assert payload == copy
+    assert engine._redact_signatures(engine_payload)["messages"][0]["anthropic_thinking"] == [
+        {"type": "thinking", "thinking": "t", "signature": "[omitted, 3 chars]"}, {"type": "redacted_thinking", "data": "[omitted, 6 chars]"}]
+    assert engine._redact_signatures(body)["messages"][0]["content"] == [
+        {"type": "thinking", "thinking": "t", "signature": "[omitted, 4 chars]"}, {"type": "text", "text": "x"}]
+    assert engine._redact_signatures({"model": "m"}) == {"model": "m"} and engine._redact_signatures("x") == "x"
+
+
+def test_redact_signatures_falls_back_to_a_payload_without_messages_and_says_so(engine, caplog):
+    class Exploding(list):
+        def __iter__(self):
+            raise RuntimeError("boom")
+    with caplog.at_level("WARNING"):
+        logged = engine._redact_signatures({"model": "m", "messages": Exploding([{"role": "assistant"}])})
+    assert logged == {"model": "m"} and "RuntimeError" in caplog.text and "boom" not in caplog.text
+
+
+def test_normalize_messages_keeps_a_valid_block_list_on_assistant_and_omits_none_and_empty(engine):
+    blocks = [{"type": "thinking", "thinking": "t", "signature": "s"}]
+    out = engine._normalize_messages([
+        {"role": "user", "content": "u", "anthropic_thinking": None},
+        {"role": "assistant", "content": "a", "anthropic_thinking": blocks},
+        {"role": "assistant", "content": "b", "anthropic_thinking": []},
+        {"role": "tool", "content": "t", "tool_call_id": "c", "anthropic_thinking": None},
+    ])
+    assert "anthropic_thinking" not in out[0] and out[1]["anthropic_thinking"] == blocks
+    assert "anthropic_thinking" not in out[2] and "anthropic_thinking" not in out[3]
+
+
+@pytest.mark.parametrize("message", [
+    {"role": "assistant", "content": "a", "anthropic_thinking": "not json"},
+    {"role": "assistant", "content": "a", "anthropic_thinking": {"type": "thinking"}},
+    {"role": "assistant", "content": "a", "anthropic_thinking": ["x"]},
+    {"role": "user", "content": "u", "anthropic_thinking": [{"type": "thinking"}]},
+    {"role": "tool", "content": "t", "tool_call_id": "c", "anthropic_thinking": [{"type": "thinking"}]},
+])
+def test_normalize_messages_rejects_corrupt_thinking_data_loudly(engine, message):
+    with pytest.raises(ValueError, match="anthropic_thinking"):
+        engine._normalize_messages([message])

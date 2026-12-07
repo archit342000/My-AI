@@ -133,10 +133,11 @@ async def test_the_address_check_refusal_names_the_provider(provider_db):
 
 
 @pytest.mark.anyio
-async def test_anthropic_is_not_available_yet(provider_db):
+async def test_a_kind_without_a_factory_is_not_available_yet(provider_db):
     provider = provider_db.create_provider("Claude", "anthropic", "https://api.anthropic.test")
     provider_db.upsert_provider_model(provider["id"], "c1", 1, {})
-    with pytest.raises(ProviderError) as info:
+    without = {k: v for k, v in TARGET_FACTORIES.items() if k != "anthropic"}
+    with patch.dict(TARGET_FACTORIES, without, clear=True), pytest.raises(ProviderError) as info:
         await _resolve("Claude/c1")
     assert info.value.message == "Claude: this provider type is not available yet."
 
@@ -272,3 +273,22 @@ def test_error_for_and_connection_error_name_the_provider():
     target = _target()
     assert target.error_for(401, "").message.startswith("Acme: the API key was rejected")
     assert target.connection_error().retryable is True
+
+
+MESSAGES_WITH_THINKING = [
+    {"role": "user", "content": "q"},
+    {"role": "assistant", "content": "a", "anthropic_thinking": [{"type": "thinking", "thinking": "t", "signature": "s"}],
+     "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "f", "arguments": "{}"}}]},
+]
+
+
+def test_the_proxy_target_removes_anthropic_thinking_and_keeps_the_rest():
+    proxy = ProxyTarget(url="u", upstream_model="m")
+    payload = {"model": "m", "messages": MESSAGES_WITH_THINKING}
+    out = proxy.prepare(payload)
+    assert all("anthropic_thinking" not in m for m in out["messages"]) and out["messages"][1]["tool_calls"] == MESSAGES_WITH_THINKING[1]["tool_calls"]
+    assert "anthropic_thinking" in MESSAGES_WITH_THINKING[1]
+    plain = {"model": "m", "messages": [{"role": "user", "content": "x"}]}
+    assert proxy.prepare(plain) is plain
+
+

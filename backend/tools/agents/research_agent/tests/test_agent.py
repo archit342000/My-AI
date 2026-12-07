@@ -625,3 +625,9 @@ async def test_an_invalid_plan_notice_is_fixed_wording_with_the_reason_only_in_t
     import inspect
     source = inspect.getsource(agent_mod.ResearchAgent._run_planner)
     assert "The generated plan was not valid. Trying a new plan…" in source and "({reason})" not in source
+
+
+def test_msg_from_db_carries_anthropic_thinking_when_present(research_agent):
+    blocks = [{"type": "thinking", "thinking": "t", "signature": "s"}]
+    assert research_agent._msg_from_db({"role": "assistant", "content": "a", "anthropic_thinking": blocks})["anthropic_thinking"] == blocks
+    assert "anthropic_thinking" not in research_agent._msg_from_db({"role": "assistant", "content": "a", "anthropic_thinking": None})

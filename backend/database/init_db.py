@@ -564,6 +564,13 @@ def _migrate_sync_schema(conn: sqlite3.Connection, c: sqlite3.Cursor) -> None:
         raise
 
 
+# Rollback of the `anthropic_thinking` columns (added by the `message_cols` and `sub_agent_cols` migrations). Never run
+# automatically; `docs/data.md` repeats it verbatim. It deletes the stored signed thinking blocks (they are only replay state).
+THINKING_ROLLBACK_STATEMENTS = (
+    "ALTER TABLE messages DROP COLUMN anthropic_thinking",
+    "ALTER TABLE sub_agent_messages DROP COLUMN anthropic_thinking",
+)
+
 # Rollback of `_migrate_provider_schema`. Never run automatically; `docs/data.md` repeats it verbatim. It deletes every
 # provider and its stored key.
 PROVIDER_ROLLBACK_STATEMENTS = (
@@ -791,6 +798,7 @@ def init_db():
                 reasoning_content TEXT,
                 attachments TEXT,
                 duration_ms INTEGER DEFAULT NULL,
+                anthropic_thinking TEXT,
                 FOREIGN KEY(chat_id) REFERENCES chats(id) ON DELETE CASCADE
             )
         ''')
@@ -893,6 +901,7 @@ def init_db():
                 reasoning_content TEXT,
                 timestamp REAL,
                 duration_ms INTEGER DEFAULT NULL,
+                anthropic_thinking TEXT,
                 FOREIGN KEY(chat_id) REFERENCES chats(id) ON DELETE CASCADE
             )
         ''')
@@ -1083,7 +1092,8 @@ def init_db():
             ('parent_id', 'INTEGER'),
             ('parent_type', "TEXT DEFAULT 'main'"),
             ('reasoning_content', 'TEXT'),
-            ('duration_ms', 'INTEGER DEFAULT NULL')
+            ('duration_ms', 'INTEGER DEFAULT NULL'),
+            ('anthropic_thinking', 'TEXT')
         ]
         for col_name, col_def in message_cols:
             try:
@@ -1098,7 +1108,8 @@ def init_db():
             ('name', 'TEXT'),
             ('parent_type', "TEXT DEFAULT 'main'"),
             ('reasoning_content', 'TEXT'),
-            ('duration_ms', 'INTEGER DEFAULT NULL')
+            ('duration_ms', 'INTEGER DEFAULT NULL'),
+            ('anthropic_thinking', 'TEXT')
         ]
         for col_name, col_def in sub_agent_cols:
             try:
@@ -1547,6 +1558,7 @@ def init_db():
                         reasoning_content TEXT,
                         attachments TEXT,
                         duration_ms INTEGER DEFAULT NULL,
+                        anthropic_thinking TEXT,
                         uuid TEXT,
                         rev INTEGER NOT NULL DEFAULT 1,
                         deleted_at INTEGER,
@@ -1585,6 +1597,7 @@ def init_db():
                         reasoning_content TEXT,
                         timestamp REAL,
                         duration_ms INTEGER DEFAULT NULL,
+                        anthropic_thinking TEXT,
                         FOREIGN KEY(chat_id) REFERENCES chats(id) ON DELETE CASCADE
                     )
                 ''',

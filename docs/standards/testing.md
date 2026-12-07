@@ -25,7 +25,7 @@ The local README of each component lists its own tests. Read it before running t
 ## What a good test does
 
 - Asserts behavior and outputs, including failure paths and edge cases, not implementation details.
-- Is isolated: no real network, LLM, embedding or MCP calls. Mock at the boundary (`mcp_client`, `requests`/`httpx`, `backend.inference`).
+- Is isolated: no real network, LLM, embedding or MCP calls. Mock at the boundary (`mcp_client`, `requests`/`httpx`, `backend.inference`). The one exception is a live smoke test that is skipped unless the provider's key is set in the environment (`backend/providers/tests/test_anthropic_live.py`); it runs only where a key is configured, so CI skips it.
 - Uses temporary directories and databases (`tmp_path`, a test `DATA_DIR`); never touches `backend/data`.
 - Is deterministic: no sleeps for timing, no dependence on test order or wall-clock time.
 - Registers regressions: a bug fix adds a test that fails without the fix.

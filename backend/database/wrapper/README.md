@@ -9,14 +9,14 @@
 ## 📄 Core Files
 | File | Purpose | Key Symbols |
 | :--- | :--- | :--- |
-| `artifact_ops.py` | Operations for artifacts (canvas-like objects). | `ArtifactOpsMixin` |
+| `artifact_ops.py` | Operations for artifacts (canvas-like objects); `flush_sse_chunks` also stores a turn's `anthropic_thinking` blocks (signed Anthropic thinking, opaque) on the assistant row. | `ArtifactOpsMixin` |
 | `base.py` | Base functionality, logging, and connection helpers. | `BaseMixin` |
 | `callback_ops.py` | Persistence for pending clarification callbacks; `get_callback_chat_id` finds the chat a callback belongs to. | `CallbackOpsMixin` |
 | `chat_ops.py` | CRUD for chats, workspaces, and chat metadata; FK-safe delete ordering. Owner-scoped: list, create, name-check and `delete_all_chats` take a `user_id` (empty raises `ValueError`); `ensure_chat_exists(chat_id, user_id)` returns the stored owner; `get_chat_owner`, `get_workspace_owner` read the DB directly; `get_all_chat_ids` is for system cleanup only. `get_listed_chats` returns the user's chats with content (message, file or chat artifact) for the sidebar, without unsaved temporary chats (`is_temporary`); `get_expired_temporary_chats` finds the old ones. | `ChatOpsMixin` |
 | `clipboard_ops.py` | Operations for chat clipboards. | `ClipboardOpsMixin` |
 | `file_system_ops.py` | Operations for file system artifacts and versions. | `FileSystemOpsMixin` |
 | `history_ops.py` | Logic for weaving message history and turn anchoring. | `HistoryOpsMixin` |
-| `message_ops.py` | CRUD for messages and sub-agent messages. | `MessageOpsMixin` |
+| `message_ops.py` | CRUD for messages and sub-agent messages; `get_messages` and `get_all_sub_agent_messages` parse `anthropic_thinking` as JSON when set (a value that is not JSON is returned as stored and the engine rejects it). | `MessageOpsMixin` |
 | `persona_ops.py` | CRUD operations for AI system Personas. Per user: every method takes a `user_id` (empty raises `ValueError`), a foreign id is "not found", and the default persona is per user. | `PersonaOperations` |
 | `preference_ops.py` | Operations for user preferences and profile memories. Per user (`user_id` required; foreign ids are "not found"; `clear_preferences` clears only the caller's). | `PreferenceOpsMixin` |
 | `provider_ops.py` | Admin-global model providers and their models (`providers`, `provider_models`). Stores only the `v1.` key token (plaintext is rejected); returned dicts carry `has_key`, never the token. `get_provider_key_token` and `get_provider_key_tokens` are internal, for `backend/providers/crypto.py`. Input is validated here (`ValueError` with fixed messages). | `ProviderOpsMixin`, `PROVIDER_KINDS` |
