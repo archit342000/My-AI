@@ -208,10 +208,13 @@ def __getattr__(name):
     try:
         from backend.models import get_embedding_model
         value = get_embedding_model()
-        if not isinstance(value, str):
-            value = _DEFAULT_EMBEDDING_MODEL
-    except Exception:
-        value = _DEFAULT_EMBEDDING_MODEL
+    except Exception as e:
+        # The default is returned but not stored, so the next access retries the lookup.
+        import logging
+        logging.getLogger(__name__).warning("Embedding model lookup failed, using the default: %s", type(e).__name__)
+        return _DEFAULT_EMBEDDING_MODEL
+    if not isinstance(value, str):
+        return _DEFAULT_EMBEDDING_MODEL
     globals()["EMBEDDING_MODEL"] = value
     return value
 

@@ -31,7 +31,7 @@ A high-performance, Multi-Agent AI Workspace powered by [llama.cpp](https://gith
 
 ## 📋 Prerequisites
 
-*   **llama.cpp Server**: Must be running and accessible (default port `8080`) for local models; providers need only an admin-entered key.
+*   **llama.cpp Server**: Must be running and accessible (default port `8080`) for local models; providers need an admin-entered key and the `PROVIDER_KEY_SECRET` file (see setup).
 *   **Recommended Models** (as defined in `backend/models/config.json`):
     *   **Reasoning/Chat (Main/Research)**: `NVIDIA/NVIDIA-Nemotron-3-Nano-30B-A3B-UD-Q4_K_XL`
     *   **Coding**: `Qwen/Qwen3-Coder-Next-UD-Q4_K_XL`
@@ -61,7 +61,7 @@ echo "your_mcp_key_here" > secrets/MCP_API_KEY
 echo "your_playwright_key_here" > secrets/PLAYWRIGHT_MCP_API_KEY
 echo "/app/backend/data" > secrets/DATA_DIR
 openssl rand -base64 32 > secrets/PROVIDER_KEY_SECRET  # file must exist before compose up; encrypts provider API keys
-# Auth (env vars): ADMIN_EMAIL, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD; create secrets/SYNC_ACCESS_CLIENT_SECRET (may be empty); see backend/auth/README.md
+# Auth (environment variables, not secrets): ADMIN_EMAIL, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD; create secrets/SYNC_ACCESS_CLIENT_SECRET (may be empty); see backend/auth/README.md
 cat ~/.ssh/id_rsa.pub > secrets/authorized_keys
 # Optional, same form: secrets/AI_API_KEY, secrets/EMBEDDING_API_KEY, secrets/HF_TOKEN
 ```

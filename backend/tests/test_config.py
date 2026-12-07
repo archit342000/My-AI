@@ -450,3 +450,36 @@ def test_provider_probe_constants_have_defaults_and_read_the_environment():
                 assert getattr(backend.config, name) == parsed
     finally:
         importlib.reload(backend.config)
+
+
+@pytest.fixture
+def lazy_embedding():
+    """`backend.config` with `EMBEDDING_MODEL` unresolved, restored afterwards."""
+    import backend.config as cfg
+    saved = cfg.__dict__.pop("EMBEDDING_MODEL", None)
+    yield cfg
+    cfg.__dict__.pop("EMBEDDING_MODEL", None)
+    if saved is not None:
+        cfg.EMBEDDING_MODEL = saved
+
+
+def test_embedding_model_resolves_on_first_read_and_is_cached(lazy_embedding):
+    with patch("backend.models.get_embedding_model", return_value="my/embed") as lookup:
+        assert lazy_embedding.EMBEDDING_MODEL == "my/embed"
+        assert lazy_embedding.EMBEDDING_MODEL == "my/embed"
+    assert lookup.call_count == 1
+    assert "EMBEDDING_MODEL" in vars(lazy_embedding)
+
+
+@pytest.mark.parametrize("lookup", [{"return_value": 5}, {"side_effect": RuntimeError("down")}])
+def test_embedding_model_falls_back_to_the_default_without_caching_it(lazy_embedding, lookup):
+    with patch("backend.models.get_embedding_model", **lookup):
+        assert lazy_embedding.EMBEDDING_MODEL == lazy_embedding._DEFAULT_EMBEDDING_MODEL
+    assert "EMBEDDING_MODEL" not in vars(lazy_embedding)
+    with patch("backend.models.get_embedding_model", return_value="back/up"):
+        assert lazy_embedding.EMBEDDING_MODEL == "back/up"
+
+
+def test_an_unknown_config_attribute_still_raises(lazy_embedding):
+    with pytest.raises(AttributeError):
+        lazy_embedding.NO_SUCH_SETTING

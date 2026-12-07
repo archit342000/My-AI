@@ -88,7 +88,7 @@ describe('SettingsPage', () => {
     expect(document.documentElement.dataset.settings).toBeUndefined();
   });
 
-  it('is a page with Back, its eight parts listed and all in one column', () => {
+  it('is a page with Back, its nine parts listed and all in one column', () => {
     renderAt('/chat/c1?settings=chat');
     const page = screen.getByRole('region', { name: 'Settings' });
     expect(within(page).getByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
