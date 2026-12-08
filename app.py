@@ -31,7 +31,7 @@ from backend.auth.ownership import owns_chat
 from backend.tools.implementations.run_slot import RunQueueFull, RunQueueTimeout, run_slot
 from backend.auth import devices
 from backend.auth.providers import get_provider
-from backend.auth.router import devices_bp
+from backend.auth.router import devices_bp, signin_bp
 from backend.sync import sync_bp
 from backend.sync.blobs_router import blobs_bp
 from backend.database.init_db import init_db
@@ -70,6 +70,7 @@ app.register_blueprint(logs_bp, url_prefix='/api/logs')
 app.register_blueprint(files_bp, url_prefix='/api/files')
 app.register_blueprint(models_bp, url_prefix='/api/models')
 app.register_blueprint(devices_bp, url_prefix='/api/devices')
+app.register_blueprint(signin_bp, url_prefix='/device-signin')
 app.register_blueprint(sync_bp, url_prefix='/api/sync')
 app.register_blueprint(user_data_bp, url_prefix='/api/user')
 app.register_blueprint(blobs_bp, url_prefix='/api/sync/blobs')

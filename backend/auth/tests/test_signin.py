@@ -1,0 +1,344 @@
+import base64
+import hashlib
+import json
+import os
+import re
+import shutil
+import tempfile
+import threading
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+from flask import Flask, g
+
+from backend import config
+from backend.auth import devices, rate_limit, signin
+from backend.auth.rate_limit import FixedWindowLimiter
+from backend.auth.router import devices_bp, signin_bp
+from backend.database.db_wrapper import DatabaseWrapper
+from backend.database.init_db import init_db
+
+ORIGIN = "https://my-ai.example.com"
+PAIRING = dict(PUBLIC_BASE_URL=ORIGIN, SYNC_ACCESS_CLIENT_ID="cid.access", SYNC_ACCESS_CLIENT_SECRET="the-secret-value")
+
+
+@pytest.fixture
+def real_db():
+    tmp_dir = tempfile.mkdtemp()
+    db_path = os.path.join(tmp_dir, "test_signin.db")
+    with patch("backend.database.db_layer.DB_PATH", db_path), \
+         patch("backend.database.init_db.DB_PATH", db_path), \
+         patch("backend.database.db_wrapper.DB_PATH", db_path), \
+         patch("backend.config.ADMIN_EMAIL", ""):
+        init_db()
+        wrapper = DatabaseWrapper()
+        with patch("backend.auth.router.db", wrapper), patch("backend.auth.devices.db", wrapper):
+            yield wrapper
+    shutil.rmtree(tmp_dir)
+
+
+@pytest.fixture
+def users(real_db):
+    a = real_db.create_user("a@x.io")
+    b = real_db.create_user("b@x.io")
+    return ({"id": a["id"], "email": a["email"], "role": "user"}, {"id": b["id"], "email": b["email"], "role": "user"})
+
+
+@pytest.fixture
+def clock():
+    return SimpleNamespace(now=1000.0)
+
+
+@pytest.fixture(autouse=True)
+def fresh_state(clock):
+    rate_limit.reset_limiters()
+    with patch.object(signin, "nonces", signin.NonceStore(clock=lambda: clock.now)):
+        yield
+    rate_limit.reset_limiters()
+
+
+@pytest.fixture
+def events():
+    with patch("backend.auth.router.log_event") as router_events, patch("backend.auth.devices.log_event") as device_events:
+        yield router_events, device_events
+
+
+@pytest.fixture
+def app(login_as):
+    flask_app = Flask(__name__)
+    flask_app.register_blueprint(devices_bp, url_prefix="/api/devices")
+    flask_app.register_blueprint(signin_bp, url_prefix="/device-signin")
+    return flask_app
+
+
+@pytest.fixture
+def client(app, users, login_as):
+    login_as(app, users[0])
+    with patch.multiple(config, **PAIRING):
+        yield app.test_client()
+
+
+def open_page(client, name="Pixel 9"):
+    return client.get("/device-signin", query_string={"name": name})
+
+
+def nonce_of(response):
+    return re.search(r'data-nonce="([^"]+)"', response.get_data(as_text=True)).group(1)
+
+
+def enroll(client, nonce, origin=ORIGIN, **kwargs):
+    headers = {"Origin": origin} if origin is not None else {}
+    return client.post("/api/devices/enroll", json={"nonce": nonce}, headers=headers, **kwargs)
+
+
+def decode(fragment):
+    return json.loads(base64.urlsafe_b64decode(fragment + "=" * (-len(fragment) % 4)))
+
+
+def test_success_returns_the_payload_and_fragment_and_stores_a_signin_device(client, real_db, users):
+    response = enroll(client, nonce_of(open_page(client)))
+    assert response.status_code == 201
+    body = response.get_json()
+    payload = {k: v for k, v in body.items() if k not in ("link", "fragment")}
+    assert body["link"] == devices.PAIRING_LINK_PREFIX + body["fragment"]  # one encoding for the QR link and the fragment
+    assert decode(body["fragment"]) == payload
+    assert payload["name"] == "Pixel 9" and payload["base_url"] == ORIGIN
+    stored = real_db.list_devices(users[0]["id"])
+    assert [(d["name"], d["via"]) for d in stored] == [("Pixel 9", "signin")]
+    assert real_db.get_device_with_user(devices.hash_token(payload["device"]["token"]))["id"] == stored[0]["id"]
+
+
+def test_the_confirm_page_shows_email_and_name_and_never_a_payload(client):
+    response = open_page(client, "  Pixel 9  ")
+    text = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert "a@x.io" in text and "Pixel 9" in text and "Allow this phone to sync with My-AI?" in text
+    assert "the-secret-value" not in text and "cid.access" not in text and "mai_dev_" not in text
+    assert 'id="allow"' in text and 'href="/device-signin/done#cancelled"' in text
+
+
+def test_a_name_with_markup_is_escaped_and_never_in_script_text(client):
+    name = '<script>alert("x")</script>\'"&'
+    text = open_page(client, name).get_data(as_text=True)
+    assert "<script>alert" not in text and "&lt;script&gt;alert" in text
+    scripts = re.findall(r"<script>(.*?)</script>", text, re.S)
+    assert scripts == [signin.SCRIPT]
+
+
+def test_page_headers_and_a_csp_that_hashes_the_served_script_and_style(client):
+    response = open_page(client)
+    text = response.get_data(as_text=True)
+    script = re.search(r"<script>(.*?)</script>", text, re.S).group(1)
+    style = re.search(r"<style>(.*?)</style>", text, re.S).group(1)
+    csp = response.headers["Content-Security-Policy"]
+    assert "script-src 'sha256-" + base64.b64encode(hashlib.sha256(script.encode()).digest()).decode() + "'" in csp
+    assert "style-src 'sha256-" + base64.b64encode(hashlib.sha256(style.encode()).digest()).decode() + "'" in csp
+    for directive in ("default-src 'none'", "connect-src 'self'", "form-action 'none'", "base-uri 'none'", "frame-ancestors 'none'"):
+        assert directive in csp
+    assert response.headers["Cache-Control"] == "no-store" and response.headers["Referrer-Policy"] == "no-referrer"
+    assert response.headers["X-Content-Type-Options"] == "nosniff" and response.headers["X-Frame-Options"] == "DENY"
+    assert "onclick" not in text and "style=" not in text
+
+
+def test_the_script_builds_its_navigation_from_the_documented_constants():
+    script = signin.SCRIPT
+    assert "'/device-signin/done#'" in script and "'error=' + " in script and "go('cancelled')" in script
+    assert "'/api/devices/enroll'" in script and "go(body.fragment)" in script and "settled" in script
+    assert "'error=network'" in script and "'server_error'" in script
+    for code in signin.ERROR_CODES:
+        assert f"'{code}'" in script
+
+
+@pytest.mark.parametrize("path,code,status,patches", [
+    ("/device-signin", "invalid_request", 400, {}),
+    ("/device-signin?name=", "invalid_request", 400, {}),
+    ("/device-signin?name=" + "a" * 81, "invalid_request", 400, {}),
+    ("/device-signin?name=Pixel", "pairing_not_configured", 503, {"SYNC_ACCESS_CLIENT_SECRET": ""}),
+])
+def test_error_pages_carry_the_script_and_the_code(client, path, code, status, patches):
+    with patch.dict(config.__dict__, patches):
+        response = client.get(path)
+    text = response.get_data(as_text=True)
+    assert response.status_code == status
+    assert f'data-error="{code}"' in text and signin.SCRIPT in text and 'data-nonce="' not in text
+
+
+def test_over_the_enroll_limit_is_429_with_retry_after_on_the_page_and_the_post(client, real_db, users):
+    limiter = FixedWindowLimiter(2, 60)
+    with patch.object(rate_limit, "device_enroll_limiter", limiter):
+        nonce = nonce_of(open_page(client))  # hit 1
+        posted = enroll(client, nonce)  # hit 2
+        page = open_page(client)
+        over = enroll(client, "whatever")
+    assert posted.status_code == 201
+    assert page.status_code == 429 and int(page.headers["Retry-After"]) >= 1 and 'data-error="rate_limited"' in page.get_data(as_text=True)
+    assert over.status_code == 429 and int(over.headers["Retry-After"]) >= 1 and over.get_json()["code"] == "rate_limited"
+    assert len(real_db.list_devices(users[0]["id"])) == 1
+
+
+def test_a_limited_post_does_not_consume_the_nonce(client, real_db, users):
+    nonce = nonce_of(open_page(client))
+    with patch.object(rate_limit, "device_enroll_limiter", FixedWindowLimiter(1, 60)) as limiter:
+        limiter.try_acquire(users[0]["id"])
+        assert enroll(client, nonce).status_code == 429
+    assert enroll(client, nonce).status_code == 201
+
+
+def test_an_exempt_admin_is_not_limited(client, app, real_db, login_as):
+    admin = real_db.create_user("admin@x.io")
+    login_as(app, {"id": admin["id"], "email": admin["email"], "role": "admin"})
+    with patch.object(rate_limit, "device_enroll_limiter", FixedWindowLimiter(1, 60)), \
+         patch.object(config, "RATE_LIMIT_EXEMPT_ADMIN", True):
+        assert all(open_page(client).status_code == 200 for _ in range(3))
+
+
+def test_pairing_not_configured_on_post_leaves_the_nonce_valid(client, real_db, users):
+    nonce = nonce_of(open_page(client))
+    with patch.object(config, "SYNC_ACCESS_CLIENT_ID", ""):
+        refused = enroll(client, nonce)
+    assert refused.status_code == 503 and refused.get_json()["code"] == "pairing_not_configured"
+    assert real_db.list_devices(users[0]["id"]) == []
+    assert enroll(client, nonce).status_code == 201
+
+
+def assert_refused(response, status, code, real_db, users):
+    assert response.status_code == status and response.get_json()["code"] == code
+    assert real_db.list_devices(users[0]["id"]) == []
+
+
+def test_a_reused_nonce_is_refused(client, real_db, users):
+    nonce = nonce_of(open_page(client))
+    assert enroll(client, nonce).status_code == 201
+    second = enroll(client, nonce)
+    assert second.status_code == 403 and second.get_json()["code"] == "invalid_nonce"
+    assert len(real_db.list_devices(users[0]["id"])) == 1
+
+
+def test_unknown_expired_and_missing_nonces_are_refused(client, real_db, users, clock):
+    assert_refused(enroll(client, "not-a-nonce"), 403, "invalid_nonce", real_db, users)
+    nonce = nonce_of(open_page(client))
+    clock.now += config.DEVICE_SIGNIN_NONCE_TTL_SECONDS + 1
+    assert_refused(enroll(client, nonce), 403, "invalid_nonce", real_db, users)
+    assert_refused(client.post("/api/devices/enroll", json={}, headers={"Origin": ORIGIN}), 400, "invalid_request", real_db, users)
+    assert_refused(client.post("/api/devices/enroll", json={"nonce": 5}, headers={"Origin": ORIGIN}), 400, "invalid_request", real_db, users)
+    assert_refused(client.post("/api/devices/enroll", json={"nonce": ""}, headers={"Origin": ORIGIN}), 400, "invalid_request", real_db, users)
+
+
+def test_another_users_nonce_is_refused_and_is_burned(client, app, real_db, users, login_as):
+    nonce = nonce_of(open_page(client))
+    login_as(app, users[1])
+    assert_refused(enroll(client, nonce), 403, "invalid_nonce", real_db, users)
+    login_as(app, users[0])
+    assert_refused(enroll(client, nonce), 403, "invalid_nonce", real_db, users)
+
+
+@pytest.mark.parametrize("origin", [None, "https://evil.example.com", "null", "http://my-ai.example.com",
+                                    "https://my-ai.example.com:8443", ""])
+def test_a_missing_or_foreign_origin_is_refused_and_creates_no_device(client, real_db, users, origin):
+    nonce = nonce_of(open_page(client))
+    assert_refused(enroll(client, nonce, origin=origin), 403, "bad_origin", real_db, users)
+    assert enroll(client, nonce).status_code == 201  # the nonce was not consumed by the refused post
+
+
+def test_a_non_json_body_is_refused(client, real_db, users):
+    response = client.post("/api/devices/enroll", data="nonce=x", content_type="text/plain", headers={"Origin": ORIGIN})
+    assert_refused(response, 400, "invalid_request", real_db, users)
+    assert response.get_json()["error"] == "Request body must be a JSON object"
+
+
+def test_the_origin_falls_back_to_the_request_host_without_a_public_base_url(client, real_db, users):
+    with patch.object(config, "PUBLIC_BASE_URL", ""):
+        # pairing needs PUBLIC_BASE_URL, so the origin rule is checked first and the flow stops at 503
+        response = client.post("/api/devices/enroll", json={"nonce": "n"}, headers={"Origin": "http://localhost"})
+        assert response.status_code == 503
+        assert client.post("/api/devices/enroll", json={"nonce": "n"}, headers={"Origin": "http://evil"}).get_json()["code"] == "bad_origin"
+
+
+def test_the_device_path_is_refused_on_every_signin_route(app, users, login_as):
+    @app.before_request
+    def as_device():
+        g.device = {"id": "d1", "name": "Phone"}
+    login_as(app, users[0])
+    with patch.multiple(config, **PAIRING):
+        client = app.test_client()
+        for response in (client.get("/device-signin?name=P"), client.get("/device-signin/done"),
+                         client.post("/api/devices/enroll", json={"nonce": "n"}, headers={"Origin": ORIGIN})):
+            assert response.status_code == 403 and response.get_json() == {"error": "Forbidden"}
+
+
+def test_two_threads_consuming_one_nonce_have_one_winner():
+    store = signin.NonceStore()
+    nonce = store.issue("u1", "Pixel")
+    results = []
+    barrier = threading.Barrier(8)
+
+    def worker():
+        barrier.wait()
+        results.append(store.consume(nonce, "u1"))
+
+    threads = [threading.Thread(target=worker) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert results.count("Pixel") == 1 and results.count(None) == 7
+
+
+def test_nonce_store_expiry_cap_and_binding(clock):
+    store = signin.NonceStore(clock=lambda: clock.now)
+    with patch.object(config, "DEVICE_SIGNIN_MAX_PENDING", 2), patch.object(config, "DEVICE_SIGNIN_NONCE_TTL_SECONDS", 10):
+        first, second = store.issue("u1", "A"), store.issue("u1", "B")
+        third = store.issue("u1", "C")  # drops the oldest
+        assert store.consume(first, "u1") is None
+        assert store.consume(second, "u1") == "B" and store.consume(third, "u2") is None
+        old = store.issue("u1", "D")
+        clock.now += 11
+        store.issue("u1", "E")  # purges the expired
+        assert old not in store._pending and store.consume(old, "u1") is None
+    store.reset()
+    assert store._pending == {}
+
+
+@pytest.mark.parametrize("value,expected", [
+    ("https://my-ai.example.com", "https://my-ai.example.com"), ("HTTPS://My-AI.Example.com:443/", "https://my-ai.example.com"),
+    ("http://localhost:80", "http://localhost"), ("http://localhost:5101/", "http://localhost:5101"),
+    ("https://my-ai.example.com/path?q=1", "https://my-ai.example.com"), ("http://[::1]:5000", "http://[::1]:5000"),
+    ("null", None), ("", None), (None, None), ("ftp://x", None), ("https://x:99999", None), ("https://", None)])
+def test_normalise_origin(value, expected):
+    assert signin.normalise_origin(value) == expected
+
+
+def test_a_mixed_case_origin_of_the_configured_host_is_accepted(client):
+    nonce = nonce_of(open_page(client))
+    assert enroll(client, nonce, origin="HTTPS://MY-AI.example.com:443").status_code == 201
+
+
+def test_the_done_page_is_plain_text_without_script(client):
+    response = client.get("/device-signin/done")
+    text = response.get_data(as_text=True)
+    assert response.status_code == 200 and "You can return to the app" in text and "<script" not in text
+    assert response.headers["Cache-Control"] == "no-store" and "script-src" not in response.headers["Content-Security-Policy"]
+
+
+def test_nothing_logged_holds_the_token_the_nonce_or_the_secret(client, events):
+    nonce = nonce_of(open_page(client))
+    body = enroll(client, nonce).get_json()
+    logged = json.dumps([c for e in events for c in e.call_args_list])
+    for secret in (body["device"]["token"], nonce, body["fragment"], "the-secret-value"):
+        assert secret not in logged
+    events[1].assert_any_call("device_paired", {"device_id": body["device"]["id"], "via": "signin"})
+
+
+def test_the_enrolled_device_is_listed_with_via_and_is_revocable(client, real_db):
+    body = enroll(client, nonce_of(open_page(client))).get_json()
+    assert [d["via"] for d in client.get("/api/devices").get_json()] == ["signin"]
+    assert client.delete(f"/api/devices/{body['device']['id']}").get_json() == {"success": True}
+    assert client.get("/api/devices").get_json()[0]["revoked_at"] is not None
+
+
+def test_the_stored_name_is_the_confirmed_one_never_one_from_the_post(client, real_db, users):
+    nonce = nonce_of(open_page(client, "Pixel 9"))
+    response = client.post("/api/devices/enroll", json={"nonce": nonce, "name": "Other"}, headers={"Origin": ORIGIN})
+    assert response.status_code == 201 and response.get_json()["name"] == "Pixel 9"
+    assert [d["name"] for d in real_db.list_devices(users[0]["id"])] == ["Pixel 9"]

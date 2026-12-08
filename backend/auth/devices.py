@@ -18,6 +18,9 @@ TOKEN_PREFIX = "mai_dev_"
 TOKEN_RE = re.compile(r"mai_dev_[A-Za-z0-9_-]{43}")
 PAIRING_LINK_PREFIX = "myai://pair?p="
 PAYLOAD_VERSION = 1
+MAX_NAME_LENGTH = 80
+NOT_CONFIGURED_MESSAGE = ("Device pairing is not configured. Set PUBLIC_BASE_URL, SYNC_ACCESS_CLIENT_ID and the "
+                          "SYNC_ACCESS_CLIENT_SECRET secret.")
 # Devices act as an ordinary user whatever their account's role: admin work stays browser-only.
 DEVICE_ROLE = "user"
 # The one shared limiter key for failures that have no verified service-token claim value (bounded, never client-chosen).
@@ -68,10 +71,40 @@ def build_pairing_payload(device: dict, token: str) -> dict:
     }
 
 
-def pairing_link(payload: dict) -> str:
-    """`myai://pair?p=` plus the unpadded base64url of the compact UTF-8 payload JSON."""
+def encode_payload(payload: dict) -> str:
+    """The unpadded base64url of the compact UTF-8 payload JSON: the `p` of the pairing link and the sign-in fragment."""
     raw = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    return PAIRING_LINK_PREFIX + base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def pairing_link(payload: dict) -> str:
+    """`myai://pair?p=` plus `encode_payload(payload)`."""
+    return PAIRING_LINK_PREFIX + encode_payload(payload)
+
+
+def validate_device_name(raw: object) -> Optional[str]:
+    """The trimmed device name, or None when it is not a string of 1 to `MAX_NAME_LENGTH` characters storable as UTF-8."""
+    name = raw.strip() if isinstance(raw, str) else ""
+    if not name or len(name) > MAX_NAME_LENGTH:
+        return None
+    try:
+        name.encode("utf-8")  # a lone surrogate from a JSON escape cannot be stored
+    except UnicodeEncodeError:
+        return None
+    return name
+
+
+def enroll_device(user: dict, name: str, via: str) -> tuple[dict, dict]:
+    """
+    Create a device for `user` (the one creation path of QR pairing and email sign-in) and log `device_paired`.
+
+    `name` must already be validated and pairing configured. Returns `(device, payload)`: the public device row and the
+    pairing payload, the only place the new token and the Access secret leave the server. Neither is logged.
+    """
+    token = generate_token()
+    device = db.create_device(user["id"], name, hash_token(token), via)
+    log_event("device_paired", {"device_id": device["id"], "via": via})
+    return device, build_pairing_payload(device, token)
 
 
 def pairing_configured() -> bool:

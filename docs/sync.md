@@ -136,13 +136,14 @@ Body `{"error": "<short message>", "code": "<machine code>", "details": {...}}` 
 | 400 | `invalid_uuid` | a uuid that is not a lowercase UUIDv7 |
 | 400 | `hash_mismatch` | blob body does not match the sha256 in the path |
 | 403 | `device_revoked` | the device token was revoked |
+| 403 | `bad_origin`, `invalid_nonce` | `POST /api/devices/enroll` (email sign-in, `docs/sync-device.md`): not this app's `Origin`, or a missing, used, expired or foreign nonce |
 | 404 | `not_found` | unknown, or another user's, blob or chat |
 | 409 | `cursor_invalid` | pull cursor from another history: pull from the start |
 | 409 | `push_id_reuse` | same `push_id`, different request |
 | 409 | `turn_active` | a delete block's chat has a turn that did not stop in time; retry the same `push_id` |
 | 409 | `duplicate_message` | a turn start repeats a message uuid of any chat |
 | 413 | `payload_too_large` | body, counts or blob over the limits |
-| 429 | `rate_limited` | over a limit; `Retry-After` in seconds |
+| 429 | `rate_limited` | over a limit (also the sign-in enrol limit); `Retry-After` in seconds |
 | 500 | `server_error` | unexpected failure; the push rolled back |
 
 Per-block and per-item `code` values inside a `200` push result: `uuid_conflict`, `invalid_uuid`, `invalid_request`, `field_too_large`. A malformed pull `cursor` or `limit` is `400 invalid_request`: the device discards the cursor and pulls from the start.

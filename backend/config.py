@@ -47,6 +47,12 @@ SYNC_ACCESS_CLIENT_SECRET = get_secret("SYNC_ACCESS_CLIENT_SECRET", "").strip()
 DEVICE_ACCESS_CLAIM = get_secret("DEVICE_ACCESS_CLAIM", "").strip() or "common_name"
 # Failed device authentications per minute, per verified service token (and one shared key before it is verified).
 RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE = int(os.getenv("RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE", "10"))
+# Email sign-in enrolment (docs/sync-device.md): requests per minute per user on `/device-signin` and
+# `POST /api/devices/enroll` (zero or less is unlimited), how long the one-time nonce on the confirm page lives, and
+# how many unused nonces are kept (at least 1; the oldest is dropped past it).
+RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE = int(os.getenv("RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE", "10"))
+DEVICE_SIGNIN_NONCE_TTL_SECONDS = int(os.getenv("DEVICE_SIGNIN_NONCE_TTL_SECONDS", "300"))
+DEVICE_SIGNIN_MAX_PENDING = int(os.getenv("DEVICE_SIGNIN_MAX_PENDING", "1000"))
 _LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 

@@ -65,9 +65,10 @@ def test_reset_clears_the_singletons():
     rate_limit.turn_limiter.try_acquire("u1")
     rate_limit.search_limiter.try_acquire("u1")
     rate_limit.device_auth_limiter.try_acquire("svc")
+    rate_limit.device_enroll_limiter.try_acquire("u1")
     reset_limiters()
     assert rate_limit.turn_limiter._windows == {} and rate_limit.search_limiter._windows == {}
-    assert rate_limit.device_auth_limiter._windows == {}
+    assert rate_limit.device_auth_limiter._windows == {} and rate_limit.device_enroll_limiter._windows == {}
 
 
 def test_device_auth_limiter_has_independent_keys_and_a_zero_limit_is_unlimited():
@@ -136,3 +137,13 @@ def test_the_exempt_admin_is_never_limited_by_searches(search_env):
 
 def test_search_limit_reached_carries_the_message():
     assert str(SearchLimitReached("Error: Daily web search limit reached.")) == "Error: Daily web search limit reached."
+
+
+def test_device_enroll_limiter_allows_the_limit_then_denies_with_a_retry_time_per_user():
+    limiter = FixedWindowLimiter(config.RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE, 60)
+    assert rate_limit.device_enroll_limiter.limit == config.RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE == 10
+    assert rate_limit.device_enroll_limiter.window_seconds == 60
+    assert all(limiter.try_acquire("u1") == (True, 0) for _ in range(10))
+    allowed, retry_after = limiter.try_acquire("u1")
+    assert allowed is False and 1 <= retry_after <= 60
+    assert limiter.try_acquire("u2") == (True, 0)

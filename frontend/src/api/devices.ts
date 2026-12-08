@@ -9,6 +9,8 @@ export type PairedDevice = {
   created_at: number;
   last_seen_at: Nullable<number>;
   revoked_at: Nullable<number>;
+  /** How the device was added: the QR pairing dialog or email sign-in. */
+  via: 'pairing' | 'signin';
 };
 
 /** The pairing payload, returned once with the `link` the QR code encodes. It holds secrets: never store or log it. */

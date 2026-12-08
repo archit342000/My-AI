@@ -42,6 +42,25 @@ The **pairing link** is `myai://pair?p=` followed by the base64url (no padding) 
 | 400 | `invalid_request` | missing, empty or over 80 characters `name`, or a body that is not a JSON object |
 | 503 | `pairing_not_configured` | the server has no Cloudflare Access service token configured, so it cannot issue a pairing payload |
 
+## Email sign-in enrolment
+
+A phone can also be enrolled without a QR or a code: the app opens a WebView, the user signs in through Cloudflare Access with their email (a browser identity), confirms once, and the app receives the pairing payload in a URL fragment. The device is created exactly as pairing creates it and syncs with its device token afterwards (an Access session expires, so it is never used for sync). The QR dialog stays as a fallback.
+
+- **Entry:** `GET <base_url>/device-signin?name=<url-encoded device name>`. `name` is required, trimmed, 1 to 80 characters. A device-path request gets `403 {"error": "Forbidden"}` on every sign-in route; a client MUST NOT send an `Authorization` header from the WebView.
+- **Confirm page** (`200`, HTML): the signed-in email, the device name, "Allow this phone to sync with My-AI?", Allow and Cancel (a link to `/device-signin/done#cancelled`). It holds a one-time nonce and never a payload. An error renders a message and the page navigates at once to `/device-signin/done#error=<code>`: `400 invalid_request` (bad or missing `name`), `503 pairing_not_configured`, `429 rate_limited`.
+- **Allow:** the page posts `{"nonce": "<nonce>"}` as `application/json` to `POST /api/devices/enroll` (same origin, `credentials: same-origin`). `201` returns exactly the `POST /api/devices` body (payload plus `link`) and one more field, `fragment` (the `p` value of `link`). The device is stored with `via: signin`, listed in Settings and revocable like any other.
+- **Enroll errors** (`{"error": "<fixed text>", "code": "<code>"}`): `400 invalid_request` (not a JSON object, or a missing, empty or non-string nonce), `403 bad_origin` (no `Origin` header or not this app's origin), `403 invalid_nonce` (unknown, used, expired, another user's), `429 rate_limited` with `Retry-After`, `503 pairing_not_configured`; a device-path caller gets `403 {"error": "Forbidden"}` without a code.
+- **Nonce rule:** one use, `DEVICE_SIGNIN_NONCE_TTL_SECONDS` (300), bound to the user and to the device name shown (the stored name is the one confirmed, never one from the POST). In memory: a server restart invalidates open pages. An error that happens before the nonce is checked (`bad_origin`, `invalid_request`, `rate_limited`, `pairing_not_configured`) leaves it valid. Page loads and enroll posts share the per-user limit `RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE` (10); one enrolment uses two hits.
+- **Done URL:** `GET /device-signin/done` is a static "You can return to the app" page with no script that never reads the fragment. The page navigates there with `location.replace`, and the app MUST intercept that navigation before it loads and discard it from history. The fragment is one of:
+
+| Fragment | Meaning |
+|----------|---------|
+| `#<base64url>` | the unpadded base64url of the compact UTF-8 pairing payload JSON, byte for byte the `p` of the pairing link (it starts with `ey` and has no `=`); refuse an unknown payload `v` |
+| `#cancelled` | the user pressed Cancel |
+| `#error=<code>` | `invalid_request`, `pairing_not_configured`, `rate_limited`, `invalid_nonce`, `bad_origin`, `forbidden`, `network` (the request failed or took over 20 s; the nonce may still have been used) or `server_error` (anything else); treat an unknown code as generic |
+
+- `GET /api/devices` rows carry `via`: `pairing` (QR) or `signin`. If the phone loses the response after the server created the device, the user revokes that row in Settings.
+
 ## Blobs
 
 Attachments are content-addressed and owner-scoped (primary key user + sha256). A message's wire `attachments` carry `sha256`, `name`, `size`, `mime_type`; `file_id` stays internal.

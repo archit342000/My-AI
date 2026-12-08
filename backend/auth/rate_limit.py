@@ -58,6 +58,8 @@ turn_limiter = FixedWindowLimiter(config.RATE_LIMIT_TURNS_PER_MINUTE, 60)
 search_limiter = FixedWindowLimiter(config.RATE_LIMIT_SEARCHES_PER_DAY, 86400)
 # Failed device authentications (see `backend/auth/devices.py`); successes never touch it.
 device_auth_limiter = FixedWindowLimiter(config.RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE, 60)
+# Email sign-in enrolment (`backend/auth/signin.py`): page loads and enrol posts, keyed by user id.
+device_enroll_limiter = FixedWindowLimiter(config.RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE, 60)
 
 
 def reset_limiters() -> None:
@@ -65,6 +67,7 @@ def reset_limiters() -> None:
     turn_limiter.reset()
     search_limiter.reset()
     device_auth_limiter.reset()
+    device_enroll_limiter.reset()
 
 
 def is_exempt(user: Optional[dict]) -> bool:

@@ -189,7 +189,8 @@ def test_temporary_chat_ttl_defaults_to_a_day_and_reads_the_environment():
 def _device_settings(monkeypatch, **env):
     import backend.config as c
     for key in ("PUBLIC_BASE_URL", "SYNC_ACCESS_CLIENT_ID", "SYNC_ACCESS_CLIENT_SECRET", "DEVICE_ACCESS_CLAIM",
-                "RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE"):
+                "RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE", "RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE",
+                "DEVICE_SIGNIN_NONCE_TTL_SECONDS", "DEVICE_SIGNIN_MAX_PENDING"):
         monkeypatch.delenv(key, raising=False)
     for key, value in env.items():
         monkeypatch.setenv(key, value)
@@ -204,6 +205,7 @@ def test_device_settings_defaults(clean_env, monkeypatch):
         assert (c.PUBLIC_BASE_URL, c.SYNC_ACCESS_CLIENT_ID, c.SYNC_ACCESS_CLIENT_SECRET) == ("", "", "")
         assert c.DEVICE_ACCESS_CLAIM == "common_name"
         assert c.RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE == 10
+        assert (c.RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE, c.DEVICE_SIGNIN_NONCE_TTL_SECONDS, c.DEVICE_SIGNIN_MAX_PENDING) == (10, 300, 1000)
     finally:
         monkeypatch.undo()
         importlib.reload(c)
@@ -224,10 +226,12 @@ def test_device_settings_are_read_and_the_base_url_is_normalised(clean_env, monk
     import backend.config as c
     try:
         c = _device_settings(monkeypatch, PUBLIC_BASE_URL=" https://my-ai.example.com/ ", SYNC_ACCESS_CLIENT_ID="id.access",
-                             SYNC_ACCESS_CLIENT_SECRET=" s3 ", RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE="3")
+                             SYNC_ACCESS_CLIENT_SECRET=" s3 ", RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE="3",
+                             RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE="4", DEVICE_SIGNIN_NONCE_TTL_SECONDS="60", DEVICE_SIGNIN_MAX_PENDING="5")
         assert c.PUBLIC_BASE_URL == "https://my-ai.example.com"
         assert c.SYNC_ACCESS_CLIENT_ID == "id.access" and c.SYNC_ACCESS_CLIENT_SECRET == "s3"
         assert c.RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE == 3
+        assert (c.RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE, c.DEVICE_SIGNIN_NONCE_TTL_SECONDS, c.DEVICE_SIGNIN_MAX_PENDING) == (4, 60, 5)
     finally:
         monkeypatch.undo()
         importlib.reload(c)

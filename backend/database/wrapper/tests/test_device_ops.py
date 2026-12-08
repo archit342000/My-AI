@@ -78,7 +78,7 @@ def test_list_is_per_user_newest_first_without_secrets(db, alice, bob):
     db.create_device(bob["id"], "Bobs", sha("c"))
     listed = db.list_devices(alice["id"])
     assert [d["id"] for d in listed] == [second["id"], first["id"]]
-    assert all(set(d) == {"id", "name", "created_at", "last_seen_at", "revoked_at"} for d in listed)
+    assert all(set(d) == {"id", "name", "created_at", "last_seen_at", "revoked_at", "via"} for d in listed)
     assert [d["name"] for d in db.list_devices(bob["id"])] == ["Bobs"]
 
 
@@ -101,3 +101,16 @@ def test_touch_is_throttled(db, alice):
     assert db.list_devices(alice["id"])[0]["last_seen_at"] == 1_000_000
     assert db.touch_device(device["id"], 1_060_000) is True
     assert db.list_devices(alice["id"])[0]["last_seen_at"] == 1_060_000
+
+
+def test_via_is_stored_listed_and_defaults_to_pairing(db, alice):
+    paired = db.create_device(alice["id"], "Paired", sha("a"))
+    signed_in = db.create_device(alice["id"], "Signed in", sha("b"), via="signin")
+    assert (paired["via"], signed_in["via"]) == ("pairing", "signin")
+    assert {d["id"]: d["via"] for d in db.list_devices(alice["id"])} == {paired["id"]: "pairing", signed_in["id"]: "signin"}
+
+
+def test_an_unknown_via_is_refused_and_nothing_is_stored(db, alice):
+    with pytest.raises(ValueError):
+        db.create_device(alice["id"], "Odd", sha("a"), via="qr")
+    assert db.list_devices(alice["id"]) == []

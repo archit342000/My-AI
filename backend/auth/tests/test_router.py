@@ -28,7 +28,7 @@ def real_db():
          patch("backend.config.ADMIN_EMAIL", ""):
         init_db()
         wrapper = DatabaseWrapper()
-        with patch("backend.auth.router.db", wrapper):
+        with patch("backend.auth.router.db", wrapper), patch("backend.auth.devices.db", wrapper):
             yield wrapper
     shutil.rmtree(tmp_dir)
 
@@ -118,7 +118,7 @@ def test_list_shows_only_the_callers_devices(client, app, real_db, users, login_
     login_as(app, users[0])
     listed = client.get("/api/devices").get_json()
     assert [d["name"] for d in listed] == ["Mine"]
-    assert set(listed[0]) == {"id", "name", "created_at", "last_seen_at", "revoked_at"}
+    assert set(listed[0]) == {"id", "name", "created_at", "last_seen_at", "revoked_at", "via"}
 
 
 def test_revoke_own_device_twice_is_200(client, real_db):
@@ -146,3 +146,8 @@ def test_a_request_as_a_device_is_403_on_all_three_routes(client, app, real_db):
     assert client.get("/api/devices").status_code == 403
     assert client.delete("/api/devices/anything").status_code == 403
     assert real_db.list_devices(g_user_id(client)) == []
+
+
+def test_pairing_stores_via_pairing(client, real_db):
+    pair(client)
+    assert [d["via"] for d in client.get("/api/devices").get_json()] == ["pairing"]
