@@ -783,7 +783,7 @@ class _KeyJWKS:
 
 @pytest.fixture
 def device_env(app):
-    """A real temporary database, a real CloudflareAccessProvider on a test key, and the pairing settings."""
+    """A real temporary database, a real CloudflareAccessProvider on a test key, and the sign-in settings."""
     from cryptography.hazmat.primitives.asymmetric import rsa
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     tmp_dir = tempfile.mkdtemp()
@@ -824,8 +824,13 @@ def _device(env, token, with_jwt=True, **over):
     return headers
 
 
-def _pair(client, env, email="user@test.io"):
-    response = client.post('/api/devices', json={"name": "Pixel"}, headers=_browser(env, email))
+def _sign_in(client, env, email="user@test.io", name="Pixel"):
+    """Email sign-in through the real app: load the page as the browser, post its nonce to enrol; returns the device."""
+    browser = _browser(env, email)
+    page = client.get('/device-signin', query_string={"name": name}, headers=browser)
+    assert page.status_code == 200
+    nonce = page.get_data(as_text=True).split('data-nonce="')[1].split('"')[0]
+    response = client.post('/api/devices/enroll', json={"nonce": nonce}, headers=browser | {"Origin": "https://my-ai.example.com"})
     assert response.status_code == 201
     return response.get_json()["device"]
 
@@ -837,8 +842,8 @@ def _limiter(limit):
     return limiter
 
 
-def test_a_paired_device_acts_as_its_user(client, device_env):
-    device = _pair(client, device_env)
+def test_a_signed_in_device_acts_as_its_user(client, device_env):
+    device = _sign_in(client, device_env)
     response = client.get('/api/me', headers=_device(device_env, device["token"]))
     assert response.status_code == 200
     assert response.get_json()["email"] == "user@test.io"
@@ -846,7 +851,7 @@ def test_a_paired_device_acts_as_its_user(client, device_env):
 
 
 def test_a_device_of_an_admin_account_is_a_user_and_gets_403_on_admin_routes(client, device_env):
-    device = _pair(client, device_env, "boss@test.io")
+    device = _sign_in(client, device_env, "boss@test.io")
     me = client.get('/api/me', headers=_device(device_env, device["token"])).get_json()
     assert me["email"] == "boss@test.io" and me["role"] == "user"
     assert client.get('/api/me', headers=_browser(device_env, "boss@test.io")).get_json()["role"] == "admin"
@@ -862,7 +867,7 @@ def test_a_device_of_an_admin_account_is_rate_limited_like_a_user(client, device
         denied = _turn_rate_limited()
         return denied if denied is not None else ("ok", 200)
 
-    device = _pair(client, device_env, "boss@test.io")
+    device = _sign_in(client, device_env, "boss@test.io")
     with patch.dict(flask_app.app.view_functions, {"get_me": probe}), \
          patch('backend.auth.rate_limit.turn_limiter', FixedWindowLimiter(1, 60)):
         assert [client.get('/api/me', headers=_browser(device_env, "boss@test.io")).status_code for _ in range(3)] == [200] * 3
@@ -871,13 +876,13 @@ def test_a_device_of_an_admin_account_is_rate_limited_like_a_user(client, device
     assert statuses[1].status_code == 429 and int(statuses[1].headers["Retry-After"]) >= 1
 
 
-def test_a_paired_device_and_a_browser_session_pull_only_their_own_users_changes(client, device_env):
+def test_a_signed_in_device_and_a_browser_session_pull_only_their_own_users_changes(client, device_env):
     """The pull route is registered under /api/sync behind authenticate_request and answers for the caller's user."""
     mine = device_env.db.get_user_by_email("user@test.io")["id"]
     boss = device_env.db.get_user_by_email("boss@test.io")["id"]
     device_env.db.add_skill("s-mine", "my skill", "d", "i", mine)
     device_env.db.add_skill("s-boss", "boss skill", "d", "i", boss)
-    device = _pair(client, device_env)
+    device = _sign_in(client, device_env)
     with patch('backend.sync.pull.db', device_env.db):
         by_device = client.get('/api/sync/pull', headers=_device(device_env, device["token"]))
         by_browser = client.get('/api/sync/pull', headers=_browser(device_env, "boss@test.io"))
@@ -885,16 +890,16 @@ def test_a_paired_device_and_a_browser_session_pull_only_their_own_users_changes
     assert [c["name"] for c in by_browser.get_json()["changes"]] == ["boss skill"]
 
 
-def test_a_device_cannot_pair_list_or_revoke_devices(client, device_env):
-    device = _pair(client, device_env)
+def test_a_device_cannot_create_list_or_revoke_devices(client, device_env):
+    device = _sign_in(client, device_env)
     headers = _device(device_env, device["token"])
-    assert client.post('/api/devices', json={"name": "x"}, headers=headers).status_code == 403
+    assert client.post('/api/devices', json={"name": "x"}, headers=headers).status_code == 405
     assert client.get('/api/devices', headers=headers).status_code == 403
     assert client.delete(f'/api/devices/{device["id"]}', headers=headers).status_code == 403
 
 
 def test_a_device_cannot_use_the_email_sign_in_routes(client, device_env):
-    device = _pair(client, device_env)
+    device = _sign_in(client, device_env)
     headers = _device(device_env, device["token"])
     assert client.get('/device-signin?name=x', headers=headers).status_code == 403
     assert client.get('/device-signin/done', headers=headers).status_code == 403
@@ -902,11 +907,12 @@ def test_a_device_cannot_use_the_email_sign_in_routes(client, device_env):
 
 
 def test_email_sign_in_enrols_a_device_that_works_on_the_device_path_and_is_revocable(client, device_env):
-    """The whole flow through the real app: confirm page (not the SPA shell), enroll, then the new device token syncs."""
+    """The whole flow through the real app: silent sign-in page (not the SPA shell), enroll, then the new device token syncs."""
     browser = _browser(device_env)
     page = client.get('/device-signin', query_string={"name": "Pixel 9"}, headers=browser)
     text = page.get_data(as_text=True)
-    assert page.status_code == 200 and "Content-Security-Policy" in page.headers and "Allow this phone" in text and "user@test.io" in text
+    assert page.status_code == 200 and "Content-Security-Policy" in page.headers and "Signing you in" in text
+    assert "Allow" not in text and "user@test.io" not in text
     nonce = text.split('data-nonce="')[1].split('"')[0]
     response = client.post('/api/devices/enroll', json={"nonce": nonce}, headers=browser | {"Origin": "https://my-ai.example.com"})
     assert response.status_code == 201
@@ -920,6 +926,44 @@ def test_email_sign_in_enrols_a_device_that_works_on_the_device_path_and_is_revo
     assert client.get('/device-signin/done', headers=browser).get_data(as_text=True).count("You can return to the app") == 1
 
 
+def test_a_device_signs_itself_out_and_its_token_is_refused_at_once(client, device_env):
+    device = _sign_in(client, device_env)
+    other = _sign_in(client, device_env, name="Tablet")
+    headers = _device(device_env, device["token"])
+    with patch('backend.sync.pull.db', device_env.db):
+        assert client.get('/api/sync/pull', headers=headers).status_code == 200
+        response = client.post('/api/devices/me/signout', headers=headers)
+        assert response.status_code == 200 and response.get_json() == {"success": True}
+        refused = client.get('/api/sync/pull', headers=headers)
+        assert client.get('/api/sync/pull', headers=_device(device_env, other["token"])).status_code == 200
+    assert refused.status_code == 403 and refused.get_json() == {"error": "Forbidden", "code": "device_revoked"}
+    assert client.post('/api/devices/me/signout', headers=headers).get_json() == {"error": "Forbidden", "code": "device_revoked"}
+    listed = {d["name"]: d["revoked_at"] for d in client.get('/api/devices', headers=_browser(device_env)).get_json()}
+    assert listed["Pixel"] is not None and listed["Tablet"] is None
+
+
+def test_a_browser_session_cannot_use_the_device_signout(client, device_env):
+    _sign_in(client, device_env)
+    assert client.post('/api/devices/me/signout', headers=_browser(device_env)).status_code == 403
+
+
+def test_a_device_created_before_the_upgrade_by_pairing_keeps_syncing_and_can_sign_out(client, device_env):
+    """A legacy row (`via` pairing, token hash stored by the old code) authenticates, pulls and signs out unchanged."""
+    from backend.auth import devices
+    token = devices.generate_token()
+    user = device_env.db.get_user_by_email("user@test.io")
+    legacy = device_env.db.create_device(user["id"], "Old phone", devices.hash_token(token), via="pairing")
+    headers = _device(device_env, token)
+    with patch('backend.sync.pull.db', device_env.db):
+        assert client.get('/api/sync/pull', headers=headers).status_code == 200
+    assert client.get('/api/me', headers=headers).get_json()["email"] == "user@test.io"
+    listed = client.get('/api/devices', headers=_browser(device_env)).get_json()
+    assert [(d["id"], d["via"]) for d in listed] == [(legacy["id"], "pairing")]
+    assert client.post('/api/devices/me/signout', headers=headers).status_code == 200
+    refused = client.get('/api/sync/pull', headers=headers)
+    assert refused.status_code == 403 and refused.get_json()["code"] == "device_revoked"
+
+
 def test_a_service_token_jwt_without_a_device_token_is_refused_by_the_browser_path(client, device_env):
     with patch('backend.auth.devices.log_event') as device_events, patch('backend.auth.providers.log_event') as provider_events:
         response = client.get('/api/me', headers=_device(device_env, "unused")  | {"Authorization": "Basic abc"})
@@ -929,7 +973,7 @@ def test_a_service_token_jwt_without_a_device_token_is_refused_by_the_browser_pa
 
 
 def test_a_device_token_without_a_jwt_is_refused_on_the_device_path(client, device_env):
-    device = _pair(client, device_env)
+    device = _sign_in(client, device_env)
     with patch('backend.auth.devices.log_event') as events, patch('backend.auth.providers.log_event'):
         response = client.get('/api/me', headers=_device(device_env, device["token"], with_jwt=False))
     assert response.status_code == 401
@@ -937,7 +981,7 @@ def test_a_device_token_without_a_jwt_is_refused_on_the_device_path(client, devi
 
 
 def test_revoking_takes_effect_on_the_very_next_request(client, device_env):
-    device = _pair(client, device_env)
+    device = _sign_in(client, device_env)
     headers = _device(device_env, device["token"])
     assert client.get('/api/me', headers=headers).status_code == 200
     assert client.delete(f'/api/devices/{device["id"]}', headers=_browser(device_env)).status_code == 200
@@ -958,7 +1002,7 @@ def test_repeated_unknown_tokens_give_429_with_retry_after_then_recover(client, 
 
 
 def test_bad_jwt_bursts_are_limited_while_a_valid_device_still_succeeds(client, device_env):
-    device = _pair(client, device_env)
+    device = _sign_in(client, device_env)
     limiter = _limiter(2)
     broken = {"Authorization": f"Bearer {device['token']}", "Cf-Access-Jwt-Assertion": "garbage"}
     with patch('backend.auth.rate_limit.device_auth_limiter', limiter), patch('backend.auth.providers.log_event'):

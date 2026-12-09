@@ -26,7 +26,7 @@ Inference is external. The llama.cpp server lives in a separate repository; host
 A browser request goes through Cloudflare Access (login, then a signed token), the tunnel and the shared `edge` network to
 `app`. `authenticate_request` verifies the token and loads the user, a route's owner check (`backend/auth/ownership.py`) then
 decides whether that user may touch the chat, file or workspace, and only then does the route or a background turn run (as that
-user). `app` is the only service on `edge`; see "Deployment" in `docs/standards/security.md`. A paired phone takes a second path (next section).
+user). `app` is the only service on `edge`; see "Deployment" in `docs/standards/security.md`. A signed-in phone takes a second path (next section).
 
 ## Sync hub and device auth
 
@@ -36,12 +36,12 @@ My-AI is the hub for the Android client: the server owns the data, the phone kee
 - **Turns:** a phone can start a turn on the server (`POST /v1/chat/completions`). It runs in the existing worker and finishes if the phone disconnects; the phone reads the result through pull.
 - **Who the caller is:** both paths end at `authenticate_request` and a user.
 
-| | Browser | Paired phone |
+| | Browser | Signed-in phone |
 |---|---|---|
 | Access | login, JWT with `email` | service token, JWT without `email` |
 | App identity | the user of that email | `Authorization: Bearer mai_dev_...` of a device row |
 | Role | the account's | always `user` |
-| Pair, enrol by email sign-in, list, revoke | yes | no (`403`) |
+| Enrol by email sign-in, list, sign out a device | yes | no (`403`); it may sign itself out (`POST /api/devices/me/signout`) |
 
 Setup of the service token: `docs/cloudflare-access.md`; release steps: `docs/deploy-sync.md`.
 

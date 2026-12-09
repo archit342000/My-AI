@@ -61,7 +61,8 @@ def test_error_codes_in_examples_are_in_the_error_table():
             if key in ("code", "reason") and isinstance(value, str):
                 assert value in known or value in ("name_conflict", "entity_deleted"), f"{name}: {value}"
     device_codes = set(re.findall(r"\| `([a-z_]+)` \|", DEVICE.read_text(encoding="utf-8")))
-    assert "pairing_not_configured" in device_codes
+    assert "signin_not_configured" in device_codes and "pairing_not_configured" not in device_codes
+    assert "myai://pair" not in DEVICE.read_text(encoding="utf-8")
 
 
 def test_amended_contract_points_are_documented():
@@ -73,7 +74,7 @@ def test_amended_contract_points_are_documented():
         assert needle in entities, needle
 
 
-def test_pairing_example_matches_the_documented_token_format():
+def test_signin_payload_example_matches_the_documented_token_format():
     block = next(b for n, b in _json_blocks() if n == DEVICE.name)
     payload = json.loads(block)
     assert payload["v"] == 1 and set(payload) == {"v", "base_url", "access", "device", "name"}

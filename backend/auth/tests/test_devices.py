@@ -92,26 +92,23 @@ def test_hash_is_sha256_hex_and_differs_from_the_token():
     assert re.fullmatch(r"[0-9a-f]{64}", h) and h != TOKEN and h == devices.hash_token(TOKEN)
 
 
-def test_payload_and_link_round_trip():
+def test_payload_and_fragment_round_trip():
     with patch.multiple(config, PUBLIC_BASE_URL="https://my-ai.example.com", SYNC_ACCESS_CLIENT_ID="cid.access",
                         SYNC_ACCESS_CLIENT_SECRET="sec"):
-        payload = devices.build_pairing_payload({"id": "d1", "name": "Pixel 9"}, TOKEN)
+        payload = devices.build_signin_payload({"id": "d1", "name": "Pixel 9"}, TOKEN)
     assert payload == {"v": 1, "base_url": "https://my-ai.example.com",
                        "access": {"client_id": "cid.access", "client_secret": "sec"},
                        "device": {"id": "d1", "token": TOKEN}, "name": "Pixel 9"}
-    link = devices.pairing_link(payload)
-    assert link.startswith("myai://pair?p=")
-    encoded = link[len("myai://pair?p="):]
+    encoded = devices.encode_payload(payload)
     assert "=" not in encoded
     assert json.loads(base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))) == payload
 
 
-def test_encode_payload_is_unpadded_base64url_of_the_compact_json_and_is_the_link_p():
+def test_encode_payload_is_unpadded_base64url_of_the_compact_json():
     payload = {"v": 1, "name": "Pixel \u00e9", "x": "??>>"}
     encoded = devices.encode_payload(payload)
     assert "=" not in encoded and "+" not in encoded and "/" not in encoded
     assert json.loads(base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))) == payload
-    assert devices.pairing_link(payload) == "myai://pair?p=" + encoded
     assert devices.encode_payload({"v": 1}).startswith("ey")
 
 
@@ -121,36 +118,35 @@ def test_validate_device_name(raw, expected):
     assert devices.validate_device_name(raw) == expected
 
 
-def test_enroll_device_stores_the_hash_only_and_returns_the_payload_of_the_link(db, events):
-    db.create_device.side_effect = lambda user_id, name, token_hash, via: {"id": "d9", "name": name, "via": via}
+def test_enroll_device_stores_the_hash_only_and_always_as_signin(db, events):
+    db.create_device.side_effect = lambda user_id, name, token_hash: {"id": "d9", "name": name, "via": "signin"}
     with patch.multiple(config, PUBLIC_BASE_URL="https://my-ai.example.com", SYNC_ACCESS_CLIENT_ID="cid.access",
                         SYNC_ACCESS_CLIENT_SECRET="sec"):
-        device, payload = devices.enroll_device({"id": "u1"}, "Pixel", "signin")
+        device, payload = devices.enroll_device({"id": "u1"}, "Pixel")
     token = payload["device"]["token"]
-    user_id, name, stored_hash, via = db.create_device.call_args.args
-    assert (user_id, name, via) == ("u1", "Pixel", "signin")
+    user_id, name, stored_hash = db.create_device.call_args.args
+    assert (user_id, name) == ("u1", "Pixel")
     assert stored_hash == devices.hash_token(token) and token not in (user_id, name, stored_hash)
     assert device["id"] == "d9" and payload["device"]["id"] == "d9"
-    assert devices.pairing_link(payload).endswith(devices.encode_payload(payload))
 
 
-def test_enroll_device_logs_the_via_and_never_the_token_or_secret(db, events):
-    db.create_device.side_effect = lambda user_id, name, token_hash, via: {"id": "d9", "name": name, "via": via}
+def test_enroll_device_logs_device_signed_in_and_never_the_token_or_secret(db, events):
+    db.create_device.side_effect = lambda user_id, name, token_hash: {"id": "d9", "name": name, "via": "signin"}
     with patch.multiple(config, PUBLIC_BASE_URL="https://my-ai.example.com", SYNC_ACCESS_CLIENT_ID="cid.access",
                         SYNC_ACCESS_CLIENT_SECRET="sec-value"):
-        _, payload = devices.enroll_device({"id": "u1"}, "Pixel", "pairing")
-    events.assert_called_once_with("device_paired", {"device_id": "d9", "via": "pairing"})
+        _, payload = devices.enroll_device({"id": "u1"}, "Pixel")
+    events.assert_called_once_with("device_signed_in", {"device_id": "d9", "via": "signin"})
     logged = json.dumps(events.call_args_list)
     assert payload["device"]["token"] not in logged and "sec-value" not in logged
 
 
-def test_pairing_configured_needs_all_three():
+def test_signin_configured_needs_all_three():
     full = dict(PUBLIC_BASE_URL="https://h.example.com", SYNC_ACCESS_CLIENT_ID="i", SYNC_ACCESS_CLIENT_SECRET="s")
     with patch.multiple(config, **full):
-        assert devices.pairing_configured() is True
+        assert devices.signin_configured() is True
     for name in full:
         with patch.multiple(config, **{**full, name: ""}):
-            assert devices.pairing_configured() is False
+            assert devices.signin_configured() is False
 
 
 def test_is_device_request(provider, key):

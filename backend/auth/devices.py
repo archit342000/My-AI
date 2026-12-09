@@ -1,4 +1,4 @@
-"""Device authentication: a paired phone acts as its user through a Cloudflare Access service token plus a device token."""
+"""Device authentication: a signed-in phone acts as its user through a Cloudflare Access service token plus a device token."""
 import base64
 import hashlib
 import json
@@ -16,10 +16,9 @@ from backend.logging import log_event
 
 TOKEN_PREFIX = "mai_dev_"
 TOKEN_RE = re.compile(r"mai_dev_[A-Za-z0-9_-]{43}")
-PAIRING_LINK_PREFIX = "myai://pair?p="
 PAYLOAD_VERSION = 1
 MAX_NAME_LENGTH = 80
-NOT_CONFIGURED_MESSAGE = ("Device pairing is not configured. Set PUBLIC_BASE_URL, SYNC_ACCESS_CLIENT_ID and the "
+NOT_CONFIGURED_MESSAGE = ("Device sign-in is not configured. Set PUBLIC_BASE_URL, SYNC_ACCESS_CLIENT_ID and the "
                           "SYNC_ACCESS_CLIENT_SECRET secret.")
 # Devices act as an ordinary user whatever their account's role: admin work stays browser-only.
 DEVICE_ROLE = "user"
@@ -60,8 +59,8 @@ def _bearer_token(headers: Mapping[str, str]) -> Optional[str]:
     return rest.strip() if scheme.lower() == "bearer" else None
 
 
-def build_pairing_payload(device: dict, token: str) -> dict:
-    """The pairing payload of `docs/sync-device.md` for a newly created device."""
+def build_signin_payload(device: dict, token: str) -> dict:
+    """The sign-in payload of `docs/sync-device.md` for a newly created device."""
     return {
         "v": PAYLOAD_VERSION,
         "base_url": config.PUBLIC_BASE_URL,
@@ -72,14 +71,9 @@ def build_pairing_payload(device: dict, token: str) -> dict:
 
 
 def encode_payload(payload: dict) -> str:
-    """The unpadded base64url of the compact UTF-8 payload JSON: the `p` of the pairing link and the sign-in fragment."""
+    """The unpadded base64url of the compact UTF-8 payload JSON: the sign-in fragment."""
     raw = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
-
-
-def pairing_link(payload: dict) -> str:
-    """`myai://pair?p=` plus `encode_payload(payload)`."""
-    return PAIRING_LINK_PREFIX + encode_payload(payload)
 
 
 def validate_device_name(raw: object) -> Optional[str]:
@@ -94,20 +88,20 @@ def validate_device_name(raw: object) -> Optional[str]:
     return name
 
 
-def enroll_device(user: dict, name: str, via: str) -> tuple[dict, dict]:
+def enroll_device(user: dict, name: str) -> tuple[dict, dict]:
     """
-    Create a device for `user` (the one creation path of QR pairing and email sign-in) and log `device_paired`.
+    Create a device for `user` (the one creation path: email sign-in) and log `device_signed_in`.
 
-    `name` must already be validated and pairing configured. Returns `(device, payload)`: the public device row and the
-    pairing payload, the only place the new token and the Access secret leave the server. Neither is logged.
+    `name` must already be validated and sign-in configured. Returns `(device, payload)`: the public device row and the
+    sign-in payload, the only place the new token and the Access secret leave the server. Neither is logged.
     """
     token = generate_token()
-    device = db.create_device(user["id"], name, hash_token(token), via)
-    log_event("device_paired", {"device_id": device["id"], "via": via})
-    return device, build_pairing_payload(device, token)
+    device = db.create_device(user["id"], name, hash_token(token))
+    log_event("device_signed_in", {"device_id": device["id"], "via": "signin"})
+    return device, build_signin_payload(device, token)
 
 
-def pairing_configured() -> bool:
+def signin_configured() -> bool:
     """True when the public URL and the Access service token are all configured."""
     return bool(config.PUBLIC_BASE_URL and config.SYNC_ACCESS_CLIENT_ID and config.SYNC_ACCESS_CLIENT_SECRET)
 

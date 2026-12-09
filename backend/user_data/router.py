@@ -1,6 +1,6 @@
 """
 Per-user settings and MCP server definitions (`/api/user`, `docs/user-data.md`). Runs behind `authenticate_request`, so a browser
-session and a paired device both reach it as their user; a device's id is recorded on the change-log rows.
+session and a signed-in device both reach it as their user; a device's id is recorded on the change-log rows.
 
 Thin routes: bodies are read with `read_json_object`, checked by the shared pure validators (the rules the push appliers use), written
 by the database mixins and answered through `public_setting` / `public_mcp`, so nothing a row holds that breaks the credential rules is

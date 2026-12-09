@@ -1,9 +1,10 @@
 """
 Email sign-in enrolment (`docs/sync-device.md`, "Email sign-in enrolment"): the one-time nonce, the Origin rule and the pages.
 
-A signed-in user opens `/device-signin?name=...` in the phone's WebView, confirms, and the page enrols the phone through
-`POST /api/devices/enroll` and navigates to `/device-signin/done#<payload>`, which the app intercepts. The pages are fixed
-templates under a CSP that allows only the one hashed inline script. Nothing here logs a nonce or a payload.
+A signed-in user opens `/device-signin?name=...` in the phone's WebView; the page, which shows only "Signing you in...",
+enrols the phone at once through `POST /api/devices/enroll` and navigates to `/device-signin/done#<payload>`, which the app
+intercepts. The pages are fixed templates under a CSP that allows only the one hashed inline script. Nothing here logs a
+nonce or a payload.
 """
 import base64
 import hashlib
@@ -19,27 +20,26 @@ from backend import config
 
 DONE_PATH = "/device-signin/done"
 ENROLL_PATH = "/api/devices/enroll"
-CANCEL_HREF = DONE_PATH + "#cancelled"
 # Codes the server sends and the page passes on after `#error=` (`docs/sync-device.md`). The page itself adds `network` (the
 # request failed) and `server_error` (anything else).
-ERROR_CODES = ("invalid_request", "pairing_not_configured", "rate_limited", "invalid_nonce", "bad_origin", "forbidden")
+ERROR_CODES = ("invalid_request", "signin_not_configured", "rate_limited", "invalid_nonce", "bad_origin", "forbidden")
 ERROR_MESSAGES = {
     "invalid_request": "The device name is missing or not valid (1 to 80 characters).",
-    "pairing_not_configured": "Device sign-in is not configured on this server. Ask the owner to check its settings.",
+    "signin_not_configured": "Device sign-in is not configured on this server. Ask the owner to check its settings.",
     "rate_limited": "Too many attempts; try again shortly.",
 }
-INVALID_NONCE_MESSAGE = "This confirmation is no longer valid. Open the sign-in page again."
+INVALID_NONCE_MESSAGE = "This sign-in is no longer valid. Open the sign-in page again."
 BAD_ORIGIN_MESSAGE = "Cross-origin request refused"
 INVALID_REQUEST_MESSAGE = "A nonce is required"
 
 
 class NonceStore:
     """
-    One-time nonces for the confirm page, in memory (one app process; a restart only means the user reopens the page).
+    One-time nonces for the sign-in page, in memory (one app process; a restart only means the user reopens the page).
 
-    A nonce is bound to the user and to the device name shown. `consume` removes it before checking anything, so it works
-    once whatever the outcome, and two concurrent posts have one winner. The lifetime and the cap on unused nonces come
-    from `config` at call time; `clock` is injectable so tests need no sleeps.
+    A nonce is bound to the user and to the device name of the sign-in request. `consume` removes it before checking
+    anything, so it works once whatever the outcome, and two concurrent posts have one winner. The lifetime and the cap
+    on unused nonces come from `config` at call time; `clock` is injectable so tests need no sleeps.
     """
 
     def __init__(self, clock: Callable[[], float] = time.monotonic):
@@ -102,13 +102,12 @@ def normalise_origin(value: Optional[str]) -> Optional[str]:
     return f"{scheme}://{host}" if port in (None, _DEFAULT_PORTS[scheme]) else f"{scheme}://{host}:{port}"
 
 
-# The one inline script, shared by the confirm page and the error pages. Only the first outcome ever navigates, and
-# pressing Allow makes Cancel inert. The fragment is built here, in the browser, so the payload never reaches a server.
+# The one inline script, shared by the sign-in page and the error pages. Only the first outcome ever navigates. The
+# fragment is built here, in the browser, so the payload never reaches a server except in the same-origin POST answer.
 SCRIPT = """(function () {
   var DONE = '%(done)s#';
   var KNOWN = %(known)s;
   var settled = false;
-  var pressed = false;
   function go(fragment) {
     if (settled) { return; }
     settled = true;
@@ -116,46 +115,31 @@ SCRIPT = """(function () {
   }
   var failure = document.body.getAttribute('data-error');
   if (failure) { go('error=' + failure); return; }
-  var allow = document.getElementById('allow');
-  var cancel = document.getElementById('cancel');
-  allow.addEventListener('click', function () {
-    if (pressed) { return; }
-    pressed = true;
-    allow.disabled = true;
-    cancel.removeAttribute('href');
-    var controller = new AbortController();
-    var timer = setTimeout(function () { controller.abort(); }, 20000);
-    fetch('%(enroll)s', {
-      signal: controller.signal,
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nonce: allow.getAttribute('data-nonce') })
-    }).then(function (response) {
-      return response.json().then(function (body) { return { status: response.status, body: body }; },
-                                  function () { return { status: response.status, body: null }; });
-    }).then(function (result) {
-      var body = result.body;
-      if (result.status === 201 && body && typeof body.fragment === 'string') { go(body.fragment); return; }
-      var code = body && body.code;
-      if (KNOWN.indexOf(code) < 0) { code = result.status === 403 ? 'forbidden' : 'server_error'; }
-      go('error=' + code);
-    }).catch(function () { go('error=network'); }).then(function () { clearTimeout(timer); });
-  });
-  cancel.addEventListener('click', function (event) {
-    event.preventDefault();
-    if (pressed) { return; }
-    go('cancelled');
-  });
+  var controller = new AbortController();
+  var timer = setTimeout(function () { controller.abort(); }, 20000);
+  fetch('%(enroll)s', {
+    signal: controller.signal,
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nonce: document.body.getAttribute('data-nonce') })
+  }).then(function (response) {
+    return response.json().then(function (body) { return { status: response.status, body: body }; },
+                                function () { return { status: response.status, body: null }; });
+  }).then(function (result) {
+    var body = result.body;
+    if (result.status === 201 && body && typeof body.fragment === 'string') { go(body.fragment); return; }
+    var code = body && body.code;
+    if (KNOWN.indexOf(code) < 0) { code = result.status === 403 ? 'forbidden' : 'server_error'; }
+    go('error=' + code);
+  }).catch(function () { go('error=network'); }).then(function () { clearTimeout(timer); });
 })();
 """ % {"done": DONE_PATH, "enroll": ENROLL_PATH, "known": "[" + ", ".join(f"'{c}'" for c in ERROR_CODES) + "]"}
 
 STYLE = (
     "body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:24px;max-width:28rem;margin-inline:auto;"
     "color:#1b1b1f;background:#fff}@media(prefers-color-scheme:dark){body{color:#e6e6ea;background:#121214}}"
-    "h1{font-size:1.25rem}.row{display:flex;gap:16px;align-items:center;margin-top:24px}"
-    "button{font:inherit;padding:10px 20px;border:0;border-radius:8px;background:#2f6fed;color:#fff}"
-    "button:disabled{opacity:.5}a{color:inherit}"
+    "h1{font-size:1.25rem}"
 )
 
 
@@ -189,17 +173,13 @@ def _document(body_attrs: str, content: str, script: bool) -> str:
             f"<style>{STYLE}</style></head><body{body_attrs}>{content}{tail}</body></html>")
 
 
-def render_confirm(email: str, name: str, nonce: str) -> str:
-    """The confirm page: who is signed in, the device name and Allow / Cancel. It holds the nonce and never a payload."""
+def render_signin(nonce: str) -> str:
+    """The sign-in page: only "Signing you in..." and the nonce its script posts at once. Never a payload, email or name."""
     content = (
-        "<h1>Allow this phone to sync with My-AI?</h1>"
-        f"<p>Signed in as <strong>{escape(email)}</strong></p>"
-        f"<p>Device name: <strong>{escape(name)}</strong></p>"
-        f"<div class=\"row\"><button id=\"allow\" type=\"button\" data-nonce=\"{escape(nonce)}\">Allow</button>"
-        f"<a id=\"cancel\" href=\"{CANCEL_HREF}\">Cancel</a></div>"
-        "<noscript><p>This page needs JavaScript. Close it to cancel.</p></noscript>"
+        "<h1>Signing you in\u2026</h1>"
+        "<noscript><p>This page needs JavaScript.</p></noscript>"
     )
-    return _document("", content, script=True)
+    return _document(f" data-nonce=\"{escape(nonce)}\"", content, script=True)
 
 
 def render_error(code: str) -> str:

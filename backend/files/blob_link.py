@@ -35,7 +35,7 @@ def add_sha256(attachments: Optional[List[dict]], chat_id: str) -> Optional[List
     """
     Return a copy of `attachments` where each entry whose `file_id` is a file of `chat_id` carries its `sha256`.
 
-    The file's bytes are stored for the current user (see `backend.sync.blobs`) so a paired device can fetch them by
+    The file's bytes are stored for the current user (see `backend.sync.blobs`) so a signed-in device can fetch them by
     hash. An entry for another chat's or an unknown file, for a file over `SYNC_BLOB_MAX_BYTES`, or whose link
     fails is returned unchanged; a failure is logged as `sync_blob_link_error` and never raised, because a chat turn
     must not fail for a sync convenience.

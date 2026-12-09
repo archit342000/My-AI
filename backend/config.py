@@ -37,8 +37,8 @@ PROVIDER_KEY_SECRET_MIN_LENGTH = 32
 
 AUTH_PROVIDERS = ("cloudflare_access", "static")
 
-# Phone pairing (docs/sync-device.md). The pairing payload carries the public base URL and the Cloudflare Access
-# service token; with any of the three empty `POST /api/devices` answers 503 pairing_not_configured. The secret is
+# Phone sign-in (docs/sync-device.md). The sign-in payload carries the public base URL and the Cloudflare Access
+# service token; with any of the three empty the sign-in page and enrol answer 503 signin_not_configured. The secret is
 # read like any secret and is never logged.
 PUBLIC_BASE_URL = get_secret("PUBLIC_BASE_URL", "").strip().rstrip("/")
 SYNC_ACCESS_CLIENT_ID = get_secret("SYNC_ACCESS_CLIENT_ID", "").strip()
@@ -48,7 +48,7 @@ DEVICE_ACCESS_CLAIM = get_secret("DEVICE_ACCESS_CLAIM", "").strip() or "common_n
 # Failed device authentications per minute, per verified service token (and one shared key before it is verified).
 RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE = int(os.getenv("RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE", "10"))
 # Email sign-in enrolment (docs/sync-device.md): requests per minute per user on `/device-signin` and
-# `POST /api/devices/enroll` (zero or less is unlimited), how long the one-time nonce on the confirm page lives, and
+# `POST /api/devices/enroll` (zero or less is unlimited), how long the one-time nonce on the sign-in page lives, and
 # how many unused nonces are kept (at least 1; the oldest is dropped past it).
 RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE = int(os.getenv("RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE", "10"))
 DEVICE_SIGNIN_NONCE_TTL_SECONDS = int(os.getenv("DEVICE_SIGNIN_NONCE_TTL_SECONDS", "300"))

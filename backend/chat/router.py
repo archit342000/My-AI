@@ -560,7 +560,7 @@ def chat_completions():
                     {k: f[k] for k in ('file_id', 'name', 'size', 'mime_type') if k in f}
                     for f in files if isinstance(f, dict)
                 ] or None
-            # Let a paired device fetch the files by hash (`sha256` on each entry); a failed link is logged, not raised.
+            # Let a signed-in device fetch the files by hash (`sha256` on each entry); a failed link is logged, not raised.
             attachments = add_sha256(attachments, chat_id)
 
             msg_id = db.add_message(

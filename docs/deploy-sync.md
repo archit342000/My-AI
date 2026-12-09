@@ -12,7 +12,7 @@ Run commands from the repository root on the host.
   `MYAI_REAL_DB_COPY=$T/chats-copy.db venv/bin/python -m pytest backend/database/tests/test_sync_migration.py`
   (it copies the file again and never opens the live one). Then `rm -rf "$T"`: the copy holds your chats.
 - [ ] **Secret `secrets/SYNC_ACCESS_CLIENT_SECRET`:** create it only if the file does not exist (the Client Secret of the service token,
-  `docs/cloudflare-access.md` part 3). Never overwrite an existing one except in the rotation of part 6. Compose refuses to start without the file (an empty file starts, and pairing answers `503`).
+  `docs/cloudflare-access.md` part 3). Never overwrite an existing one except in the rotation of part 6. Compose refuses to start without the file (an empty file starts, and sign-in answers `503`).
 - [ ] **Secret `secrets/PROVIDER_KEY_SECRET`** (only with the model gateway release, MA-128; the compose file of the sync release does not
   reference it): create it only if absent and never overwrite it, because it encrypts stored provider keys. Skip it for a sync-only release.
 - [ ] **Settings** `PUBLIC_BASE_URL`, `SYNC_ACCESS_CLIENT_ID` and, once part 4 of the guide has confirmed it, `DEVICE_ACCESS_CLAIM`
@@ -30,13 +30,13 @@ Run commands from the repository root on the host.
 ## Smoke test
 
 - [ ] Log in with the browser and open a chat.
-- [ ] Settings, Devices, Pair a device named `smoke-test`; from the Payload section copy `device.token` (a failure here is
-  `503 pairing_not_configured`: a setting or the secret is missing).
+- [ ] In the logged-in browser open `/device-signin?name=smoke-test`: the address bar ends at `/device-signin/done#<payload>`; base64url-decode the
+  fragment and copy `device.token` (a failure here is `#error=signin_not_configured`: a setting or the secret is missing). Sign the device out afterwards in Settings.
 - [ ] With the two `CF-Access-Client-*` headers (id from `SYNC_ACCESS_CLIENT_ID`, secret read from its file into a header file as in `docs/cloudflare-access.md` part 4) and
   `Authorization: Bearer <device.token>` against `https://<host>`: `GET /api/me` returns the account's user with role `user`;
   `GET /api/sync/pull` returns `200` with `changes` and `next_cursor`; `PUT /api/sync/blobs/<sha256>` answers `201` (`200` on a repeat) and `GET` returns the same bytes. The hash must be the body's sha256:
   `printf smoke > f; H=$(sha256sum f | cut -d' ' -f1)`, then `curl -X PUT --data-binary @f ... https://<host>/api/sync/blobs/$H`.
-- [ ] Revoke `smoke-test` in the web UI; the next request with its token answers `403` with `device_revoked`. The revoked row and the blob stay
+- [ ] Sign out `smoke-test` in Settings, Signed-in devices; the next request with its token answers `403` with `device_revoked`. The revoked row and the blob stay
   (there is no cleanup route in v1).
 - [ ] `docker compose -f docker/docker-compose.yml exec app ip route` shows no default route via `10.250.0.1` (`docs/standards/security.md`).
 
@@ -50,10 +50,10 @@ Decide by the release you go back to. Both start from the stopped app and the wh
 3. [ ] Phones can no longer sync. Remove the Service Auth rule in Cloudflare (write down its token list first) or leave it: nothing behind it answers sync routes.
 
 **B. Restore onto the sync release** (data damaged, no downgrade):
-1. [ ] Before stopping, write down the full device list (Settings, Devices): each name and whether it is revoked.
+1. [ ] Before stopping, write down the full device list (Settings, Signed-in devices): each name and whether it is signed out.
 2. [ ] Remove the Service Auth rule in Cloudflare (token list written down) so no phone reaches the app while you work.
 3. [ ] Stop the app, restore the whole `DATA_DIR`, start the same release.
-4. [ ] Compare with the restored list: revoke each written-down device that is revoked in your list but active again; pair again each written-down device that is missing.
-5. [ ] Re-add the Service Auth rule. A phone whose device survived the restore gets `409 cursor_invalid` and resyncs by itself; a phone paired after the backup gets `401` until it is paired again (`docs/data.md`, Backup and restore).
+4. [ ] Compare with the restored list: sign out each written-down device that is signed out in your list but active again; sign in again on each phone whose device is missing.
+5. [ ] Re-add the Service Auth rule. A phone whose device survived the restore gets `409 cursor_invalid` and resyncs by itself; a phone signed in after the backup gets `401` until it signs in again (`docs/data.md`, Backup and restore).
 
 The SQL statements for undoing the migration in place, and what they cost, are in `docs/data.md`, Sync migration and rollback.

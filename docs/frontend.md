@@ -148,15 +148,14 @@ recovers. A chat whose stop was answered a moment ago (or that has a stopped row
 
 Settings is a full-screen page (`features/settings/SettingsPage.tsx`; the navigation and Files panels step aside while it is open), opened with `?settings=<part>` on whatever page is
 underneath, so the chat stays mounted and its own settings are not reset (`/settings[/:section]` redirects there). Parts: Chat, Models, Providers,
-Personas, Skills, Memory, Devices, Agents, System. A change saves by itself and the header's light says "Saved" (`lib/save-light.ts`); only list
+Personas, Skills, Memory, Signed-in devices, Agents, System. A change saves by itself and the header's light says "Saved" (`lib/save-light.ts`); only list
 items (personas, skills, memory, agents) and the GitHub token have a Save button. Outside a chat the Chat part edits the store's `defaults`
 (`setDefaults`), so the next new chat starts from them; in an open chat it edits that chat's values. "Delete all chats" (any user, behind a
 confirmation) stops a turn that is generating, deletes the caller's chats, discards a temporary chat and returns to the empty home page. The
 GitHub token is write-only: sent once, never read back, shown only as "Configured" or "Not configured". Memory has a text search, a tag
 filter and a sort; skills have a text search (client-side, `lib/list-filter.ts`).
-Devices (`sections/DevicesSection.tsx`) lists the caller's phones ("Paired" or "Added by sign-in") with Revoke (after a confirmation) and opens `PairDeviceDialog`. The pairing
-result lives only in the create mutation (`useCreateDevice`: `gcTime: 0`, `reset()` on close; closing is refused while it runs); the secret rules are in
-`docs/standards/security.md`. The QR is drawn by `lib/qr.ts` (`qrcode-generator` gives the squares, one SVG path, no `innerHTML`). A forked chat's header links to its
+Signed-in devices (`sections/DevicesSection.tsx`, section id `devices`) lists the caller's phones ("Signed in <date>", last used) with Sign out (after a confirmation); a phone signs in
+on the phone itself, so the page has no add action and holds no secret (`docs/standards/security.md`). A forked chat's header links to its
 original (`features/chat/ForkOrigin.tsx`): `GET /api/chats/<id>` returns `forked_from_id`, the original's chat id, because `forked_from` is a sync uuid.
 Providers (admin) adds and edits providers, enables or disables them and their models, sets or removes a key, tests, refreshes models and edits each model's window and capabilities; a key is
 write-only: held only in the form's state and sent in the key request. Every write to an existing provider goes through `useProviderWrite`, which holds the provider until the

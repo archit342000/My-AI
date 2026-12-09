@@ -8,6 +8,7 @@ from backend.database.uuid7 import new_uuid7
 logger = logging.getLogger(__name__)
 
 _PUBLIC_COLUMNS = "id, name, created_at, last_seen_at, revoked_at, via"
+# `pairing` marks rows created before email-only sign-in: it is only read, never written by the app.
 DEVICE_VIA = ("pairing", "signin")
 LAST_SEEN_THROTTLE_MS = 60_000
 
@@ -18,17 +19,17 @@ def _row_to_device(row) -> dict:
 
 class DeviceOpsMixin:
     """
-    Mixin providing operations for the devices table (paired phones; see `docs/sync-device.md`).
+    Mixin providing operations for the devices table (signed-in phones; see `docs/sync-device.md`).
 
     Only the sha256 of a device token is stored. Times are epoch milliseconds. Nothing is cached, so a revocation is
     seen by the next read.
     """
 
-    def create_device(self, user_id: str, name: str, token_hash: str, via: str = "pairing") -> dict:
+    def create_device(self, user_id: str, name: str, token_hash: str, via: str = "signin") -> dict:
         """
         Store a new device for `user_id`; returns its public row. Raises sqlite3.IntegrityError for a duplicate hash.
 
-        `via` records how the device was added (`pairing` for the QR dialog, `signin` for email sign-in) and raises
+        `via` records how the device was added (`signin` for email sign-in; `pairing` only for rows that predate it) and raises
         ValueError for any other value.
         """
         if via not in DEVICE_VIA:

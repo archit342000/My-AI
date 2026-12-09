@@ -33,7 +33,7 @@ test('Settings is a page with Back, not a pop-up, and System opens the same page
     'Personas',
     'Skills',
     'Memory',
-    'Devices',
+    'Signed-in devices',
     'Agents',
     'System',
   ]);
