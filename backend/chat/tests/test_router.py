@@ -1,12 +1,16 @@
 import json
+import uuid
 import threading
 import pytest
 from unittest.mock import patch, MagicMock
 from flask import Flask
 
+from backend.database.wrapper.tests.sync_helpers import migrated_db, query
 from backend.chat.router import chat_bp, openai_bp, personas_bp, skills_bp
 from backend.chat.message_edit import NOTE_MARKER
 from backend.task_manager.manager import TaskManager
+from backend.database.sync_log import ChatDeleted, DuplicateMessageUuid
+from backend.database.uuid7 import new_uuid7
 
 USER_ROW = {"id": 1, "role": "user", "content": "old"}
 
@@ -29,6 +33,13 @@ def owned_by_user_a(owner_db):
 @pytest.fixture
 def client(app):
     return app.test_client()
+
+@pytest.fixture(autouse=True)
+def no_blob_link():
+    """Linking web files to sync blobs is covered in backend/files/tests/test_blob_link.py; tests here opt in."""
+    with patch('backend.chat.router.add_sha256', side_effect=lambda attachments, chat_id: attachments):
+        yield
+
 
 @pytest.fixture(autouse=True)
 def no_expiry_sweep():
@@ -461,6 +472,15 @@ def test_resume_chat(mock_chat_handler_class, mock_db, client):
         model="last-asst-model"
     )
 
+    # No model anywhere: nothing is invented, the handler gets None (its turn check then reports it)
+    mock_db.get_chat.return_value = None
+    mock_db.get_last_assistant_message.return_value = None
+    mock_handler.initiate_chat.reset_mock()
+    mock_handler.initiate_chat.return_value = mock_initiate_chat()
+    response = client.post('/api/chats/chat1/resume', json={})
+    assert response.status_code == 200
+    assert mock_handler.initiate_chat.call_args.kwargs["model"] is None
+
     # Resume regenerates from the stored last user message (its attachments included)
     # and never adds a user row, which is what Retry relies on.
     stored = {"id": 7, "role": "user", "content": "see file",
@@ -778,6 +798,61 @@ def test_chat_completions_without_images(mock_log_event, mock_chat_handler_class
     assert NOTE_MARKER in content  # the edit helper finds the note by this prefix
     assert "test.pdf" in content
     assert called_kwargs.get('attachments') == [{"file_id": "doc1", "name": "test.pdf", "mime_type": "application/pdf"}]
+
+
+def _send_with_file(client, mock_db, mock_chat_handler_class):
+    mock_db.get_file.return_value = {'id': 'doc1', 'chat_id': 'chat1', 'stored_filename': 's1', 'mime_type': 'text/plain'}
+    mock_db.add_message.return_value = 1
+    mock_db.get_chat.return_value = {'title': 'Existing Chat'}
+
+    async def mock_initiate_chat(**kwargs):
+        yield "data: ok\n\n"
+    mock_chat_handler_class.return_value.initiate_chat.return_value = mock_initiate_chat()
+    return client.post('/v1/chat/completions', json={
+        "chatId": "chat1",
+        "messages": [{"role": "user", "content": "Just text"}],
+        "uploadedFiles": [{"file_id": "doc1", "name": "a.txt", "mime_type": "text/plain"}],
+    })
+
+
+@patch('backend.chat.router.db')
+@patch('backend.chat.router.get_file_manager')
+@patch('backend.chat.router.ChatHandler')
+@patch('backend.chat.router.log_event')
+def test_chat_completions_stores_sha256_on_attachments(mock_log_event, mock_chat_handler_class, mock_get_file_manager,
+                                                       mock_db, client):
+    def link(attachments, chat_id):
+        assert chat_id == 'chat1'
+        return [{**a, "sha256": "ab" * 32} for a in attachments]
+
+    with patch('backend.chat.router.add_sha256', side_effect=link):
+        response = _send_with_file(client, mock_db, mock_chat_handler_class)
+    assert response.status_code == 200
+    assert mock_db.add_message.call_args.kwargs['attachments'] == [
+        {"file_id": "doc1", "name": "a.txt", "mime_type": "text/plain", "sha256": "ab" * 32}]
+    # The raw files list stored in the collection is left untouched
+    assert 'sha256' not in mock_db.add_collection.call_args.kwargs['items'][0]
+
+
+@patch('backend.chat.router.db')
+@patch('backend.chat.router.get_file_manager')
+@patch('backend.chat.router.ChatHandler')
+@patch('backend.chat.router.log_event')
+def test_chat_completions_turn_starts_when_linking_fails(mock_log_event, mock_chat_handler_class,
+                                                         mock_get_file_manager, mock_db, client, user_a):
+    from backend.auth.context import user_context
+    from backend.files import blob_link
+    with patch('backend.chat.router.add_sha256', blob_link.add_sha256), \
+         patch('backend.files.blob_link.db', mock_db), \
+         patch('backend.files.blob_link.blobs.store_blob', side_effect=OSError("disk full")), \
+         patch('backend.files.blob_link.os.path.getsize', return_value=3), \
+         patch('backend.files.blob_link.log_event') as link_log, \
+         user_context(user_a):
+        response = _send_with_file(client, mock_db, mock_chat_handler_class)
+    assert response.status_code == 200
+    assert mock_db.add_message.call_args.kwargs['attachments'] == [
+        {"file_id": "doc1", "name": "a.txt", "mime_type": "text/plain"}]
+    assert link_log.call_args.args[0] == "sync_blob_link_error"
 
 
 @patch('backend.chat.router.db')
@@ -1749,6 +1824,29 @@ def test_an_unsaved_temporary_chat_is_still_served_to_its_owner(client):
         assert client.get('/api/chats/tmp1').status_code == 200
 
 
+def test_get_chat_carries_forked_from_and_the_rest_id_of_the_original_against_a_real_database(client, user_a):
+    from backend.database.db_layer import make_connection
+    with migrated_db() as real, patch('backend.chat.router.db', real), patch('backend.chat.handler.db', real), \
+            patch('backend.auth.ownership.db', real):
+        real.save_chat("orig", "Original", 1.0, enable_thinking=1, user_id=user_a["id"])
+        real.save_chat("fork", "Fork", 2.0, enable_thinking=1, user_id=user_a["id"])
+        original_uuid = query("SELECT uuid FROM chats WHERE id = 'orig'")[0]["uuid"]
+        assert original_uuid != "orig"
+        # No db method sets `forked_from` (only the sync push creates forks): make the fork the way that path would.
+        conn = make_connection()
+        try:
+            conn.execute("UPDATE chats SET forked_from = ? WHERE id = 'fork'", (original_uuid,))
+            conn.commit()
+        finally:
+            conn.close()
+        body = client.get('/api/chats/fork').json
+        assert body["forked_from"] == original_uuid and body["forked_from_id"] == "orig"
+        assert client.get('/api/chats/orig').json["forked_from_id"] is None
+        real.delete_chat("orig")
+        body = client.get('/api/chats/fork').json
+        assert body["forked_from"] == original_uuid and body["forked_from_id"] is None
+
+
 def test_a_rag_setup_failure_keeps_the_chat_instead_of_orphaning_its_files(client):
     with patch('backend.chat.router.db') as mock_db, patch('backend.models.get_embedding_model', side_effect=RuntimeError("model down")), \
          patch('backend.rag.RAGProvider'), patch('backend.files.manager.FileManager'), patch('backend.chat.router.task_manager') as tm, \
@@ -1785,3 +1883,127 @@ def test_a_failing_chat_route_logs_the_detail_under_its_own_event(client, name, 
             response = client.get('/api/chats/chat1')
     assert response.status_code == 500 and "secret" not in response.get_data(as_text=True)
     assert any(c.args[0] == name and secret in c.args[1]["error"] for c in events.call_args_list)
+
+
+# ---------------------------------------------------------------------------
+# Client-made user message uuid (MA-119, docs/sync.md "Ids" and "Errors")
+# ---------------------------------------------------------------------------
+
+
+def _uuid_body(**message):
+    return {"chatId": "chat1", "model": "m", "messages": [{"role": "user", "content": "hi", **message}]}
+
+
+def _ok_stream(mock_handler_class):
+    async def initiate_chat(**kwargs):
+        yield "data: ok\n\n"
+    mock_handler_class.return_value.initiate_chat.side_effect = lambda **kw: initiate_chat()
+
+
+@patch('backend.chat.router.ChatHandler')
+@patch('backend.chat.router.db')
+def test_completions_passes_a_valid_client_uuid_to_the_stored_user_message(mock_db, mock_handler, client):
+    _ok_stream(mock_handler)
+    mock_db.add_message.return_value = 1
+    mock_db.message_uuid_exists.return_value = False
+    given = new_uuid7()
+    assert client.post('/v1/chat/completions', json=_uuid_body(uuid=given)).status_code == 200
+    assert mock_db.add_message.call_args.kwargs["uuid"] == given
+    mock_db.message_uuid_exists.assert_called_once_with(given)
+
+
+@patch('backend.chat.router.ChatHandler')
+@patch('backend.chat.router.db')
+def test_completions_without_a_uuid_lets_the_server_make_one(mock_db, mock_handler, client):
+    _ok_stream(mock_handler)
+    mock_db.add_message.return_value = 1
+    assert client.post('/v1/chat/completions', json=_uuid_body()).status_code == 200
+    assert mock_db.add_message.call_args.kwargs["uuid"] is None
+    mock_db.message_uuid_exists.assert_not_called()
+
+
+@pytest.mark.parametrize("last_model,engine", [("server-model", "my_ai"), (None, None)])
+@patch('backend.chat.router.db')
+def test_saving_a_chat_with_a_web_picked_model_marks_it_my_ai(mock_db, last_model, engine, client):
+    mock_db.get_chat.return_value = None
+    mock_db.get_chat_file_systems.return_value = []
+    body = {"chat_id": "chat1", "title": "t", **({"last_model": last_model} if last_model else {})}
+    assert client.post('/api/chats/save', json=body).status_code == 200
+    assert mock_db.save_chat.call_args.kwargs["model_engine"] == engine
+
+
+@patch('backend.chat.router.ChatHandler')
+@patch('backend.chat.router.db')
+def test_a_uuid_on_a_non_user_last_message_is_ignored(mock_db, mock_handler, client):
+    _ok_stream(mock_handler)
+    body = {"chatId": "chat1", "model": "m", "messages": [{"role": "assistant", "content": "x", "uuid": "bad"}]}
+    assert client.post('/v1/chat/completions', json=body).status_code == 200
+    mock_db.message_uuid_exists.assert_not_called()
+
+
+@patch('backend.chat.router.task_manager')
+@patch('backend.chat.router.db')
+def test_completions_answers_409_duplicate_message_before_anything_is_claimed_or_written(mock_db, mock_tm, client, owned_by_user_a):
+    mock_db.message_uuid_exists.return_value = True
+    response = client.post('/v1/chat/completions', json=_uuid_body(uuid=new_uuid7()))
+    assert response.status_code == 409 and response.json["code"] == "duplicate_message" and response.json["error"]
+    owned_by_user_a.ensure_chat_exists.assert_not_called()
+    mock_tm.claim_turn.assert_not_called()
+    mock_db.add_message.assert_not_called()
+
+
+@pytest.mark.parametrize("bad", [str(uuid.uuid4()), 123, None, "", new_uuid7().upper(), ["x"]])
+@patch('backend.chat.router.task_manager')
+@patch('backend.chat.router.db')
+def test_completions_answers_400_invalid_uuid_and_writes_nothing(mock_db, mock_tm, bad, client, owned_by_user_a):
+    response = client.post('/v1/chat/completions', json=_uuid_body(uuid=bad))
+    assert response.status_code == 400 and response.json["code"] == "invalid_uuid"
+    owned_by_user_a.ensure_chat_exists.assert_not_called()
+    mock_tm.claim_turn.assert_not_called()
+    mock_db.add_message.assert_not_called()
+
+
+@patch('backend.chat.router.task_manager')
+@patch('backend.chat.router.db')
+def test_a_uuid_taken_between_the_check_and_the_insert_is_409_and_releases_the_claim(mock_db, mock_tm, client):
+    mock_tm.claim_turn.return_value = True
+    mock_db.message_uuid_exists.return_value = False
+    mock_db.add_message.side_effect = DuplicateMessageUuid("x")
+    response = client.post('/v1/chat/completions', json=_uuid_body(uuid=new_uuid7()))
+    assert response.status_code == 409 and response.json["code"] == "duplicate_message"
+    mock_tm.release_turn_claim.assert_called_once_with("chat1")
+
+
+@patch('backend.chat.router.task_manager')
+@patch('backend.chat.router.db')
+def test_a_chat_deleted_between_the_claim_and_the_insert_is_404(mock_db, mock_tm, client):
+    mock_tm.claim_turn.return_value = True
+    mock_db.add_message.side_effect = ChatDeleted("chat chat1 is deleted")
+    response = client.post('/v1/chat/completions', json=_uuid_body())
+    assert response.status_code == 404
+    mock_tm.release_turn_claim.assert_called_once_with("chat1")
+
+
+def test_the_same_uuid_twice_makes_one_message_against_a_real_database(app, login_as, user_a):
+    with migrated_db() as real, patch('backend.chat.router.db', real), patch('backend.auth.ownership.db', real), \
+            patch('backend.chat.router.ChatHandler') as handler, \
+            patch('backend.chat.router.task_manager.claim_turn', return_value=True), \
+            patch('backend.chat.router.task_manager.release_turn_claim'):
+        _ok_stream(handler)
+        given = new_uuid7()
+        body = {"chatId": "fresh", "model": "m", "messages": [{"role": "user", "content": "once", "uuid": given}]}
+        first = app.test_client().post('/v1/chat/completions', json=body)
+        assert first.status_code == 200
+        first.close()
+        second = app.test_client().post('/v1/chat/completions', json=body)
+        assert second.status_code == 409 and second.json["code"] == "duplicate_message"
+        assert [(m["uuid"], m["content"]) for m in query("SELECT uuid, content FROM messages")] == [(given, "once")]
+        assert query("SELECT COUNT(*) AS n FROM chats")[0]["n"] == 1
+        # a client uuid is idempotent across chats too: another chat id with the same uuid is refused, nothing created
+        other = app.test_client().post('/v1/chat/completions', json={**body, "chatId": "other"})
+        assert other.status_code == 409 and query("SELECT COUNT(*) AS n FROM chats")[0]["n"] == 1
+        # a deleted chat's id is never reused: the turn is a 404 and nothing is written
+        real.delete_chat("fresh")
+        gone = app.test_client().post('/v1/chat/completions', json={**body, "messages": [{"role": "user", "content": "x"}]})
+        assert gone.status_code == 404
+        assert [m["content"] for m in query("SELECT content FROM messages WHERE deleted_at IS NULL")] == []

@@ -37,3 +37,5 @@ How to add a tool the model can call, or a new external service. Component detai
    with an API key in Docker secrets and resource limits if it runs untrusted work (`docs/standards/docker.md`).
 3. A client in `backend/mcp_client.py` and tools that call it. Timeouts use `TIMEOUT_MCP_TOOL_CALL`.
 4. Document the boundary in `docs/architecture.md`.
+
+User-registered MCP server definitions (`docs/user-data.md`) are stored metadata only: server turns never connect to them. A later use must add an allow-list for `command` and the SSRF check for `url`.

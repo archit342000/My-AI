@@ -1,0 +1,117 @@
+{
+  "description": "Two calls, one answered: the missing result is an error result placed first.",
+  "request": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 500,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Do both"
+      },
+      {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {
+            "id": "i1",
+            "type": "function",
+            "function": {
+              "name": "run",
+              "arguments": "{\"n\":1}"
+            }
+          },
+          {
+            "id": "i2",
+            "type": "function",
+            "function": {
+              "name": "run",
+              "arguments": "{\"n\":2}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "i1",
+        "name": "run",
+        "content": "done"
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "run"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 500,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Do both"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "i1",
+            "name": "run",
+            "input": {
+              "n": 1
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "i2",
+            "name": "run",
+            "input": {
+              "n": 2
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "i2",
+            "is_error": true,
+            "content": "No result was recorded for this tool call."
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "i1",
+            "content": "done"
+          }
+        ]
+      }
+    ],
+    "thinking": {
+      "type": "adaptive",
+      "display": "summarized"
+    },
+    "tools": [
+      {
+        "name": "run",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    ],
+    "tool_choice": {
+      "type": "auto"
+    }
+  }
+}

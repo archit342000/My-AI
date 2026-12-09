@@ -1,0 +1,8 @@
+{
+ "lines": [],
+ "raises": {
+  "message": "Claude: the conversation is too long for this model.",
+  "retryable": false,
+  "detail": "stop_reason=model_context_window_exceeded"
+ }
+}

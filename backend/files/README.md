@@ -9,6 +9,7 @@
 | File | Purpose | Key Symbols/Exports |
 | :--- | :--- | :--- |
 | `__init__.py` | Package entry point and export aggregator. | `FileManager`, `PDFExtractor` |
+| `blob_link.py` | At send time, copies each web-uploaded attachment of the chat into the owner's sync blob store and adds its `sha256` to the message attachment entry; a failed link is logged (`sync_blob_link_error`), never raised. | `add_sha256` |
 | `manager.py` | Core file operations, storage management, and RAG integration. | `FileManager`, `FileMetadata` |
 | `pdf_extractor.py` | Specialized PDF text extraction with OCR fallback. | `PDFExtractor` |
 | `router.py` | API endpoints for uploading, deleting, and managing files. Upload claims the chat for the caller; list checks the chat owner and get, status and delete check the file's chat owner (another user's is a 404). | `files_bp` |

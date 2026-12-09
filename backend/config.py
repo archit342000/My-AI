@@ -1,4 +1,5 @@
 import os
+from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -27,7 +28,26 @@ ADMIN_EMAIL = get_secret("ADMIN_EMAIL", "").strip().lower()
 # Email used by the static provider; defaults to the admin.
 AUTH_STATIC_EMAIL = get_secret("AUTH_STATIC_EMAIL", "").strip().lower() or ADMIN_EMAIL
 
+# Secret that encrypts model-provider API keys at rest (backend/providers/crypto.py). It must be at least
+# PROVIDER_KEY_SECRET_MIN_LENGTH characters (the length is checked, not the strength: generate it with
+# `openssl rand -base64 32`), is checked when a key is stored or read (so the Python process starts without it while no key
+# is stored; Docker Compose still needs the secret file to exist) and must be backed up separately from DATA_DIR.
+PROVIDER_KEY_SECRET = get_secret("PROVIDER_KEY_SECRET", "").strip()
+PROVIDER_KEY_SECRET_MIN_LENGTH = 32
+
 AUTH_PROVIDERS = ("cloudflare_access", "static")
+
+# Phone pairing (docs/sync-device.md). The pairing payload carries the public base URL and the Cloudflare Access
+# service token; with any of the three empty `POST /api/devices` answers 503 pairing_not_configured. The secret is
+# read like any secret and is never logged.
+PUBLIC_BASE_URL = get_secret("PUBLIC_BASE_URL", "").strip().rstrip("/")
+SYNC_ACCESS_CLIENT_ID = get_secret("SYNC_ACCESS_CLIENT_ID", "").strip()
+SYNC_ACCESS_CLIENT_SECRET = get_secret("SYNC_ACCESS_CLIENT_SECRET", "").strip()
+# The claim of the Access service-token JWT that identifies the service token (empty falls back to the default).
+DEVICE_ACCESS_CLAIM = get_secret("DEVICE_ACCESS_CLAIM", "").strip() or "common_name"
+# Failed device authentications per minute, per verified service token (and one shared key before it is verified).
+RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE = int(os.getenv("RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE", "10"))
+_LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 
 def validate_auth_config():
@@ -45,6 +65,30 @@ def validate_auth_config():
             raise ValueError("CF_ACCESS_AUD is required when AUTH_PROVIDER=cloudflare_access")
     elif not AUTH_STATIC_EMAIL:
         raise ValueError("AUTH_STATIC_EMAIL is required when AUTH_PROVIDER=static")
+    if any(ch.isspace() for ch in DEVICE_ACCESS_CLAIM):
+        raise ValueError("DEVICE_ACCESS_CLAIM must be a single claim name without spaces")
+    if PUBLIC_BASE_URL:
+        _validate_public_base_url(PUBLIC_BASE_URL)
+
+
+def _validate_public_base_url(url: str) -> None:
+    """Raise ValueError unless `url` is an origin: https://host[:port], or http:// for a local host only."""
+    message = "PUBLIC_BASE_URL must be an origin such as https://my-ai.example.com (no path, query or spaces)"
+    if any(ch.isspace() for ch in url):
+        raise ValueError(message)
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+        parts.port  # a bad port raises ValueError
+    except ValueError:
+        raise ValueError(message) from None
+    if parts.path or parts.query or parts.fragment or parts.username or parts.password or not host:
+        raise ValueError(message)
+    if parts.scheme == "https":
+        return
+    if parts.scheme == "http" and host in _LOCAL_HOSTS:
+        return
+    raise ValueError("PUBLIC_BASE_URL must use https (http is allowed only for localhost)")
 
 # Which UI Flask serves at "/": "react" (frontend/dist/, default) or "legacy" (static/).
 # The legacy UI stays reachable at /legacy/ in both modes.
@@ -69,12 +113,41 @@ RATE_LIMIT_EXEMPT_ADMIN = os.getenv("RATE_LIMIT_EXEMPT_ADMIN", "True").lower() =
 # A temporary chat that nobody saved or discarded is removed once it is this old (seconds since its last turn), on its owner's next
 # chat-list request. Zero or less makes every idle unsaved temporary chat eligible at the next listing.
 TEMPORARY_CHAT_TTL_SECONDS = int(os.getenv("TEMPORARY_CHAT_TTL_SECONDS", 86400))
+# Sync pull (`docs/sync.md`, "Pull"): rows per page when the client sends no `limit`, and the largest `limit` served (larger is clamped).
+SYNC_PULL_DEFAULT_LIMIT = int(os.getenv("SYNC_PULL_DEFAULT_LIMIT", "200"))
+SYNC_PULL_MAX_LIMIT = int(os.getenv("SYNC_PULL_MAX_LIMIT", "500"))
+# Sync push (`docs/sync.md`, "Push" and "Limits"): body bytes, chat blocks, messages and entity items per push, bytes of one message
+# text field or chat meta string, days a `push_id` is remembered for replay, and how far ahead of server time a device's `at` is believed (milliseconds).
+SYNC_PUSH_MAX_BODY_BYTES = int(os.getenv("SYNC_PUSH_MAX_BODY_BYTES", str(8 * 1024 * 1024)))
+SYNC_PUSH_MAX_CHATS = int(os.getenv("SYNC_PUSH_MAX_CHATS", "100"))
+SYNC_PUSH_MAX_MESSAGES = int(os.getenv("SYNC_PUSH_MAX_MESSAGES", "500"))
+SYNC_PUSH_MAX_ENTITIES = int(os.getenv("SYNC_PUSH_MAX_ENTITIES", "500"))
+SYNC_MESSAGE_MAX_BYTES = int(os.getenv("SYNC_MESSAGE_MAX_BYTES", str(1024 * 1024)))
+SYNC_PUSH_RETENTION_DAYS = int(os.getenv("SYNC_PUSH_RETENTION_DAYS", "30"))
+SYNC_CLOCK_SKEW_MS = int(os.getenv("SYNC_CLOCK_SKEW_MS", str(5 * 60 * 1000)))
+# Per-user settings and MCP server definitions (`docs/user-data.md`): bytes of one setting value (serialised JSON), and live settings
+# and definitions one user may hold (a write over a cap is refused, an update or a delete still works).
+USER_SETTING_VALUE_MAX_BYTES = int(os.getenv("USER_SETTING_VALUE_MAX_BYTES", "65536"))
+USER_SETTINGS_MAX = int(os.getenv("USER_SETTINGS_MAX", "500"))
+USER_MCP_SERVERS_MAX = int(os.getenv("USER_MCP_SERVERS_MAX", "50"))
+# Skills, personas and memories pushed by a device (`docs/sync-content.md`): characters of a `name` or `tag`, bytes of a `description`,
+# `instructions` or `content`. The web routes keep their own checks; a pushed value over a limit is `rejected` `field_too_large`.
+USER_CONTENT_NAME_MAX_CHARS = int(os.getenv("USER_CONTENT_NAME_MAX_CHARS", "200"))
+USER_CONTENT_TEXT_MAX_BYTES = int(os.getenv("USER_CONTENT_TEXT_MAX_BYTES", "262144"))
 CHROMA_PATH = get_secret("CHROMA_PATH", os.path.abspath(os.path.join(DATA_DIR, "chroma_db")))
 
 # Ensure persistence directories exist
 os.makedirs(CHROMA_PATH, exist_ok=True)
 os.makedirs(os.path.join(DATA_DIR, "logs", "general"), exist_ok=True)
 os.makedirs(os.path.join(DATA_DIR, "tasks"), exist_ok=True)
+
+# =============================================================================
+# ANTHROPIC PROVIDER (request translation defaults)
+# ANTHROPIC_DEFAULT_MAX_TOKENS: max_tokens sent when a request does not set one (the Messages API requires it).
+# ANTHROPIC_DEFAULT_THINKING_BUDGET: thinking budget for older Claude models that still take budget_tokens.
+# =============================================================================
+ANTHROPIC_DEFAULT_MAX_TOKENS = int(os.getenv("ANTHROPIC_DEFAULT_MAX_TOKENS", 32000))
+ANTHROPIC_DEFAULT_THINKING_BUDGET = int(os.getenv("ANTHROPIC_DEFAULT_THINKING_BUDGET", 8000))
 
 # =============================================================================
 # SEARCH (Tavily API)
@@ -90,6 +163,7 @@ MAX_SEARCH_RESULTS = 5
 # =============================================================================
 TIMEOUT_LLM_ASYNC = None           # Parallel AI generation tasks
 TIMEOUT_EMBEDDING = int(os.getenv("TIMEOUT_EMBEDDING", 1800))       # Max seconds for an embedding request
+MODEL_LIST_LIVE_TIMEOUT_SECONDS = 5  # Max seconds GET /api/models waits for the inference proxy's live model status
 INFERENCE_PARALLELISM = int(os.getenv("INFERENCE_PARALLELISM", 1)) # Max concurrent LLM requests
 TIMEOUT_TAVILY_SEARCH_ASYNC = 60   # Async search
 TIMEOUT_MCP_TOOL_CALL = int(os.getenv("TIMEOUT_MCP_TOOL_CALL", 300))    # Max seconds for any MCP tool call (e.g. Playwright deep scrape)
@@ -119,13 +193,31 @@ RESEARCH_CONTENT_CHUNK_LIMIT = 15000
 # =============================================================================
 # RAG & EMBEDDINGS
 # =============================================================================
-try:
-    from backend.models import get_embedding_model
-    EMBEDDING_MODEL = get_embedding_model()
-    if not isinstance(EMBEDDING_MODEL, str):
-        EMBEDDING_MODEL = "embeddinggemma/embeddinggemma-300M-Q8_0"
-except Exception:
-    EMBEDDING_MODEL = "embeddinggemma/embeddinggemma-300M-Q8_0"
+_DEFAULT_EMBEDDING_MODEL = "embeddinggemma/embeddinggemma-300M-Q8_0"
+
+
+def __getattr__(name):
+    """
+    Resolve `EMBEDDING_MODEL` on first use (PEP 562), not at import.
+
+    It comes from the proxy's model config through `backend.models`, which imports the database layer; resolving it at
+    import made every module that only needs a constant from here (the sync and user-data validators) pull in the database.
+    """
+    if name != "EMBEDDING_MODEL":
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    try:
+        from backend.models import get_embedding_model
+        value = get_embedding_model()
+    except Exception as e:
+        # The default is returned but not stored, so the next access retries the lookup.
+        import logging
+        logging.getLogger(__name__).warning("Embedding model lookup failed, using the default: %s", type(e).__name__)
+        return _DEFAULT_EMBEDDING_MODEL
+    if not isinstance(value, str):
+        return _DEFAULT_EMBEDDING_MODEL
+    globals()["EMBEDDING_MODEL"] = value
+    return value
+
 
 RAG_MIN_SEMANTIC_SCORE = 0.40      # Minimum cosine similarity for retrieval (post-RRF)
 RAG_FETCH_MULTIPLIER = 2           # Overfetch ratio for re-ranking
@@ -270,6 +362,17 @@ RETRY_COUNT = int(os.getenv("RETRY_COUNT", 2))
 LLM_RETRY_COUNT = int(os.getenv("LLM_RETRY_COUNT", 3))
 LLM_RETRY_DELAY = float(os.getenv("LLM_RETRY_DELAY", 0.5))
 
+# Seconds the SSRF check waits for DNS when a provider URL is resolved (model-provider calls)
+PROVIDER_URL_CHECK_TIMEOUT_SECONDS = float(os.getenv("PROVIDER_URL_CHECK_TIMEOUT_SECONDS", 5))
+
+# Admin test and model-refresh calls to a provider: per-request timeout, deadline for fetching all pages, response size cap
+# in bytes, and the most pages / models one refresh accepts (more is refused and nothing is written).
+PROVIDER_PROBE_TIMEOUT_SECONDS = float(os.getenv("PROVIDER_PROBE_TIMEOUT_SECONDS", 15))
+PROVIDER_PROBE_DEADLINE_SECONDS = float(os.getenv("PROVIDER_PROBE_DEADLINE_SECONDS", 60))
+PROVIDER_PROBE_MAX_BYTES = int(os.getenv("PROVIDER_PROBE_MAX_BYTES", 5_000_000))
+PROVIDER_REFRESH_MAX_PAGES = int(os.getenv("PROVIDER_REFRESH_MAX_PAGES", 10))
+PROVIDER_REFRESH_MAX_MODELS = int(os.getenv("PROVIDER_REFRESH_MAX_MODELS", 2000))
+
 # =============================================================================
 # VALIDATION CONFIGURATION (TEMPORARY FOR FRONTEND OVERHAUL)
 # =============================================================================
@@ -291,6 +394,13 @@ MAX_TOOL_CALLS_BUFFER = int(os.getenv("MAX_TOOL_CALLS_BUFFER", 5))
 FILE_UPLOAD_MAX_SIZE = int(os.getenv("FILE_UPLOAD_MAX_SIZE", 100 * 1024 * 1024))  # 100MB
 FILE_STORAGE_PATH = os.path.join(DATA_DIR, 'files')
 os.makedirs(FILE_STORAGE_PATH, exist_ok=True)
+
+# Attachment blobs for the sync API (`docs/sync-device.md`): content-addressed per owner under DATA_DIR/blobs.
+BLOB_STORAGE_PATH = os.path.join(DATA_DIR, 'blobs')
+os.makedirs(BLOB_STORAGE_PATH, exist_ok=True)
+SYNC_BLOB_MAX_BYTES = int(os.getenv("SYNC_BLOB_MAX_BYTES", 25 * 1024 * 1024))  # 25 MiB
+if SYNC_BLOB_MAX_BYTES <= 0:
+    raise ValueError("SYNC_BLOB_MAX_BYTES must be a positive integer")
 
 from backend.file_types import EXHAUSTIVE_TEXT_EXTENSIONS
 

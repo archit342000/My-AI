@@ -1,7 +1,7 @@
 # 🌌 My-AI v5.0.0
 
 
-A high-performance, Multi-Agent AI Workspace natively powered by [llama.cpp](https://github.com/ggerganov/llama.cpp) for deep autonomy and statful collaboration. My-AI seamlessly unifies specialized agents for research, autonomous web browsing, file attachments, and long-term semantic memory with a virtualized agentic file system, creating a premium chat interface running entirely on local hardware. The multi-agent orchestration offloads complex tasks to transient agents, thus preserving the context window. This allows for long conversations without the AI losing coherence. 
+A high-performance, Multi-Agent AI Workspace powered by [llama.cpp](https://github.com/ggerganov/llama.cpp) or by OpenAI-compatible and Anthropic providers (keys held on the server) for deep autonomy and statful collaboration. My-AI seamlessly unifies specialized agents for research, autonomous web browsing, file attachments, and long-term semantic memory with a virtualized agentic file system, creating a premium chat interface running on local hardware or against providers you register. The multi-agent orchestration offloads complex tasks to transient agents, thus preserving the context window. This allows for long conversations without the AI losing coherence. 
 
 ## ✨ Core Logic & Features
 
@@ -20,7 +20,7 @@ A high-performance, Multi-Agent AI Workspace natively powered by [llama.cpp](htt
 
 ## 🛠️ Technical Specifications
 
-*   **Inference Engine**: [llama.cpp](https://github.com/ggerganov/llama.cpp) (Server Mode)
+*   **Inference Engine**: [llama.cpp](https://github.com/ggerganov/llama.cpp) (Server Mode) and, per admin-registered provider, OpenAI-compatible or Anthropic APIs (`backend/providers/README.md`)
 *   **Retrieval**: **Hybrid Search** leveraging **ChromaDB** (Vector) and **BM25** (Lexical).
 *   **Persistent Storage**: **SQLite** for conversation metadata and history.
 *   **Research Infrastructure**: 
@@ -31,7 +31,7 @@ A high-performance, Multi-Agent AI Workspace natively powered by [llama.cpp](htt
 
 ## 📋 Prerequisites
 
-*   **llama.cpp Server**: Must be running and accessible (default port `8080`).
+*   **llama.cpp Server**: Must be running and accessible (default port `8080`) for local models; providers need an admin-entered key and the `PROVIDER_KEY_SECRET` file (see setup).
 *   **Recommended Models** (as defined in `backend/models/config.json`):
     *   **Reasoning/Chat (Main/Research)**: `NVIDIA/NVIDIA-Nemotron-3-Nano-30B-A3B-UD-Q4_K_XL`
     *   **Coding**: `Qwen/Qwen3-Coder-Next-UD-Q4_K_XL`
@@ -60,7 +60,8 @@ echo "your_tavily_api_key_here" > secrets/TAVILY_API_KEY
 echo "your_mcp_key_here" > secrets/MCP_API_KEY
 echo "your_playwright_key_here" > secrets/PLAYWRIGHT_MCP_API_KEY
 echo "/app/backend/data" > secrets/DATA_DIR
-# Auth (environment variables, not secrets): set ADMIN_EMAIL, CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD; see backend/auth/README.md
+openssl rand -base64 32 > secrets/PROVIDER_KEY_SECRET  # file must exist before compose up; encrypts provider API keys
+# Auth (environment variables, not secrets): ADMIN_EMAIL, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD; create secrets/SYNC_ACCESS_CLIENT_SECRET (may be empty); see backend/auth/README.md
 cat ~/.ssh/id_rsa.pub > secrets/authorized_keys
 # Optional, same form: secrets/AI_API_KEY, secrets/EMBEDDING_API_KEY, secrets/HF_TOKEN
 ```

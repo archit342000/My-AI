@@ -330,6 +330,86 @@
   flex: 1;
   font-family: var(--mono);
 }
+/* Providers (admin): a row is a head, an actions line, a result line and an optional model list. */
+.prov-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--edge);
+}
+.prov-row__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.prov-row__meta {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.prov-row__addr {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prov-row__key {
+  flex: none;
+}
+.prov-row__switch {
+  flex: none;
+  min-width: 10rem;
+}
+.prov-row__stale {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.prov-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.prov-models {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.prov-models__none {
+  margin: 0;
+}
+.prov-model {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--edge);
+}
+.prov-model__id {
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+.prov-model__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.prov-model__window {
+  flex: 0 1 11rem;
+}
+.prov-model__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+.prov-model__fields .ui-toggle {
+  width: auto;
+}
 .model-row__action {
   flex: none;
   min-width: 5.5rem;
@@ -592,4 +672,94 @@
   .speed-panel {
     animation: none;
   }
+}
+
+/* ── Pair a device: the one-time QR code, link and payload ── */
+
+.pair {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  outline: none;
+}
+.pair__error {
+  outline: none;
+}
+.pair__heading {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+  outline: none;
+}
+.pair__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.pair__link,
+.pair__payload {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-ctl);
+  background: var(--well);
+  font-family: var(--mono);
+  font-size: var(--text-code);
+  overflow-wrap: anywhere;
+}
+.pair__link {
+  flex: 1 1 12rem;
+  user-select: all;
+  max-height: 6rem;
+  overflow-y: auto;
+}
+.pair__payload {
+  max-height: 14rem;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+/* The code is always dark on light, in the night theme too: many scanners cannot read an inverted one.
+   It uses the system colours Canvas and CanvasText under color-scheme: light instead of --fg and --bg,
+   which swap at night (a recorded exception to tokens-only colour). */
+.qr {
+  align-self: center;
+  width: 100%;
+  max-width: 22rem;
+  color-scheme: light;
+}
+.qr__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  background: Canvas;
+  border-radius: var(--r-sm);
+}
+.qr__svg path {
+  fill: CanvasText;
+}
+.qr__error {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+/* ── Devices: the list of paired phones ── */
+
+.dev {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.dev > .ui-empty,
+.dev > .skel-lines,
+.dev > .ui-notice {
+  width: 100%;
+}
+.dev__sub {
+  overflow-wrap: anywhere;
 }

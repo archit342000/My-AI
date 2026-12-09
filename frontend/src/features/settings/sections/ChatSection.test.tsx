@@ -42,6 +42,33 @@ describe('ChatSection', () => {
     expect(useSaveLight.getState().state).toBe('saved');
   });
 
+  it('groups the picker by provider with window and capabilities, and keeps the routing id', async () => {
+    vi.spyOn(modelsApi, 'list').mockResolvedValue([
+      {
+        id: 'm1',
+        status: { value: 'loaded' },
+        provider: { id: 'p0', name: 'llamacpp', kind: 'llamacpp' },
+      },
+      {
+        id: 'openai/gpt-4o',
+        status: { value: 'available' },
+        provider: { id: 'p1', name: 'openai', kind: 'openai' },
+        context_window: 128000,
+        capabilities: { vision: true, tools: true, thinking: false },
+      },
+    ] as never);
+    renderWithProviders(<ChatSection />);
+    fireEvent.click(screen.getByRole('combobox', { name: 'Model' }));
+    const listbox = await screen.findByRole('listbox');
+    await within(listbox).findByText('128K context · vision · tools');
+    const headings = within(listbox)
+      .getAllByRole('group')
+      .map((g) => g.getAttribute('aria-label'));
+    expect(headings).toEqual(['llamacpp', 'openai']);
+    fireEvent.click(within(listbox).getByRole('option', { name: /openai\/gpt-4o/ }));
+    expect(store().model).toBe('openai/gpt-4o');
+  });
+
   it('the thinking profile is a choice of three; None turns thinking off', () => {
     renderWithProviders(<ChatSection />);
     const group = screen.getByRole('radiogroup', { name: 'Thinking profile' });

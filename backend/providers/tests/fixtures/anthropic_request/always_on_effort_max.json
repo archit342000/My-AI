@@ -1,0 +1,33 @@
+{
+  "description": "Thinking off with effort max on an always-on model: effort is sent unlowered.",
+  "request": {
+    "model": "claude-opus-5-5-20260401",
+    "max_tokens": 1000,
+    "enable_thinking": false,
+    "reasoning_effort": "max",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "expected": {
+    "model": "claude-opus-5-5-20260401",
+    "max_tokens": 1000,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hi"
+          }
+        ]
+      }
+    ],
+    "output_config": {
+      "effort": "max"
+    }
+  }
+}

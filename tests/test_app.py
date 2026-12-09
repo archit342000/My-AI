@@ -1,16 +1,26 @@
 import json
+import shutil
+import tempfile
+import time
 import pytest
 import os
+from types import SimpleNamespace
 from unittest.mock import patch, MagicMock
 import jwt
 from werkzeug.exceptions import RequestEntityTooLarge
 from backend.auth.providers import StaticProvider, CloudflareAccessProvider
 from backend.auth.context import current_user
+from backend.auth.rate_limit import FixedWindowLimiter
+from backend.database.db_wrapper import DatabaseWrapper
+from backend.database.init_db import init_db
 
 # Mock heavy initialization before importing app
 with patch('backend.database.init_db.init_db'), \
+     patch('backend.providers.crypto.check_provider_secret') as mock_check_provider_secret, \
      patch('backend.config.validate_auth_config'), \
      patch('backend.models.get_embedding_model'), \
+     patch('backend.models.load_model_config', return_value={"embedding": "e"}), \
+     patch('backend.providers.registry.seed_llamacpp_provider') as mock_seed, \
      patch('backend.rag.RAGProvider.get_manager') as mock_get_manager, \
      patch('backend.task_manager.task_manager.recover_tasks'), \
      patch('backend.file_system.FileSystemChannelManager.initialize'), \
@@ -23,6 +33,28 @@ with patch('backend.database.init_db.init_db'), \
 
     import app as flask_app
     from backend import config
+    check_provider_secret_calls = mock_check_provider_secret.call_count
+    seed_calls = mock_seed.call_args_list
+
+def test_startup_checks_provider_keys_once_after_the_database_is_initialised():
+    """Startup stops (the error is not caught) when a stored provider key cannot be decrypted."""
+    assert check_provider_secret_calls == 1
+    source = open(flask_app.__file__, encoding='utf-8').read()
+    assert source.index('\ninit_db()\n') < source.index('\ncheck_provider_secret()')
+
+
+def test_startup_seeds_the_llamacpp_provider_once_from_the_cached_model_config():
+    """The seed runs once, after the database is ready and the model config is cached, and is not wrapped in a try/except."""
+    assert [call.args for call in seed_calls] == [({"embedding": "e"},)]
+    source = open(flask_app.__file__, encoding='utf-8').read()
+    assert source.index('\ncheck_provider_secret()') < source.index('\nseed_llamacpp_provider(load_model_config())')
+    assert source.index('\nembedding_model = get_embedding_model()') < source.index('\nseed_llamacpp_provider(load_model_config())')
+
+
+def test_the_providers_blueprint_is_registered_at_api_providers():
+    rules = [rule.rule for rule in flask_app.app.url_map.iter_rules() if rule.endpoint.startswith('providers.')]
+    assert rules and all(rule.startswith('/api/providers') for rule in rules)
+
 
 @pytest.fixture(autouse=True)
 def _caller_owns_the_chat():
@@ -90,6 +122,8 @@ def _cloudflare_provider():
 
 @pytest.mark.parametrize("path", [
     '/api/me',
+    '/api/sync/pull',
+    '/api/user/settings',
     '/',
     '/some_static_file.js',
     '/api/tools/code-execution/ws',
@@ -100,6 +134,14 @@ def test_authenticate_request_rejects_missing_identity(client, path):
         response = client.get(path, headers={'Connection': 'Upgrade', 'Upgrade': 'websocket'})
     assert response.status_code == 401
     assert response.get_json() == {"error": "Unauthorized"}
+
+
+@pytest.mark.parametrize("method", ["put", "get", "head"])
+def test_blob_routes_sit_behind_authenticate_request(client, method):
+    """The blob routes are registered under /api/sync/blobs and refuse a request with no identity."""
+    with patch('app.get_provider', return_value=_cloudflare_provider()):
+        response = getattr(client, method)('/api/sync/blobs/' + 'a' * 64)
+    assert response.status_code == 401
 
 
 def test_authenticate_request_rejects_invalid_token(client):
@@ -706,3 +748,198 @@ def test_redirects_use_the_scheme_the_tunnel_forwards(client):
 def test_redirects_without_the_forwarded_header_keep_the_request_scheme(client):
     response = client.get('/api/tools/portal/vnc', headers={"Host": "myai.example.dev"})
     assert response.headers["Location"].startswith("http://myai.example.dev/")
+
+
+# --- device path: Cloudflare Access service token + device token ---
+
+_TEAM, _AUD = "team.cloudflareaccess.com", "aud"
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limiters():
+    """tests/ is outside backend/conftest.py, so reset the process-wide limiter windows here."""
+    from backend.auth import rate_limit
+    rate_limit.reset_limiters()
+    yield
+
+
+class _KeyJWKS:
+    def __init__(self, key):
+        self.key = key
+
+    def get_signing_key_from_jwt(self, token):
+        return SimpleNamespace(key=self.key.public_key())
+
+
+@pytest.fixture
+def device_env(app):
+    """A real temporary database, a real CloudflareAccessProvider on a test key, and the pairing settings."""
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    tmp_dir = tempfile.mkdtemp()
+    db_path = os.path.join(tmp_dir, "device_app.db")
+    with patch("backend.database.db_layer.DB_PATH", db_path), patch("backend.database.init_db.DB_PATH", db_path), \
+         patch("backend.database.db_wrapper.DB_PATH", db_path), patch("backend.config.ADMIN_EMAIL", ""):
+        init_db()
+        wrapper = DatabaseWrapper()
+        wrapper.create_user("user@test.io", "user")
+        wrapper.create_user("boss@test.io", "admin")
+        provider = CloudflareAccessProvider(_TEAM, _AUD, jwks_client=_KeyJWKS(key))
+        with patch('app.get_provider', return_value=provider), \
+             patch('app.db.get_user_by_email', side_effect=wrapper.get_user_by_email), \
+             patch('app.db.get_device_with_user', side_effect=wrapper.get_device_with_user), \
+             patch('backend.auth.devices.db', wrapper), patch('backend.auth.router.db', wrapper), \
+             patch.multiple(config, PUBLIC_BASE_URL="https://my-ai.example.com", SYNC_ACCESS_CLIENT_ID="cid.access",
+                            SYNC_ACCESS_CLIENT_SECRET="sec", DEVICE_ACCESS_CLAIM="common_name"):
+            yield SimpleNamespace(key=key, db=wrapper)
+    shutil.rmtree(tmp_dir)
+
+
+
+def _jwt(key, **over):
+    now = int(time.time())
+    claims = {"aud": _AUD, "iss": f"https://{_TEAM}", "iat": now, "exp": now + 300}
+    claims.update(over)
+    return jwt.encode({k: v for k, v in claims.items() if v is not None}, key, algorithm="RS256")
+
+
+def _browser(env, email="user@test.io"):
+    return {"Cf-Access-Jwt-Assertion": _jwt(env.key, email=email)}
+
+
+def _device(env, token, with_jwt=True, **over):
+    headers = {"Authorization": f"Bearer {token}"}
+    if with_jwt:
+        headers["Cf-Access-Jwt-Assertion"] = _jwt(env.key, **{"common_name": "svc-1", **over})
+    return headers
+
+
+def _pair(client, env, email="user@test.io"):
+    response = client.post('/api/devices', json={"name": "Pixel"}, headers=_browser(env, email))
+    assert response.status_code == 201
+    return response.get_json()["device"]
+
+
+def _limiter(limit):
+    clock = SimpleNamespace(now=100.0)
+    limiter = FixedWindowLimiter(limit, 60, clock=lambda: clock.now)
+    limiter.clock = clock
+    return limiter
+
+
+def test_a_paired_device_acts_as_its_user(client, device_env):
+    device = _pair(client, device_env)
+    response = client.get('/api/me', headers=_device(device_env, device["token"]))
+    assert response.status_code == 200
+    assert response.get_json()["email"] == "user@test.io"
+    assert device_env.db.list_devices(response.get_json()["id"])[0]["last_seen_at"] is not None
+
+
+def test_a_device_of_an_admin_account_is_a_user_and_gets_403_on_admin_routes(client, device_env):
+    device = _pair(client, device_env, "boss@test.io")
+    me = client.get('/api/me', headers=_device(device_env, device["token"])).get_json()
+    assert me["email"] == "boss@test.io" and me["role"] == "user"
+    assert client.get('/api/me', headers=_browser(device_env, "boss@test.io")).get_json()["role"] == "admin"
+    assert client.get('/api/tools/portal/nope', headers=_device(device_env, device["token"])).status_code == 403
+    assert client.get('/api/tools/portal/nope', headers=_browser(device_env, "boss@test.io")).status_code == 404
+
+
+def test_a_device_of_an_admin_account_is_rate_limited_like_a_user(client, device_env):
+    """The turn limit exempts an admin in the browser but not that admin's device."""
+    from backend.chat.router import _turn_rate_limited
+
+    def probe():
+        denied = _turn_rate_limited()
+        return denied if denied is not None else ("ok", 200)
+
+    device = _pair(client, device_env, "boss@test.io")
+    with patch.dict(flask_app.app.view_functions, {"get_me": probe}), \
+         patch('backend.auth.rate_limit.turn_limiter', FixedWindowLimiter(1, 60)):
+        assert [client.get('/api/me', headers=_browser(device_env, "boss@test.io")).status_code for _ in range(3)] == [200] * 3
+        statuses = [client.get('/api/me', headers=_device(device_env, device["token"])) for _ in range(2)]
+    assert statuses[0].status_code == 200
+    assert statuses[1].status_code == 429 and int(statuses[1].headers["Retry-After"]) >= 1
+
+
+def test_a_paired_device_and_a_browser_session_pull_only_their_own_users_changes(client, device_env):
+    """The pull route is registered under /api/sync behind authenticate_request and answers for the caller's user."""
+    mine = device_env.db.get_user_by_email("user@test.io")["id"]
+    boss = device_env.db.get_user_by_email("boss@test.io")["id"]
+    device_env.db.add_skill("s-mine", "my skill", "d", "i", mine)
+    device_env.db.add_skill("s-boss", "boss skill", "d", "i", boss)
+    device = _pair(client, device_env)
+    with patch('backend.sync.pull.db', device_env.db):
+        by_device = client.get('/api/sync/pull', headers=_device(device_env, device["token"]))
+        by_browser = client.get('/api/sync/pull', headers=_browser(device_env, "boss@test.io"))
+    assert [c["name"] for c in by_device.get_json()["changes"]] == ["my skill"]
+    assert [c["name"] for c in by_browser.get_json()["changes"]] == ["boss skill"]
+
+
+def test_a_device_cannot_pair_list_or_revoke_devices(client, device_env):
+    device = _pair(client, device_env)
+    headers = _device(device_env, device["token"])
+    assert client.post('/api/devices', json={"name": "x"}, headers=headers).status_code == 403
+    assert client.get('/api/devices', headers=headers).status_code == 403
+    assert client.delete(f'/api/devices/{device["id"]}', headers=headers).status_code == 403
+
+
+def test_a_service_token_jwt_without_a_device_token_is_refused_by_the_browser_path(client, device_env):
+    with patch('backend.auth.devices.log_event') as device_events, patch('backend.auth.providers.log_event') as provider_events:
+        response = client.get('/api/me', headers=_device(device_env, "unused")  | {"Authorization": "Basic abc"})
+    assert response.status_code == 401 and response.get_json() == {"error": "Unauthorized"}
+    device_events.assert_not_called()
+    provider_events.assert_called_once_with("auth_rejected", {"reason": "MissingRequiredClaimError"})
+
+
+def test_a_device_token_without_a_jwt_is_refused_on_the_device_path(client, device_env):
+    device = _pair(client, device_env)
+    with patch('backend.auth.devices.log_event') as events, patch('backend.auth.providers.log_event'):
+        response = client.get('/api/me', headers=_device(device_env, device["token"], with_jwt=False))
+    assert response.status_code == 401
+    events.assert_any_call("auth_device_rejected", {"reason": "invalid_access_jwt"})
+
+
+def test_revoking_takes_effect_on_the_very_next_request(client, device_env):
+    device = _pair(client, device_env)
+    headers = _device(device_env, device["token"])
+    assert client.get('/api/me', headers=headers).status_code == 200
+    assert client.delete(f'/api/devices/{device["id"]}', headers=_browser(device_env)).status_code == 200
+    response = client.get('/api/me', headers=headers)
+    assert response.status_code == 403
+    assert response.get_json() == {"error": "Forbidden", "code": "device_revoked"}
+
+
+def test_repeated_unknown_tokens_give_429_with_retry_after_then_recover(client, device_env):
+    limiter = _limiter(2)
+    bad = "mai_dev_" + "Z" * 43
+    with patch('backend.auth.rate_limit.device_auth_limiter', limiter):
+        assert [client.get('/api/me', headers=_device(device_env, bad)).status_code for _ in range(2)] == [401, 401]
+        response = client.get('/api/me', headers=_device(device_env, bad))
+        assert response.status_code == 429 and int(response.headers["Retry-After"]) >= 1
+        limiter.clock.now += 61
+        assert client.get('/api/me', headers=_device(device_env, bad)).status_code == 401
+
+
+def test_bad_jwt_bursts_are_limited_while_a_valid_device_still_succeeds(client, device_env):
+    device = _pair(client, device_env)
+    limiter = _limiter(2)
+    broken = {"Authorization": f"Bearer {device['token']}", "Cf-Access-Jwt-Assertion": "garbage"}
+    with patch('backend.auth.rate_limit.device_auth_limiter', limiter), patch('backend.auth.providers.log_event'):
+        assert [client.get('/api/me', headers=broken).status_code for _ in range(3)] == [401, 401, 429]
+        assert client.get('/api/me', headers=_device(device_env, device["token"])).status_code == 200
+
+
+def test_other_bearers_and_the_static_provider_keep_the_browser_path(client, device_env):
+    with patch('backend.auth.devices.log_event') as events:
+        response = client.get('/api/me', headers=_browser(device_env) | {"Authorization": "Bearer something-else"})
+    assert response.status_code == 200 and response.get_json()["email"] == "user@test.io"
+    events.assert_not_called()
+    with patch('app.get_provider', return_value=StaticProvider("admin@test")), \
+         patch('app.db.get_user_by_email', return_value=ADMIN_ROW):
+        response = client.get('/api/me', headers={"Authorization": "Bearer mai_dev_" + "A" * 43})
+    assert response.status_code == 200 and response.get_json()["role"] == "admin"
+
+
+def test_the_user_data_blueprint_is_registered_under_api_user():
+    rules = {rule.rule for rule in flask_app.app.url_map.iter_rules()}
+    assert {"/api/user/settings", "/api/user/settings/<key>", "/api/user/mcp-servers", "/api/user/mcp-servers/<uuid>"} <= rules

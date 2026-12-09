@@ -143,3 +143,12 @@ async def test_base_agent_failure_sends_a_fixed_message_and_logs_the_detail(mock
 async def test_base_agent_on_error_has_no_exception_text(agent_handler, agent_config):
     agent = MockAgent(agent_handler, agent_config)
     assert await agent.on_error(RuntimeError("/secret/path")) == "Mock Agent failed. Try again."
+
+
+def test_build_history_carries_anthropic_thinking_when_present_and_omits_it_otherwise(agent_handler, agent_config):
+    blocks = [{"type": "thinking", "thinking": "t", "signature": "s"}]
+    agent = MockAgent(agent_handler, agent_config)
+    rows = [{"role": "assistant", "content": "a", "anthropic_thinking": blocks}, {"role": "assistant", "content": "b", "anthropic_thinking": None},
+            {"role": "user", "content": "u"}]
+    out = agent.build_history(rows)
+    assert out[0]["anthropic_thinking"] == blocks and "anthropic_thinking" not in out[1] and len(out) == 2

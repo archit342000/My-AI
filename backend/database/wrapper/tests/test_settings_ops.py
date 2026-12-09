@@ -45,3 +45,15 @@ def test_settings_ops(temp_db):
     assert db.delete_setting("test_key") is True
     assert db.get_setting("test_key") is None
     assert db.delete_setting("test_key") is False
+
+
+def test_setting_exists_is_strict(temp_db):
+    db = temp_db
+    assert db.setting_exists("exists_key") is False
+    db.set_setting("exists_key", False)  # a false value still counts as present
+    assert db.setting_exists("exists_key") is True
+    db.delete_setting("exists_key")
+    assert db.setting_exists("exists_key") is False
+    with patch("backend.database.wrapper.settings_ops.make_connection", side_effect=RuntimeError("down")):
+        with pytest.raises(RuntimeError):
+            db.setting_exists("exists_key")

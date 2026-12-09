@@ -29,9 +29,15 @@ from backend.database import db
 from backend.auth.context import admin_required, forbid_non_admin, set_current_user, reset_current_user, user_context
 from backend.auth.ownership import owns_chat
 from backend.tools.implementations.run_slot import RunQueueFull, RunQueueTimeout, run_slot
+from backend.auth import devices
 from backend.auth.providers import get_provider
+from backend.auth.router import devices_bp
+from backend.sync import sync_bp
+from backend.sync.blobs_router import blobs_bp
 from backend.database.init_db import init_db
-from backend.models import get_embedding_model
+from backend.providers.crypto import check_provider_secret
+from backend.models import get_embedding_model, load_model_config
+from backend.providers.registry import seed_llamacpp_provider
 from backend.file_system import (
     FileSystemChannelManager, file_system_bp
 )
@@ -44,6 +50,8 @@ from backend.tools.router import tools_bp
 from backend.files.router import files_bp
 from backend.logging.router import logs_bp
 from backend.models import models_bp
+from backend.user_data.router import user_data_bp
+from backend.providers.router import providers_bp
 
 # _agent_callbacks moved to ChatHandler
 
@@ -61,6 +69,11 @@ app.register_blueprint(file_system_bp, url_prefix='/api/file_systems')
 app.register_blueprint(logs_bp, url_prefix='/api/logs')
 app.register_blueprint(files_bp, url_prefix='/api/files')
 app.register_blueprint(models_bp, url_prefix='/api/models')
+app.register_blueprint(devices_bp, url_prefix='/api/devices')
+app.register_blueprint(sync_bp, url_prefix='/api/sync')
+app.register_blueprint(user_data_bp, url_prefix='/api/user')
+app.register_blueprint(blobs_bp, url_prefix='/api/sync/blobs')
+app.register_blueprint(providers_bp, url_prefix='/api/providers')
 
 from flask_sock import Sock
 import websocket as ws_client
@@ -289,7 +302,9 @@ app.config['MAX_CONTENT_LENGTH'] = 100 * 1024 * 1024
 # Initialize components with config - load models from model_loader (no fallbacks)
 config.validate_auth_config()
 init_db()
+check_provider_secret()  # stops startup when a stored provider key cannot be decrypted (no try/except on purpose)
 embedding_model = get_embedding_model()
+seed_llamacpp_provider(load_model_config())  # once, from the config get_embedding_model just cached; no try/except on purpose
 
 # Initialize RAGManager for Research and File RAG (singleton) via provider
 rag_manager = RAGProvider.get_manager(
@@ -378,8 +393,26 @@ def legacy_assets(path):
 
 @app.before_request
 def authenticate_request():
-    """Verify the caller on every route, WebSocket upgrades included: 401 without a valid identity, 403 for an unknown or inactive user."""
-    identity = get_provider().authenticate(request.headers)
+    """
+    Verify the caller on every route, WebSocket upgrades included: 401 without a valid identity, 403 for an unknown or inactive user.
+
+    A request with `Authorization: Bearer mai_dev_...` behind Cloudflare Access is a paired phone and takes the device
+    path (never the browser path); it acts as the device's user with the ordinary `user` role.
+    """
+    provider = get_provider()
+    if devices.is_device_request(provider, request.headers):
+        outcome = devices.authenticate_device(provider, request.headers)
+        if outcome.user is None:
+            response = jsonify(outcome.body)
+            response.status_code = outcome.status
+            if outcome.retry_after is not None:
+                response.headers["Retry-After"] = str(outcome.retry_after)
+            return response
+        g.user = outcome.user
+        g.device = outcome.device
+        g.user_token = set_current_user(g.user)
+        return None
+    identity = provider.authenticate(request.headers)
     if identity is None:
         return jsonify({"error": "Unauthorized"}), 401
     user = db.get_user_by_email(identity.email)

@@ -1,0 +1,16 @@
+{
+ "lines": [
+  "data: {\"id\": \"msg_01\", \"object\": \"chat.completion.chunk\", \"model\": \"claude-sonnet-5\", \"choices\": [{\"index\": 0, \"delta\": {\"content\": \"Cached.\"}, \"finish_reason\": null}]}",
+  "data: {\"id\": \"msg_01\", \"object\": \"chat.completion.chunk\", \"model\": \"claude-sonnet-5\", \"choices\": [{\"index\": 0, \"delta\": {}, \"finish_reason\": \"stop\"}]}",
+  "data: [DONE]"
+ ],
+ "usage": {
+  "prompt_tokens": 310,
+  "completion_tokens": 7,
+  "total_tokens": 317,
+  "prompt_n": 310,
+  "predicted_n": 7,
+  "cache_read_input_tokens": 200,
+  "cache_creation_input_tokens": 100
+ }
+}

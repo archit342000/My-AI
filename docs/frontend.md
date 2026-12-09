@@ -46,7 +46,7 @@ A React build missing from `dist/` returns 503 with the build command.
   (`features/composer/draft-cleanup.ts`, `useDraftCleanup`); a draft in an existing chat is kept. Files can be picked, dropped on the
   page area or pasted; `/help` opens a list of commands and skills.
 - **Theme:** `public/theme-init.js` (loaded from `index.html` before the app) sets the `dark` class, `data-theme` and `data-glass` on `<html>` from `my_ai_theme_mode`, `my_ai_glass_mode`, the OS setting and whether the browser can blur, before first paint; `useThemeSync` keeps them in step after mount. A unit test keeps the script in step with `resolveDark` and `resolveGlass`. It tolerates blocked storage and missing APIs on purpose: it runs before the app and must never stop the page from loading. `data-theme` is always explicit and is what every sheet reads (the `dark` class is still set but no style reads it). Panels: `glassMode` is `auto`, `frosted` or `solid`; `auto` is solid only where blur is unsupported, and solid removes every `backdrop-filter`. Less motion: `tokens.css` removes all CSS animation and the particle canvas draws one still frame. Only `html` carries the page colour: a `body` background would paint above the fixed particle canvas.
-- **Server state:** TanStack Query. Query keys live in `api/chats.ts`, `api/settings.ts` and `api/filesystem.ts`.
+- **Server state:** TanStack Query. Query keys live in `api/chats.ts`, `api/settings.ts`, `api/devices.ts` and `api/filesystem.ts`.
 - **UI state:** Zustand. Stream state (`state/stream-store.ts`) holds the in-flight turn.
 - **Browser state:** `localStorage` keys keep the legacy names and formats (`my_ai_selected_model`,
   `my_ai_sampling_params`, `chatWorkspaces`, ...). Do not rename them. They are per user: every read and write goes
@@ -67,7 +67,7 @@ A React build missing from `dist/` returns 503 with the build command.
   storage), then renders the app. A 401 shows "Your session has expired." with a Reload button (full page from the gate,
   banner from `RootLayout` for a later request); a 403 shows a toast and still throws `ApiError`.
 - **Admin gating:** the UI hides what the server refuses for a user (`useIsAdmin()`): the Logs link and page, the System link, the
-  admin-only parts of Settings (model loading, agents, runner, git agent: GitHub token and allowed git commands), the Git agent toggle
+  admin-only parts of Settings (model loading, providers, agents, runner, git agent: GitHub token and allowed git commands), the Git agent toggle
   (a user's `gitMode` stays off) and the browser portal button. This is convenience only; the server enforces it.
 
 ## Conventions
@@ -147,13 +147,20 @@ to exit, so a slower exit still ends in the refusal toast with the reply and tex
 recovers. A chat whose stop was answered a moment ago (or that has a stopped row) is not reattached to, even if the refetch still says it is running. Each repeated attempt after a stop uses one of the user's turns per minute (the server counts a request refused as "in progress"), so a repeat that fails 5 times costs 5; and a turn another tab starts during that short window is attached when the chat next refetches.
 
 Settings is a full-screen page (`features/settings/SettingsPage.tsx`; the navigation and Files panels step aside while it is open), opened with `?settings=<part>` on whatever page is
-underneath, so the chat stays mounted and its own settings are not reset (`/settings[/:section]` redirects there). Parts: Chat, Models,
-Personas, Skills, Memory, Agents, System. A change saves by itself and the header's light says "Saved" (`lib/save-light.ts`); only list
+underneath, so the chat stays mounted and its own settings are not reset (`/settings[/:section]` redirects there). Parts: Chat, Models, Providers,
+Personas, Skills, Memory, Devices, Agents, System. A change saves by itself and the header's light says "Saved" (`lib/save-light.ts`); only list
 items (personas, skills, memory, agents) and the GitHub token have a Save button. Outside a chat the Chat part edits the store's `defaults`
 (`setDefaults`), so the next new chat starts from them; in an open chat it edits that chat's values. "Delete all chats" (any user, behind a
 confirmation) stops a turn that is generating, deletes the caller's chats, discards a temporary chat and returns to the empty home page. The
 GitHub token is write-only: sent once, never read back, shown only as "Configured" or "Not configured". Memory has a text search, a tag
 filter and a sort; skills have a text search (client-side, `lib/list-filter.ts`).
+Devices (`sections/DevicesSection.tsx`) lists the caller's paired phones with Revoke (after a confirmation) and opens `PairDeviceDialog`. The pairing
+result lives only in the create mutation (`useCreateDevice`: `gcTime: 0`, `reset()` on close; closing is refused while it runs); the secret rules are in
+`docs/standards/security.md`. The QR is drawn by `lib/qr.ts` (`qrcode-generator` gives the squares, one SVG path, no `innerHTML`). A forked chat's header links to its
+original (`features/chat/ForkOrigin.tsx`): `GET /api/chats/<id>` returns `forked_from_id`, the original's chat id, because `forked_from` is a sync uuid.
+Providers (admin) adds and edits providers, enables or disables them and their models, sets or removes a key, tests, refreshes models and edits each model's window and capabilities; a key is
+write-only: held only in the form's state and sent in the key request. Every write to an existing provider goes through `useProviderWrite`, which holds the provider until the
+list is read again. The model picker (`lib/model-options.ts`) groups by provider with window and capabilities; Load and Unload are llama.cpp only.
 
 The thought box is a timeline: one box per assistant turn with its entries along a line in the order they happened: thoughts as plain text, each tool call as one row that folds open (status light, plain name, what it was asked; inside, what was sent and what came back), event dividers, and a box per sub-agent run holding that agent's own entries. Built by `lib/thought-timeline.ts` from the turn's steps, drawn by `ThoughtBox`, `TimelineEntry` and `ThoughtFullView` ("Open bigger": a window with every entry open). The header says "Thinking…" with the newest event or running tool for as long as the turn streams, and "Thought process" after. Whether a box is open is kept in `state/thought-store.ts` by `chatId:ordinal` (the number of user turns up to the one it answers), so it stays open when the live reply is replaced by the saved one; deleting a turn forgets the chat's open boxes. A turn with nothing to show has no box. The retry notice is fixed text with a spinner; the server's message is not shown.
 

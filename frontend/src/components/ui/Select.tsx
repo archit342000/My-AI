@@ -12,6 +12,8 @@ export interface SelectOption {
   /** Options with the same group are listed under one heading, in first-seen order. */
   group?: string;
   hint?: string;
+  /** A second, muted line under the label (a model's window and capabilities). */
+  detail?: string;
   disabled?: boolean;
   /** Optional status dot before the label (e.g. a loaded model). */
   dot?: 'success' | 'warning' | 'off';
@@ -265,7 +267,14 @@ export function Select({
                   {option.dot ? (
                     <span className={DOT_CLASS[option.dot]} aria-hidden="true" />
                   ) : null}
-                  <span className="ui-select__option-label">{option.label}</span>
+                  {option.detail ? (
+                    <span className="ui-select__option-text">
+                      <span className="ui-select__option-label">{option.label}</span>
+                      <span className="ui-select__option-detail">{option.detail}</span>
+                    </span>
+                  ) : (
+                    <span className="ui-select__option-label">{option.label}</span>
+                  )}
                   {option.hint ? (
                     <span className="ui-select__option-hint">{option.hint}</span>
                   ) : null}

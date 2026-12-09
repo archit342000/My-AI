@@ -81,6 +81,24 @@ def test_rejected_tokens(provider, key, other_key, events, name, over, signer, r
     events.assert_called_once_with("auth_rejected", {"reason": reason})
 
 
+def test_verify_claims_returns_claims_without_requiring_an_email(provider, key, events):
+    token = make_token(key, email=None, common_name="svc-token")
+    claims = provider.verify_claims({"Cf-Access-Jwt-Assertion": token}, providers.BASE_CLAIMS)
+    assert claims["common_name"] == "svc-token"
+    events.assert_not_called()
+    assert auth(provider, token) is None
+    events.assert_called_once_with("auth_rejected", {"reason": "MissingRequiredClaimError"})
+
+
+def test_verify_claims_keeps_the_pinning_and_logging(provider, key, other_key, events):
+    assert provider.verify_claims({}, providers.BASE_CLAIMS) is None
+    assert provider.verify_claims({"Cf-Access-Jwt-Assertion": make_token(other_key)}, providers.BASE_CLAIMS) is None
+    events.assert_called_once_with("auth_rejected", {"reason": "InvalidSignatureError"})
+    events.reset_mock()
+    assert provider.verify_claims({"Cf-Access-Jwt-Assertion": make_token(key, aud="nope")}, providers.BASE_CLAIMS) is None
+    events.assert_called_once_with("auth_rejected", {"reason": "InvalidAudienceError"})
+
+
 def test_blank_email_claim_rejected(provider, key, events):
     assert auth(provider, make_token(key, email="   ")) is None
     events.assert_called_once_with("auth_rejected", {"reason": "InvalidEmailClaim"})

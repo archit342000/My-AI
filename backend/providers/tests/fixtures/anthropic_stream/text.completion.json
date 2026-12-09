@@ -1,0 +1,22 @@
+{
+ "id": "msg_b1",
+ "object": "chat.completion",
+ "model": "claude-sonnet-5",
+ "choices": [
+  {
+   "index": 0,
+   "message": {
+    "role": "assistant",
+    "content": "Hi there"
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "usage": {
+  "prompt_tokens": 8,
+  "completion_tokens": 3,
+  "total_tokens": 11,
+  "prompt_n": 8,
+  "predicted_n": 3
+ }
+}

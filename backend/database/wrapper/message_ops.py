@@ -6,8 +6,17 @@ from ..db_layer import make_connection
 from ..cache_layer import cache_layer
 from ..cache_system import cache_system
 from .base import BaseMixin
+from .. import sync_log
+from ..uuid7 import new_uuid7
 
 logger = logging.getLogger(__name__)
+
+def _chat_is_live(c, chat_id: str) -> bool:
+    """Whether the chat row exists and is not tombstoned (a tombstoned chat takes no write; docs/sync.md)."""
+    c.execute("SELECT deleted_at FROM chats WHERE id = ?", (chat_id,))
+    row = c.fetchone()
+    return row is not None and row[0] is None
+
 
 class MessageOpsMixin(BaseMixin):
     """
@@ -44,6 +53,8 @@ class MessageOpsMixin(BaseMixin):
                     d["content"] = _parse_json_field(d.get("content"))
                     if "tool_calls" in d and d.get("tool_calls"):
                         d["tool_calls"] = _parse_json_field(d.get("tool_calls"))
+                    if d.get("anthropic_thinking"):
+                        d["anthropic_thinking"] = _parse_json_field(d["anthropic_thinking"])
                     rows.append(d)
                 return rows
             finally:
@@ -70,7 +81,7 @@ class MessageOpsMixin(BaseMixin):
                 c = conn.cursor()
                 
                 if parent_type == "main":
-                    c.execute("SELECT * FROM messages WHERE chat_id = ? ORDER BY id ASC", (chat_id,))
+                    c.execute("SELECT * FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY id ASC", (chat_id,))
                 else:
                     agent_name = parent_type
                     if not parent_message_id:
@@ -99,6 +110,8 @@ class MessageOpsMixin(BaseMixin):
                     d["content"] = _parse_json_field(d.get("content"))
                     if "tool_calls" in d and d.get("tool_calls"):
                         d["tool_calls"] = _parse_json_field(d.get("tool_calls"))
+                    if d.get("anthropic_thinking"):
+                        d["anthropic_thinking"] = _parse_json_field(d["anthropic_thinking"])
                     if d.get("attachments"):
                         d["attachments"] = _parse_json_field(d["attachments"])
                     rows.append(d)
@@ -126,7 +139,7 @@ class MessageOpsMixin(BaseMixin):
         try:
             conn.row_factory = sqlite3.Row
             c = conn.cursor()
-            c.execute("SELECT id, role, content FROM messages WHERE id = ? AND chat_id = ?", (message_id, chat_id))
+            c.execute("SELECT id, role, content FROM messages WHERE id = ? AND chat_id = ? AND deleted_at IS NULL", (message_id, chat_id))
             row = c.fetchone()
             return dict(row) if row else None
         finally:
@@ -144,7 +157,7 @@ class MessageOpsMixin(BaseMixin):
             
             if parent_type == "main":
                 c.execute(
-                    "SELECT * FROM messages WHERE chat_id = ? AND role = 'assistant' ORDER BY id DESC LIMIT 1",
+                    "SELECT * FROM messages WHERE chat_id = ? AND role = 'assistant' AND deleted_at IS NULL ORDER BY id DESC LIMIT 1",
                     (chat_id,)
                 )
             else:
@@ -184,13 +197,20 @@ class MessageOpsMixin(BaseMixin):
                     tool_calls: str = None, tool_call_id: str = None,
                     name: str = None, parent_id: int = None,
                     parent_type: str = "main", reasoning_content: str = None,
-                    attachments: list = None, duration_ms: int = None):
+                    attachments: list = None, duration_ms: int = None,
+                    uuid: str = None, status: str = None):
         """
         Unified method to add messages to both main chat and sub-agents.
         `duration_ms` is how long a tool call took (on a `tool` row); NULL when not measured.
         If parent_type is 'main', adds to the 'messages' table.
         Otherwise, adds to 'sub_agent_messages' using parent_type as agent_name.
         `attachments` (a list of file references) is stored only on main messages.
+        A main message gets `uuid` (a UUIDv7 made here unless the client's is given), the change-log row of
+        `docs/sync.md`, and `status` (`complete`, `incomplete` or `failed`; NULL means complete) when the caller knows it.
+
+        Raises:
+            DuplicateMessageUuid: a given `uuid` already exists (tombstoned messages count).
+            ChatDeleted (a ValueError): the chat was deleted (a tombstoned chat takes no new message).
         """
         self._log_db_wrapper_op("ADD_MESSAGE_START", chat_id, f"role={role} parent_type={parent_type}")
         write_start = time.time()
@@ -210,15 +230,24 @@ class MessageOpsMixin(BaseMixin):
                 try:
                     if parent_type == "main":
                         # Standard main chat message
+                        c.execute("SELECT deleted_at FROM chats WHERE id = ?", (chat_id,))
+                        chat_row = c.fetchone()
+                        if chat_row and chat_row[0] is not None:
+                            raise sync_log.ChatDeleted(f"chat {chat_id} is deleted")
+                        message_uuid = uuid or new_uuid7()
+                        c.execute("SELECT 1 FROM messages WHERE uuid = ?", (message_uuid,))
+                        if c.fetchone():
+                            raise sync_log.DuplicateMessageUuid(message_uuid)
                         c.execute('''
                             INSERT INTO messages (chat_id, role, content, timestamp, model,
                                                 tool_calls, tool_call_id, name, parent_id, parent_type, reasoning_content,
-                                                attachments, duration_ms)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                                attachments, duration_ms, uuid, status)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ''', (chat_id, role, content, timestamp, model,
                             tool_calls, tool_call_id, name, parent_id, parent_type, reasoning_content,
-                            attachments_json, duration_ms))
+                            attachments_json, duration_ms, message_uuid, status))
                         new_id = c.lastrowid
+                        sync_log.log_messages(c, [new_id])
                         
                         # Fetch existing state for main chat pointers/order map
                         c.execute("SELECT last_user_id, last_assistant_id, message_order_map FROM chats WHERE id = ?", (chat_id,))
@@ -292,6 +321,14 @@ class MessageOpsMixin(BaseMixin):
         self._log_db_wrapper_op("ADD_MESSAGE_END", chat_id, f"duration_ms={elapsed_ms:.2f} msg_id={new_id}")
         return new_id
 
+    def message_uuid_exists(self, message_uuid: str) -> bool:
+        """Whether any message, live or tombstoned, in any chat has this uuid (message uuids are unique across the table)."""
+        conn = make_connection()
+        try:
+            return conn.execute("SELECT 1 FROM messages WHERE uuid = ?", (message_uuid,)).fetchone() is not None
+        finally:
+            conn.close()
+
     def add_tool_result(self, chat_id: str, tool_call_id: str, name: str, content: str, parent_id: int = None, parent_type: str = "main",
                         duration_ms: int = None):
         """
@@ -311,7 +348,8 @@ class MessageOpsMixin(BaseMixin):
     def set_turn_duration(self, chat_id: str, after_message_id: int, duration_ms: int) -> bool:
         """
         Record how long a turn took on its last main assistant message: the latest `assistant` row of the chat whose id is
-        greater than `after_message_id` (the message that started the turn). Returns True when a row was updated.
+        greater than `after_message_id` (the message that started the turn). Returns True when a row was updated; the row's
+        `rev` is bumped and logged so devices that already pulled it get the duration.
         """
         self._log_db_wrapper_op("SET_TURN_DURATION", chat_id, f"after={after_message_id} duration_ms={duration_ms}")
 
@@ -319,17 +357,26 @@ class MessageOpsMixin(BaseMixin):
             conn = make_connection()
             try:
                 c = conn.cursor()
-                c.execute('''
-                    UPDATE messages SET duration_ms = ?
-                    WHERE id = (
+                c.execute("BEGIN IMMEDIATE")
+                try:
+                    c.execute('''
                         SELECT id FROM messages
                         WHERE chat_id = ? AND role = 'assistant' AND id > ? AND (parent_type IS NULL OR parent_type = 'main')
+                          AND deleted_at IS NULL
                         ORDER BY id DESC LIMIT 1
-                    )
-                ''', (duration_ms, chat_id, after_message_id))
-                updated = c.rowcount > 0
-                conn.commit()
-                return updated
+                    ''', (chat_id, after_message_id))
+                    row = c.fetchone()
+                    if row is None:
+                        c.execute("COMMIT")
+                        return False
+                    # The row was already pulled by devices: a new rev carries the duration to them.
+                    c.execute("UPDATE messages SET duration_ms = ?, rev = rev + 1 WHERE id = ?", (duration_ms, row[0]))
+                    sync_log.log_messages(c, [row[0]])
+                    c.execute("COMMIT")
+                    return True
+                except Exception:
+                    c.execute("ROLLBACK")
+                    raise
             finally:
                 conn.close()
 
@@ -355,8 +402,9 @@ class MessageOpsMixin(BaseMixin):
 
     def delete_message(self, chat_id: str, message_id: int, cutoff_idx: int = None):
         """
-        Hierarchically deletes a message and every turn following it.
-        Uses BEGIN IMMEDIATE and atomic state reconstruction.
+        Hierarchically deletes a message and every turn following it: the messages are tombstoned (not removed), the chat's
+        `history_rev` is bumped once, and the change log is written in the same transaction (`docs/sync.md`).
+        Uses BEGIN IMMEDIATE and atomic state reconstruction. A tombstoned chat is left untouched.
         """
         self._log_db_wrapper_op("DELETE_MESSAGE_START", chat_id, f"target_id={message_id} cutoff={cutoff_idx}")
         write_start = time.time()
@@ -369,6 +417,10 @@ class MessageOpsMixin(BaseMixin):
                 c.execute("BEGIN IMMEDIATE")
                 
                 try:
+                    if not _chat_is_live(c, chat_id):
+                        c.execute("ROLLBACK")
+                        return False
+
                     # Invalidate history_compression if deleting messages before/equal to boundary
                     c.execute("SELECT history_compression FROM chats WHERE id = ?", (chat_id,))
                     meta_row = c.fetchone()
@@ -382,7 +434,7 @@ class MessageOpsMixin(BaseMixin):
                             pass
 
                     # 2. Identify all messages to be deleted (target + all subsequent)
-                    c.execute("SELECT id FROM messages WHERE chat_id = ? AND id >= ?", (chat_id, message_id))
+                    c.execute("SELECT id FROM messages WHERE chat_id = ? AND id >= ? AND deleted_at IS NULL", (chat_id, message_id))
                     ids_to_purge = [row[0] for row in c.fetchall()]
 
                     if ids_to_purge:
@@ -394,8 +446,9 @@ class MessageOpsMixin(BaseMixin):
                         for mid in ids_to_purge:
                             cache_system.delete_sse_chunks(chat_id, parent_message_id=mid)
 
-                        # 4. Delete the messages themselves
-                        c.execute(f"DELETE FROM messages WHERE chat_id = ? AND id >= ?", (chat_id, message_id))
+                        # 4. Tombstone the messages themselves, one history change for the whole cut
+                        sync_log.tombstone_messages(c, "chat_id = ? AND id >= ?", (chat_id, message_id))
+                        sync_log.bump_history(c, chat_id)
 
                     # 5. Atomic Update of Order Map
                     c.execute("SELECT message_order_map FROM chats WHERE id = ?", (chat_id,))
@@ -416,11 +469,11 @@ class MessageOpsMixin(BaseMixin):
                         c.execute("UPDATE chats SET message_order_map = ? WHERE id = ?", (json.dumps(new_order_map), chat_id))
 
                     # 6. Restore Pointers and Timestamp
-                    c.execute("SELECT id FROM messages WHERE chat_id = ? AND role = 'user' ORDER BY id DESC LIMIT 1", (chat_id,))
+                    c.execute("SELECT id FROM messages WHERE chat_id = ? AND role = 'user' AND deleted_at IS NULL ORDER BY id DESC LIMIT 1", (chat_id,))
                     u_row = c.fetchone()
                     last_u_id = u_row[0] if u_row else None
 
-                    c.execute("SELECT id FROM messages WHERE chat_id = ? AND role = 'assistant' ORDER BY id DESC LIMIT 1", (chat_id,))
+                    c.execute("SELECT id FROM messages WHERE chat_id = ? AND role = 'assistant' AND deleted_at IS NULL ORDER BY id DESC LIMIT 1", (chat_id,))
                     a_row = c.fetchone()
                     last_a_id = a_row[0] if a_row else None
 
@@ -485,11 +538,12 @@ class MessageOpsMixin(BaseMixin):
 
     def edit_message(self, chat_id: str, message_id: int, new_content: str) -> bool:
         """
-        Atomically updates a message's content and truncates all subsequent history.
-        Ensures transactional integrity for message update AND cascading deletion.
+        Atomically updates a message's content in place (its `rev` is bumped) and tombstones all subsequent history. The
+        chat's `history_rev` is bumped once, also when the edited message is the last one. Change log written in the same
+        transaction (`docs/sync.md`).
 
         Returns:
-            True if the edit was applied. False if no message with that id exists in this chat;
+            True if the edit was applied. False if no live message with that id exists in this live chat;
             nothing is written and no cache is invalidated.
         """
         self._log_db_wrapper_op("EDIT_MESSAGE_START", chat_id, f"target_id={message_id}")
@@ -503,13 +557,14 @@ class MessageOpsMixin(BaseMixin):
                 
                 try:
                     # 0. The message must belong to this chat; otherwise nothing is written
-                    c.execute("SELECT 1 FROM messages WHERE id = ? AND chat_id = ?", (message_id, chat_id))
-                    if c.fetchone() is None:
+                    c.execute("SELECT 1 FROM messages WHERE id = ? AND chat_id = ? AND deleted_at IS NULL", (message_id, chat_id))
+                    if c.fetchone() is None or not _chat_is_live(c, chat_id):
                         c.execute("ROLLBACK")
                         return False
 
                     # 1. Update the content of the target message (chat_id filter: defence in depth)
-                    c.execute("UPDATE messages SET content = ? WHERE id = ? AND chat_id = ?", (new_content, message_id, chat_id))
+                    c.execute("UPDATE messages SET content = ?, rev = rev + 1 WHERE id = ? AND chat_id = ?", (new_content, message_id, chat_id))
+                    sync_log.log_messages(c, [message_id])
                     
                     # 2. Reset immediate artifacts for the edited message (SSE/Sub-agents)
                     # We keep collections for the edited message for continuity.
@@ -517,7 +572,7 @@ class MessageOpsMixin(BaseMixin):
                     cache_system.delete_sse_chunks(chat_id, parent_message_id=message_id)
 
                     # 3. Identify and purge all subsequent messages and their artifacts
-                    c.execute("SELECT id FROM messages WHERE chat_id = ? AND id > ?", (chat_id, message_id))
+                    c.execute("SELECT id FROM messages WHERE chat_id = ? AND id > ? AND deleted_at IS NULL", (chat_id, message_id))
                     ids_to_purge = [row[0] for row in c.fetchall()]
 
                     if ids_to_purge:
@@ -528,8 +583,9 @@ class MessageOpsMixin(BaseMixin):
                         for mid in ids_to_purge:
                             cache_system.delete_sse_chunks(chat_id, parent_message_id=mid)
                         
-                        # Finally delete following messages
-                        c.execute(f"DELETE FROM messages WHERE chat_id = ? AND id > ?", (chat_id, message_id))
+                        # Finally tombstone following messages
+                        sync_log.tombstone_messages(c, "chat_id = ? AND id > ?", (chat_id, message_id))
+                    sync_log.bump_history(c, chat_id)
 
                     # 4. Atomic reconstruction of Order Map
                     c.execute("SELECT message_order_map FROM chats WHERE id = ?", (chat_id,))
@@ -548,11 +604,11 @@ class MessageOpsMixin(BaseMixin):
                             c.execute("UPDATE chats SET message_order_map = ? WHERE id = ?", (json.dumps(new_order_map), chat_id))
 
                     # 5. Restore Pointers and Timestamp
-                    c.execute("SELECT id FROM messages WHERE chat_id = ? AND role = 'user' ORDER BY id DESC LIMIT 1", (chat_id,))
+                    c.execute("SELECT id FROM messages WHERE chat_id = ? AND role = 'user' AND deleted_at IS NULL ORDER BY id DESC LIMIT 1", (chat_id,))
                     u_row = c.fetchone()
                     last_u_id = u_row[0] if u_row else None
 
-                    c.execute("SELECT id FROM messages WHERE chat_id = ? AND role = 'assistant' ORDER BY id DESC LIMIT 1", (chat_id,))
+                    c.execute("SELECT id FROM messages WHERE chat_id = ? AND role = 'assistant' AND deleted_at IS NULL ORDER BY id DESC LIMIT 1", (chat_id,))
                     a_row = c.fetchone()
                     last_a_id = a_row[0] if a_row else None
 
@@ -593,7 +649,7 @@ class MessageOpsMixin(BaseMixin):
     def clear_messages(self, chat_id: str):
         """
         Performs a deep reset of the chat history and all associated artifacts.
-        Wipes messages, order map, pointers, and agent history.
+        Tombstones messages (one `history_rev` bump) and wipes order map, pointers, and agent history.
         """
         self._log_db_wrapper_op("CLEAR_MESSAGES_START", chat_id)
         write_start = time.time()
@@ -605,8 +661,13 @@ class MessageOpsMixin(BaseMixin):
                 c.execute("BEGIN IMMEDIATE")
                 
                 try:
-                    # 1. Delete all message-anchored records
-                    c.execute("DELETE FROM messages WHERE chat_id = ?", (chat_id,))
+                    if not _chat_is_live(c, chat_id):
+                        c.execute("ROLLBACK")
+                        return False
+
+                    # 1. Tombstone the messages and delete all other message-anchored records
+                    if sync_log.tombstone_messages(c, "chat_id = ?", (chat_id,)):
+                        sync_log.bump_history(c, chat_id)
                     c.execute("DELETE FROM sub_agent_messages WHERE chat_id = ?", (chat_id,))
                     c.execute("DELETE FROM collections WHERE chat_id = ?", (chat_id,))
                     cache_system.delete_sse_chunks(chat_id)
@@ -659,7 +720,7 @@ class MessageOpsMixin(BaseMixin):
         try:
             c = conn.cursor()
             placeholders = ','.join(['?'] * len(msg_ids))
-            c.execute(f"SELECT id, role FROM messages WHERE id IN ({placeholders})", msg_ids)
+            c.execute(f"SELECT id, role FROM messages WHERE id IN ({placeholders}) AND deleted_at IS NULL", msg_ids)
             role_map = {row[0]: row[1] for row in c.fetchall()}
         finally:
             conn.close()

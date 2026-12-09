@@ -27,6 +27,11 @@ class SettingsOpsMixin:
             logger.error(f"SettingsOpsMixin.get_setting error for key '{key}': {e}")
             return default
 
+    def setting_exists(self, key: str) -> bool:
+        """True when the setting has a row. Unlike `get_setting`, a database error propagates instead of reading as absent."""
+        with make_connection() as conn:
+            return conn.execute('SELECT 1 FROM system_settings WHERE key = ?', (key,)).fetchone() is not None
+
     def set_setting(self, key: str, value: Any) -> None:
         """Set a system setting. Value is serialized as JSON."""
         try:

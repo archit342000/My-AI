@@ -124,7 +124,9 @@ def _repair_leftover_old_tables(conn: sqlite3.Connection, tables) -> None:
 # Root tables that carry an owner (`user_id`); every other table inherits ownership through chat_id or workspace_id.
 OWNED_TABLES = ("workspaces", "chats", "personas", "skills", "memories")
 
-# Definition of `skills`: names are unique per user, not globally. Also used to rebuild an older table.
+# Definition of `skills`: names are unique per user among live rows, not globally. The uniqueness is the partial index
+# `idx_skills_user_name_live` (see `_create_indexes`), not a table constraint, so a tombstoned skill frees its name.
+# Also used to rebuild an older table.
 SKILLS_TABLE_SQL = """CREATE TABLE skills (
     id TEXT PRIMARY KEY,
     name TEXT,
@@ -132,7 +134,10 @@ SKILLS_TABLE_SQL = """CREATE TABLE skills (
     instructions TEXT,
     timestamp REAL,
     user_id TEXT DEFAULT NULL,
-    UNIQUE(user_id, name)
+    uuid TEXT,
+    rev INTEGER NOT NULL DEFAULT 1,
+    deleted_at INTEGER,
+    field_ts TEXT
 )"""
 
 # UNIQUE(user_id, name) treats NULL owners as distinct, so with the wrapper not setting owners yet an ownerless skill
@@ -140,7 +145,7 @@ SKILLS_TABLE_SQL = """CREATE TABLE skills (
 # at write time, any insert or name/owner change that leaves a name shared with another row when either side is
 # ownerless (as the old global UNIQUE(name) did). Owned rows of different users may share names. An upsert onto an existing id
 # is left to the UPDATE trigger (it fires for a changed name or owner).
-_SKILLS_NAME_CLASH = "EXISTS (SELECT 1 FROM skills WHERE name = NEW.name AND id <> NEW.id AND (user_id IS NULL OR NEW.user_id IS NULL))"
+_SKILLS_NAME_CLASH = "EXISTS (SELECT 1 FROM skills WHERE name = NEW.name AND id <> NEW.id AND deleted_at IS NULL AND (user_id IS NULL OR NEW.user_id IS NULL))"
 SKILLS_NAME_GUARD_SQL = (
     f"""CREATE TRIGGER IF NOT EXISTS trg_skills_unowned_name BEFORE INSERT ON skills
 WHEN NOT EXISTS (SELECT 1 FROM skills WHERE id = NEW.id) AND {_SKILLS_NAME_CLASH}
@@ -162,13 +167,30 @@ def _skills_name_is_globally_unique(c: sqlite3.Cursor) -> bool:
     return False
 
 
+def _skills_need_rebuild(c: sqlite3.Cursor) -> bool:
+    """
+    Return True when `skills` still has a table-level unique constraint on `name` or on `(user_id, name)`.
+
+    Both are replaced by the partial unique index over live owned rows, so a tombstoned skill does not block its name.
+    """
+    if _skills_name_is_globally_unique(c):
+        return True
+    c.execute("PRAGMA index_list(skills)")
+    for index in c.fetchall():
+        if index[2] and not index[4]:  # unique and not partial
+            c.execute(f"PRAGMA index_info('{index[1]}')")
+            if [col[2] for col in c.fetchall()] == ["user_id", "name"]:
+                return True
+    return False
+
+
 def _assign_owners(conn: sqlite3.Connection, c: sqlite3.Cursor) -> None:
     """
     Give every ownerless root row to the admin and make skill names unique per user.
 
     Runs on every start. Rows with a NULL `user_id` are assigned to the admin user (`config.ADMIN_EMAIL`).
     If such rows exist and there is no admin, startup stops with a RuntimeError instead of leaving ownerless
-    data. Ownerless skills that share a name with another skill also stop startup. `skills` is rebuilt once from SKILLS_TABLE_SQL when it still has the global `UNIQUE(name)`; a failed
+    data. Ownerless skills that share a name with another skill also stop startup. `skills` is rebuilt once from SKILLS_TABLE_SQL when it still has a table-level unique on `name` or `(user_id, name)`; a failed
     rebuild also stops startup, since per-user skill names would fail confusingly on the old constraint.
 
     Args:
@@ -201,7 +223,7 @@ def _assign_owners(conn: sqlite3.Connection, c: sqlite3.Cursor) -> None:
             if rows:
                 c.execute(f"UPDATE {table} SET user_id = ? WHERE user_id IS NULL", (admin[0],))
                 log_event("db_migration_owner_backfill", {"table": table, "rows": rows})
-    if _skills_name_is_globally_unique(c):
+    if _skills_need_rebuild(c):
         # The rebuild needs foreign keys off, which only works outside a transaction.
         conn.commit()
         c.execute("PRAGMA foreign_keys=OFF")
@@ -213,8 +235,10 @@ def _assign_owners(conn: sqlite3.Connection, c: sqlite3.Cursor) -> None:
             c.execute("PRAGMA foreign_keys=ON")
         if not rebuilt:
             raise RuntimeError("Could not rebuild 'skills' with per-user unique names; see the migration log")
-    for guard in SKILLS_NAME_GUARD_SQL:  # a rebuild drops triggers with the old table, so (re)create them last
-        c.execute(guard)
+        _create_indexes(c)  # the rebuild dropped the old indexes; the partial unique name index must exist right away
+    if _has_columns(c, "skills", "deleted_at"):  # the guards name `deleted_at`; step 17 creates them on an older table
+        for guard in SKILLS_NAME_GUARD_SQL:  # a rebuild drops triggers with the old table, so (re)create them last
+            c.execute(guard)
 
 
 def _create_indexes(c: sqlite3.Cursor) -> None:
@@ -244,6 +268,38 @@ def _create_indexes(c: sqlite3.Cursor) -> None:
     c.execute('CREATE INDEX IF NOT EXISTS idx_pending_cb_chat ON pending_callbacks(chat_id, status)')
     c.execute('CREATE INDEX IF NOT EXISTS idx_exec_history_chat ON code_execution_history(chat_id)')
     c.execute('CREATE INDEX IF NOT EXISTS idx_exec_history_created ON code_execution_history(created_at)')
+    _create_sync_indexes(c)
+
+
+def _has_columns(c: sqlite3.Cursor, table: str, *columns: str) -> bool:
+    """Return True when `table` exists and has every one of `columns`."""
+    c.execute(f"PRAGMA table_info({table})")
+    have = {r[1] for r in c.fetchall()}
+    return bool(have) and set(columns) <= have
+
+
+def _create_sync_indexes(c: sqlite3.Cursor) -> None:
+    """
+    Create the sync indexes whose table and columns already exist (called from `_create_indexes`).
+
+    `_create_indexes` also runs before the sync columns are added, so each statement is skipped until its columns exist.
+    """
+    for table in SYNC_UUID_TABLES:
+        if _has_columns(c, table, "uuid"):
+            c.execute(f"CREATE UNIQUE INDEX IF NOT EXISTS idx_{table}_uuid ON {table}(uuid)")
+    if _has_columns(c, "skills", "user_id", "name", "deleted_at"):
+        c.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_user_name_live ON skills(user_id, name) "
+            "WHERE deleted_at IS NULL AND user_id IS NOT NULL"
+        )
+    if _has_columns(c, "sync_changes", "user_id", "seq", "entity", "ref"):
+        c.execute("CREATE INDEX IF NOT EXISTS idx_sync_changes_user_seq ON sync_changes(user_id, seq)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_sync_changes_user_ref ON sync_changes(user_id, entity, ref)")
+    if _has_columns(c, "devices", "user_id"):
+        c.execute("CREATE INDEX IF NOT EXISTS idx_devices_user_id ON devices(user_id)")
+    if _has_columns(c, "mcp_servers", "uuid", "user_id"):
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_mcp_servers_uuid ON mcp_servers(uuid)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_mcp_servers_user_id ON mcp_servers(user_id)")
 
 
 def _seed_admin(c: sqlite3.Cursor) -> None:
@@ -264,6 +320,302 @@ def _seed_admin(c: sqlite3.Cursor) -> None:
             "INSERT INTO users (id, email, role, is_active, created_at) VALUES (?, ?, 'admin', 1, ?)",
             (uuid.uuid4().hex, config.ADMIN_EMAIL, time.time()),
         )
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Sync schema (MA-118). The wire contract is `docs/sync.md`; the column meanings are in `docs/data.md`.
+# ---------------------------------------------------------------------------------------------------------------------
+
+# Tables whose rows have a sync identity (`uuid`) and revision. Each also gets `rev`, `deleted_at`.
+SYNC_UUID_TABLES = ("chats", "messages", "skills", "personas", "memories")
+
+# Columns added to the existing tables by `_migrate_sync_schema` (name, definition). `messages` has no `field_ts`:
+# a message's content is immutable from a device, so it has no last-writer-wins fields.
+_SYNC_COMMON_COLUMNS = (("uuid", "TEXT"), ("rev", "INTEGER NOT NULL DEFAULT 1"), ("deleted_at", "INTEGER"))
+SYNC_COLUMNS = {
+    "chats": _SYNC_COMMON_COLUMNS + (
+        ("field_ts", "TEXT"), ("history_rev", "INTEGER NOT NULL DEFAULT 1"), ("forked_from", "TEXT"),
+        ("fork_point", "TEXT"), ("model_engine", "TEXT"),
+    ),
+    "messages": _SYNC_COMMON_COLUMNS + (("status", "TEXT"),),
+    "skills": _SYNC_COMMON_COLUMNS + (("field_ts", "TEXT"),),
+    "personas": _SYNC_COMMON_COLUMNS + (("field_ts", "TEXT"),),
+    "memories": _SYNC_COMMON_COLUMNS + (("field_ts", "TEXT"),),
+}
+
+# New tables. All carry `user_id` directly (listed under Ownership in docs/data.md). `sync_changes.nonce` is random per row
+# (8 random bytes, hex) and is part of the pull cursor check (docs/sync.md, Cursor).
+SYNC_TABLES_SQL = (
+    """CREATE TABLE IF NOT EXISTS sync_changes (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL,
+    entity TEXT NOT NULL,
+    ref TEXT NOT NULL,
+    chat_uuid TEXT,
+    rev INTEGER NOT NULL,
+    origin_device_id TEXT,
+    changed_at INTEGER NOT NULL,
+    nonce TEXT NOT NULL DEFAULT (lower(hex(randomblob(8))))
+)""",
+    """CREATE TABLE IF NOT EXISTS sync_pushes (
+    user_id TEXT NOT NULL,
+    push_id TEXT NOT NULL,
+    request_sha256 TEXT NOT NULL,
+    response_json TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, push_id)
+)""",
+    """CREATE TABLE IF NOT EXISTS devices (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL,
+    last_seen_at INTEGER,
+    revoked_at INTEGER
+)""",
+    """CREATE TABLE IF NOT EXISTS user_settings (
+    user_id TEXT NOT NULL,
+    key TEXT NOT NULL,
+    value TEXT,
+    rev INTEGER NOT NULL DEFAULT 1,
+    deleted_at INTEGER,
+    field_ts TEXT,
+    updated_at INTEGER,
+    PRIMARY KEY (user_id, key)
+)""",
+    """CREATE TABLE IF NOT EXISTS mcp_servers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uuid TEXT,
+    user_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    url TEXT,
+    command TEXT,
+    args TEXT,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    rev INTEGER NOT NULL DEFAULT 1,
+    deleted_at INTEGER,
+    field_ts TEXT,
+    created_at INTEGER
+)""",
+    """CREATE TABLE IF NOT EXISTS attachment_blobs (
+    user_id TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    mime_type TEXT,
+    storage_path TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, sha256)
+)""",
+)
+SYNC_NEW_TABLES = ("sync_changes", "sync_pushes", "devices", "user_settings", "mcp_servers", "attachment_blobs")
+
+# SQL expression for a UUIDv7 made now (48-bit ms timestamp, version 7, variant 10, random rest); no user function
+# needed, so rows written by any connection (code that predates the sync stories) still get an identity.
+_SQL_UUID7_NOW = (
+    "(SELECT substr(t.h, 1, 8) || '-' || substr(t.h, 9, 4) || '-7' || substr(t.r, 1, 3) || '-' || "
+    "substr('89ab', (random() & 3) + 1, 1) || substr(t.r, 4, 3) || '-' || substr(t.r, 7, 12) "
+    "FROM (SELECT printf('%012x', CAST(strftime('%s','now') AS INTEGER) * 1000 + "
+    "CAST(substr(strftime('%f','now'), 4) AS INTEGER)) AS h, lower(hex(randomblob(10))) AS r) AS t)"
+)
+_SQL_IS_UUID7 = (
+    "(length({v}) = 36 AND {v} GLOB '????????-????-7???-[89ab]???-????????????' AND {v} NOT GLOB '*[^0-9a-f-]*')"
+)
+
+
+def _uuid_trigger_sql(table: str) -> str:
+    """AFTER INSERT trigger that gives a row with a NULL `uuid` one (a chat whose id is already a UUIDv7 keeps it)."""
+    value = _SQL_UUID7_NOW
+    if table == "chats":
+        value = f"CASE WHEN {_SQL_IS_UUID7.format(v='NEW.id')} THEN NEW.id ELSE {_SQL_UUID7_NOW} END"
+    return (
+        f"CREATE TRIGGER IF NOT EXISTS trg_{table}_sync_uuid AFTER INSERT ON {table}\n"
+        f"WHEN NEW.uuid IS NULL\n"
+        f"BEGIN UPDATE {table} SET uuid = {value} WHERE rowid = NEW.rowid; END"
+    )
+
+
+# Rollback of `_migrate_sync_schema`, in dependency order (triggers and indexes first: SQLite refuses to drop a column
+# an index or trigger names). Never run automatically; `docs/data.md` repeats it verbatim. Needs SQLite 3.35+
+# (`DROP COLUMN`). `skills` is rebuilt back to its previous definition (tombstoned skills are not copied).
+SYNC_ROLLBACK_STATEMENTS = (
+    *(f"DROP TRIGGER IF EXISTS trg_{t}_sync_uuid;" for t in SYNC_UUID_TABLES),
+    "DROP TRIGGER IF EXISTS trg_skills_unowned_name;",
+    "DROP TRIGGER IF EXISTS trg_skills_unowned_name_update;",
+    *(f"DROP INDEX IF EXISTS idx_{t}_uuid;" for t in SYNC_UUID_TABLES),
+    "DROP INDEX IF EXISTS idx_skills_user_name_live;",
+    "DROP INDEX IF EXISTS idx_sync_changes_user_seq;",
+    "DROP INDEX IF EXISTS idx_sync_changes_user_ref;",
+    "DROP INDEX IF EXISTS idx_devices_user_id;",
+    "DROP INDEX IF EXISTS idx_mcp_servers_uuid;",
+    "DROP INDEX IF EXISTS idx_mcp_servers_user_id;",
+    *(f"DROP TABLE IF EXISTS {t};" for t in SYNC_NEW_TABLES),
+    *(f"ALTER TABLE {t} DROP COLUMN {col};" for t in ("chats", "messages", "personas", "memories")
+      for col, _ in reversed(SYNC_COLUMNS[t])),
+    "ALTER TABLE skills RENAME TO skills_sync;",
+    "CREATE TABLE skills (\n    id TEXT PRIMARY KEY,\n    name TEXT,\n    description TEXT,\n    instructions TEXT,\n"
+    "    timestamp REAL,\n    user_id TEXT DEFAULT NULL,\n    UNIQUE(user_id, name)\n);",
+    "INSERT INTO skills (id, name, description, instructions, timestamp, user_id) "
+    "SELECT id, name, description, instructions, timestamp, user_id FROM skills_sync WHERE deleted_at IS NULL;",
+    "DROP TABLE skills_sync;",
+    "CREATE INDEX idx_skills_user_id ON skills(user_id);",
+    "CREATE TRIGGER trg_skills_unowned_name BEFORE INSERT ON skills\nWHEN NOT EXISTS (SELECT 1 FROM skills WHERE id = NEW.id) "
+    "AND EXISTS (SELECT 1 FROM skills WHERE name = NEW.name AND id <> NEW.id AND (user_id IS NULL OR NEW.user_id IS NULL))\n"
+    "BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: skills.name'); END;",
+    "CREATE TRIGGER trg_skills_unowned_name_update BEFORE UPDATE OF name, user_id ON skills\nWHEN EXISTS "
+    "(SELECT 1 FROM skills WHERE name = NEW.name AND id <> NEW.id AND (user_id IS NULL OR NEW.user_id IS NULL))\n"
+    "BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: skills.name'); END;",
+)
+
+
+def _sync_backfill_timestamp(value: object) -> float:
+    """Return `value` as Unix seconds when it is a plausible timestamp, else now (a bad row must not stop startup)."""
+    now = time.time()
+    try:
+        ts = float(value)
+    except (TypeError, ValueError):
+        return now
+    return ts if 0 < ts <= now + 86400 else now
+
+
+def _register_sync_functions(conn: sqlite3.Connection) -> None:
+    """Register the SQL functions the backfill uses on this connection only."""
+    from backend.database.uuid7 import new_uuid7, is_uuid7
+
+    conn.create_function("sync_new_uuid7", 1, lambda ts: new_uuid7(_sync_backfill_timestamp(ts)))
+    conn.create_function("sync_is_uuid7", 1, lambda value: 1 if is_uuid7(value) else 0, deterministic=True)
+
+
+def _seed_sync_changes(c: sqlite3.Cursor) -> None:
+    """
+    Log one `sync_changes` row for every synced row (tombstones included) that has none yet; a rerun inserts nothing
+    unless a write path failed to log a change, in which case the missing row is repaired.
+
+    Order: chats, then their messages by id, then skills, personas, memories (parents before children). Temporary
+    chats and their messages are left out until saved. Per-user settings and MCP servers start empty.
+    """
+    now_ms = int(time.time() * 1000)
+    c.execute(
+        """INSERT INTO sync_changes (user_id, entity, ref, chat_uuid, rev, changed_at)
+           SELECT ch.user_id, 'chat', ch.uuid, NULL, ch.rev, ? FROM chats ch
+           WHERE COALESCE(ch.is_temporary, 0) = 0 AND ch.user_id IS NOT NULL AND NOT EXISTS (
+               SELECT 1 FROM sync_changes s WHERE s.user_id = ch.user_id AND s.entity = 'chat' AND s.ref = ch.uuid)
+           ORDER BY ch.rowid""", (now_ms,))
+    c.execute(
+        """INSERT INTO sync_changes (user_id, entity, ref, chat_uuid, rev, changed_at)
+           SELECT ch.user_id, 'message', m.uuid, ch.uuid, m.rev, ? FROM messages m JOIN chats ch ON ch.id = m.chat_id
+           WHERE COALESCE(ch.is_temporary, 0) = 0 AND ch.user_id IS NOT NULL AND NOT EXISTS (
+               SELECT 1 FROM sync_changes s WHERE s.user_id = ch.user_id AND s.entity = 'message' AND s.ref = m.uuid)
+           ORDER BY m.id""", (now_ms,))
+    for entity, table in (("skill", "skills"), ("persona", "personas"), ("memory", "memories")):
+        c.execute(
+            f"""INSERT INTO sync_changes (user_id, entity, ref, chat_uuid, rev, changed_at)
+                SELECT t.user_id, ?, t.uuid, NULL, t.rev, ? FROM {table} t
+                WHERE t.user_id IS NOT NULL AND NOT EXISTS (
+                    SELECT 1 FROM sync_changes s WHERE s.user_id = t.user_id AND s.entity = ? AND s.ref = t.uuid)
+                ORDER BY t.rowid""", (entity, now_ms, entity))
+
+
+def _migrate_sync_schema(conn: sqlite3.Connection, c: sqlite3.Cursor) -> None:
+    """
+    Add the sync schema: identity, revision and tombstone columns, the change log and the empty sync tables.
+
+    Runs as step 17, after `_assign_owners` (so every row has an owner), inside one `BEGIN IMMEDIATE` transaction: a
+    second process (`backend/auth/cli.py` also runs `init_db()`) waits for the lock, then finds the columns present.
+    Steps: add missing columns (decided by `PRAGMA table_info` inside the transaction), create the new tables, backfill
+    `uuid` with a UUIDv7 made from the row's timestamp (a chat whose id is already a UUIDv7 keeps it), create the sync
+    indexes, create the triggers that fill a NULL `uuid` for rows written by older code, and seed `sync_changes`.
+    Idempotent. Any failure rolls the whole step back and is re-raised: startup stops instead of running half-migrated.
+
+    Args:
+        conn: Connection being migrated, with no open transaction.
+        c: Cursor on that connection.
+    """
+    if conn.in_transaction:
+        conn.commit()
+    _register_sync_functions(conn)
+    c.execute("BEGIN IMMEDIATE")
+    try:
+        for table, columns in SYNC_COLUMNS.items():
+            c.execute(f"PRAGMA table_info({table})")
+            have = {r[1] for r in c.fetchall()}
+            for name, definition in columns:
+                if name not in have:
+                    logger.info(f"MIGRATION: Adding '{name}' column to '{table}' table.")
+                    c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+        for statement in SYNC_TABLES_SQL:
+            c.execute(statement)
+        for table in SYNC_UUID_TABLES:
+            ts = "timestamp" if _has_columns(c, table, "timestamp") else "NULL"  # tables of very old databases may lack it
+            if table == "chats":
+                c.execute(f"UPDATE chats SET uuid = CASE WHEN sync_is_uuid7(id) THEN id ELSE sync_new_uuid7({ts}) END "
+                          "WHERE uuid IS NULL")
+            else:
+                c.execute(f"UPDATE {table} SET uuid = sync_new_uuid7({ts}) WHERE uuid IS NULL")
+        _create_indexes(c)
+        for table in SYNC_UUID_TABLES:
+            c.execute(_uuid_trigger_sql(table))
+        for guard in SKILLS_NAME_GUARD_SQL:
+            c.execute(guard)
+        _seed_sync_changes(c)
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+
+
+# Rollback of the `anthropic_thinking` columns (added by the `message_cols` and `sub_agent_cols` migrations). Never run
+# automatically; `docs/data.md` repeats it verbatim. It deletes the stored signed thinking blocks (they are only replay state).
+THINKING_ROLLBACK_STATEMENTS = (
+    "ALTER TABLE messages DROP COLUMN anthropic_thinking",
+    "ALTER TABLE sub_agent_messages DROP COLUMN anthropic_thinking",
+)
+
+# Rollback of `_migrate_provider_schema`. Never run automatically; `docs/data.md` repeats it verbatim. It deletes every
+# provider and its stored key.
+PROVIDER_ROLLBACK_STATEMENTS = (
+    "DROP TABLE IF EXISTS provider_models",
+    "DROP TABLE IF EXISTS providers",
+)
+
+
+def _migrate_provider_schema(c: sqlite3.Cursor) -> None:
+    """
+    Create the model-provider registry tables (step 18, after the sync schema).
+
+    `providers` and `provider_models` are admin-global (no `user_id`) and server-only: they are never part of the sync
+    contract. `providers.key_encrypted` holds only a `v1.` token made by `backend/providers/crypto.py`. `kind` is
+    validated by the db wrapper, not a CHECK constraint, so a later kind needs no table rebuild. Additive and
+    idempotent (`IF NOT EXISTS`); it touches no existing table.
+
+    Args:
+        c: Cursor on the connection being migrated.
+    """
+    c.execute(
+        """CREATE TABLE IF NOT EXISTS providers (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            kind TEXT NOT NULL,
+            base_url TEXT NOT NULL,
+            key_encrypted TEXT,
+            enabled INTEGER NOT NULL DEFAULT 1,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL
+        )"""
+    )
+    c.execute(
+        """CREATE TABLE IF NOT EXISTS provider_models (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            provider_id TEXT NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+            model_id TEXT NOT NULL,
+            context_window INTEGER,
+            capabilities TEXT NOT NULL DEFAULT '{}',
+            enabled INTEGER NOT NULL DEFAULT 1,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL,
+            UNIQUE(provider_id, model_id)
+        )"""
+    )
 
 
 def init_db():
@@ -446,6 +798,7 @@ def init_db():
                 reasoning_content TEXT,
                 attachments TEXT,
                 duration_ms INTEGER DEFAULT NULL,
+                anthropic_thinking TEXT,
                 FOREIGN KEY(chat_id) REFERENCES chats(id) ON DELETE CASCADE
             )
         ''')
@@ -548,6 +901,7 @@ def init_db():
                 reasoning_content TEXT,
                 timestamp REAL,
                 duration_ms INTEGER DEFAULT NULL,
+                anthropic_thinking TEXT,
                 FOREIGN KEY(chat_id) REFERENCES chats(id) ON DELETE CASCADE
             )
         ''')
@@ -738,7 +1092,8 @@ def init_db():
             ('parent_id', 'INTEGER'),
             ('parent_type', "TEXT DEFAULT 'main'"),
             ('reasoning_content', 'TEXT'),
-            ('duration_ms', 'INTEGER DEFAULT NULL')
+            ('duration_ms', 'INTEGER DEFAULT NULL'),
+            ('anthropic_thinking', 'TEXT')
         ]
         for col_name, col_def in message_cols:
             try:
@@ -753,7 +1108,8 @@ def init_db():
             ('name', 'TEXT'),
             ('parent_type', "TEXT DEFAULT 'main'"),
             ('reasoning_content', 'TEXT'),
-            ('duration_ms', 'INTEGER DEFAULT NULL')
+            ('duration_ms', 'INTEGER DEFAULT NULL'),
+            ('anthropic_thinking', 'TEXT')
         ]
         for col_name, col_def in sub_agent_cols:
             try:
@@ -1202,6 +1558,11 @@ def init_db():
                         reasoning_content TEXT,
                         attachments TEXT,
                         duration_ms INTEGER DEFAULT NULL,
+                        anthropic_thinking TEXT,
+                        uuid TEXT,
+                        rev INTEGER NOT NULL DEFAULT 1,
+                        deleted_at INTEGER,
+                        status TEXT,
                         FOREIGN KEY(chat_id) REFERENCES chats(id) ON DELETE CASCADE
                     )
                 ''',
@@ -1236,6 +1597,7 @@ def init_db():
                         reasoning_content TEXT,
                         timestamp REAL,
                         duration_ms INTEGER DEFAULT NULL,
+                        anthropic_thinking TEXT,
                         FOREIGN KEY(chat_id) REFERENCES chats(id) ON DELETE CASCADE
                     )
                 ''',
@@ -1829,6 +2191,14 @@ def init_db():
 
         # 16. Assign owners to root rows and make skill names unique per user (see _assign_owners).
         _assign_owners(conn, c)
+
+        # 17. Sync schema: identity, revision and tombstone columns, change log and the empty sync tables
+        # (see _migrate_sync_schema). Raises on failure, which rolls back everything this step did.
+        conn.commit()
+        _migrate_sync_schema(conn, c)
+
+        # 18. Model-provider registry tables (see _migrate_provider_schema).
+        _migrate_provider_schema(c)
 
         conn.commit()
     except Exception as e:

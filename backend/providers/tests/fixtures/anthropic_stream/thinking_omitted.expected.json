@@ -1,0 +1,15 @@
+{
+ "lines": [
+  "data: {\"id\": \"msg_01\", \"object\": \"chat.completion.chunk\", \"model\": \"claude-sonnet-5\", \"choices\": [{\"index\": 0, \"delta\": {\"anthropic_thinking\": [{\"type\": \"thinking\", \"thinking\": \"\", \"signature\": \"sigOMIT==\"}]}, \"finish_reason\": null}]}",
+  "data: {\"id\": \"msg_01\", \"object\": \"chat.completion.chunk\", \"model\": \"claude-sonnet-5\", \"choices\": [{\"index\": 0, \"delta\": {\"content\": \"Done.\"}, \"finish_reason\": null}]}",
+  "data: {\"id\": \"msg_01\", \"object\": \"chat.completion.chunk\", \"model\": \"claude-sonnet-5\", \"choices\": [{\"index\": 0, \"delta\": {}, \"finish_reason\": \"stop\"}]}",
+  "data: [DONE]"
+ ],
+ "usage": {
+  "prompt_tokens": 25,
+  "completion_tokens": 9,
+  "total_tokens": 34,
+  "prompt_n": 25,
+  "predicted_n": 9
+ }
+}

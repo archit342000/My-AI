@@ -1,0 +1,28 @@
+{
+ "id": "msg_b3",
+ "object": "chat.completion",
+ "model": "claude-sonnet-5",
+ "choices": [
+  {
+   "index": 0,
+   "message": {
+    "role": "assistant",
+    "content": "Fine",
+    "anthropic_thinking": [
+     {
+      "type": "redacted_thinking",
+      "data": "XYZ=="
+     }
+    ]
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "usage": {
+  "prompt_tokens": 1,
+  "completion_tokens": 1,
+  "total_tokens": 2,
+  "prompt_n": 1,
+  "predicted_n": 1
+ }
+}

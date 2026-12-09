@@ -90,7 +90,7 @@ class BaseAgent(ABC):
         for m in db_history:
             if m.get("role") in ("assistant", "tool"):
                 msg = {"role": m["role"], "content": m.get("content")}
-                for key in ("tool_calls", "tool_call_id", "name", "reasoning_content"):
+                for key in ("tool_calls", "tool_call_id", "name", "reasoning_content", "anthropic_thinking"):
                     if m.get(key):
                         msg[key] = m[key]
                 messages.append(msg)

@@ -1,0 +1,75 @@
+{
+  "description": "Two system messages are joined; roles alternate; stream and stop map over.",
+  "request": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 1000,
+    "stream": true,
+    "stop": [
+      "END"
+    ],
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are helpful."
+      },
+      {
+        "role": "system",
+        "content": "Be brief."
+      },
+      {
+        "role": "user",
+        "content": "Hi"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello!"
+      },
+      {
+        "role": "user",
+        "content": "What is 2+2?"
+      }
+    ]
+  },
+  "expected": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 1000,
+    "system": "You are helpful.\n\nBe brief.",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hi"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hello!"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "What is 2+2?"
+          }
+        ]
+      }
+    ],
+    "stream": true,
+    "stop_sequences": [
+      "END"
+    ],
+    "thinking": {
+      "type": "adaptive",
+      "display": "summarized"
+    }
+  }
+}

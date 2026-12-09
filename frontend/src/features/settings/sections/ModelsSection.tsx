@@ -6,7 +6,7 @@ import { Input } from '../../../components/ui/Field';
 import { HoldScreen } from '../../../components/ui/HoldScreen';
 import { StatusLight } from '../../../components/ui/StatusLight';
 import { showToast } from '../../../components/ui/toast-store';
-import { sortModels } from '../../../lib/model-options';
+import { isLlamaCppModel, modelDetail, sortModels } from '../../../lib/model-options';
 import { SettingsSection, SubHead } from '../forms';
 import { SpeedTestPanel } from '../SpeedTestPanel';
 
@@ -35,7 +35,10 @@ export function ModelsSection() {
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: settingsKeys.models });
   const all = sortModels(models.data ?? []);
-  const shown = all.filter((m) => m.id.toLowerCase().includes(query.trim().toLowerCase()));
+  const needle = query.trim().toLowerCase();
+  const shown = all.filter(
+    (m) => m.id.toLowerCase().includes(needle) || m.provider?.name.toLowerCase().includes(needle),
+  );
 
   // The wait ends when the model reports loaded, or after the longest time it may take.
   const held = all.find((m) => m.id === loadingId);
@@ -104,6 +107,10 @@ export function ModelsSection() {
           const status = m.status?.value;
           const loading = status === 'loading';
           const loaded = status === 'loaded';
+          const local = isLlamaCppModel(m);
+          const detail = [local ? null : m.provider?.name, modelDetail(m)]
+            .filter(Boolean)
+            .join(' · ');
           return (
             <li key={m.id} className="crud-row">
               <div className="crud-text">
@@ -113,20 +120,23 @@ export function ModelsSection() {
                   </span>
                   <StatusLight
                     label={
-                      loaded
-                        ? 'Loaded'
-                        : loading
-                          ? 'Loading'
-                          : status
-                            ? 'Not loaded'
-                            : 'Status unknown'
+                      !local
+                        ? 'Available'
+                        : loaded
+                          ? 'Loaded'
+                          : loading
+                            ? 'Loading'
+                            : status
+                              ? 'Not loaded'
+                              : 'Status unknown'
                     }
-                    tone={loaded ? 'ok' : loading ? 'neutral' : 'off'}
+                    tone={!local ? 'neutral' : loaded ? 'ok' : loading ? 'neutral' : 'off'}
                     busy={loading}
                   />
                 </div>
+                {detail ? <div className="ui-hint crud-text__sub">{detail}</div> : null}
               </div>
-              {loaded ? (
+              {!local ? null : loaded ? (
                 <Button
                   variant="secondary"
                   className="model-row__action"
@@ -165,7 +175,7 @@ export function ModelsSection() {
       ) : null}
 
       <SubHead>Speed test</SubHead>
-      <SpeedTestPanel models={models.data ?? []} />
+      <SpeedTestPanel models={(models.data ?? []).filter(isLlamaCppModel)} />
 
       <HoldScreen open={loadingId !== null} title="Switching models">
         Freeing up memory, then loading {loadingId}. This can take a minute.

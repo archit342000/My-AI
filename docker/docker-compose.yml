@@ -33,8 +33,12 @@ services:
       - CF_ACCESS_AUD=${CF_ACCESS_AUD:-39c2a56781aaf35e80632ce59d41dd9637ea1fa0fd5dc5f9eedd38bf811c991d}
       - ADMIN_EMAIL=${ADMIN_EMAIL:-archit342000@gmail.com}
       - AUTH_STATIC_EMAIL=${AUTH_STATIC_EMAIL:-}
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
+      - SYNC_ACCESS_CLIENT_ID=${SYNC_ACCESS_CLIENT_ID:-}
+      - DEVICE_ACCESS_CLAIM=${DEVICE_ACCESS_CLAIM:-common_name}
     secrets:
       - DATA_DIR
+      - SYNC_ACCESS_CLIENT_SECRET
       - AI_URL
       - AI_API_KEY
       - EMBEDDING_URL
@@ -44,6 +48,7 @@ services:
       - PLAYWRIGHT_MCP_API_KEY
       - HF_TOKEN
       - CODE_RUNNER_API_KEY
+      - PROVIDER_KEY_SECRET
     restart: unless-stopped
 
   bastion_ssh:
@@ -299,6 +304,10 @@ secrets:
     file: ../secrets/HF_TOKEN
   CODE_RUNNER_API_KEY:
     file: ../secrets/CODE_RUNNER_API_KEY
+  SYNC_ACCESS_CLIENT_SECRET:
+    file: ../secrets/SYNC_ACCESS_CLIENT_SECRET
+  PROVIDER_KEY_SECRET:
+    file: ../secrets/PROVIDER_KEY_SECRET
   MYSQL_ROOT_PASSWORD:
     file: ../secrets/MYSQL_ROOT_PASSWORD
   MYSQL_USER:

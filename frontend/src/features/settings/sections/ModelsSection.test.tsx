@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { ApiError } from '../../../api/client';
 import { modelsApi } from '../../../api/settings';
 import { useToastStore } from '../../../components/ui/toast-store';
@@ -108,5 +108,60 @@ describe('ModelsSection', () => {
     fireEvent.click(screen.getByRole('combobox', { name: 'Model to test' }));
     fireEvent.click(screen.getByRole('option', { name: /^A\b/ }));
     expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled();
+  });
+
+  const mixed = [
+    {
+      id: 'A',
+      status: { value: 'loaded' },
+      provider: { id: 'p0', name: 'llamacpp', kind: 'llamacpp' as const },
+    },
+    {
+      id: 'openai/gpt-4o',
+      status: { value: 'available' },
+      provider: { id: 'p1', name: 'openai', kind: 'openai' as const },
+      context_window: 128000,
+      capabilities: { vision: true, tools: true, thinking: false },
+    },
+  ];
+
+  it('a model of another provider has no Load or Unload, reads Available and shows its details', async () => {
+    vi.spyOn(modelsApi, 'list').mockResolvedValue(mixed);
+    renderWithProviders(<ModelsSection />);
+    const row = (await screen.findByText('openai/gpt-4o')).closest('li') as HTMLElement;
+    expect(within(row).queryByRole('button')).toBeNull();
+    expect(within(row).getByText('Available')).toBeTruthy();
+    expect(row).toHaveTextContent('openai · 128K context · vision · tools');
+    expect(screen.getAllByRole('button', { name: /^(Load|Unload)$/ })).toHaveLength(1);
+  });
+
+  it('the speed test lists only llama.cpp models', async () => {
+    vi.spyOn(modelsApi, 'list').mockResolvedValue(mixed);
+    renderWithProviders(<ModelsSection />);
+    await screen.findByText('openai/gpt-4o');
+    fireEvent.click(screen.getByRole('combobox', { name: 'Model to test' }));
+    const options = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(options.some((t) => t?.startsWith('A'))).toBe(true);
+    expect(options.some((t) => t?.includes('openai/gpt-4o'))).toBe(false);
+  });
+
+  it('the search also finds a model by its provider name', async () => {
+    const many = ['a', 'b', 'c', 'd', 'e'].map((id) => ({
+      id,
+      status: { value: 'loaded' },
+      provider: { id: 'p0', name: 'llamacpp', kind: 'llamacpp' as const },
+    }));
+    vi.spyOn(modelsApi, 'list').mockResolvedValue([
+      ...many,
+      {
+        id: 'openai/gpt-4o',
+        status: { value: 'available' },
+        provider: { id: 'p1', name: 'work', kind: 'openai' as const },
+      },
+    ]);
+    renderWithProviders(<ModelsSection />);
+    fireEvent.change(await screen.findByLabelText('Search models'), { target: { value: 'WORK' } });
+    expect(screen.getByText('openai/gpt-4o')).toBeTruthy();
+    expect(screen.queryByText('a')).toBeNull();
   });
 });

@@ -29,8 +29,13 @@ Guide for AI agents working on `My-AI`. Details live in `docs/`; this file only 
 | Dependencies | `docs/standards/dependencies.md` |
 | Review checklist, definition of done | `docs/standards/review.md` |
 | Data layout, migrations, backups | `docs/data.md` |
+| Phone sync contract (pull, push, fork, pairing) | `docs/sync.md` |
+| Per-user settings and MCP server definitions | `docs/user-data.md` |
+| Skills, personas and memories in sync | `docs/sync-content.md` |
 | Adding tools and MCP services | `docs/tools.md` |
 | Releasing | `docs/release.md` |
+| Cloudflare Access service token for phones | `docs/cloudflare-access.md` |
+| Checklist for a sync or schema release | `docs/deploy-sync.md` |
 | Testing rules and commands | `docs/standards/testing.md` |
 | Commits, version, changelog | `docs/standards/git.md` |
 | Branching model, merge gate | `docs/standards/gitflow.md` |

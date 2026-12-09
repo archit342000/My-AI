@@ -1,0 +1,146 @@
+{
+  "description": "Signed thinking blocks on an assistant message are sent first, before text and tool_use; a turn without them sends none.",
+  "request": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 4000,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello"
+      },
+      {
+        "role": "user",
+        "content": "Weather?"
+      },
+      {
+        "role": "assistant",
+        "content": "Let me check.",
+        "tool_calls": [
+          {
+            "id": "call_t",
+            "type": "function",
+            "function": {
+              "name": "get_weather",
+              "arguments": "{\"city\":\"Oslo\"}"
+            }
+          }
+        ],
+        "anthropic_thinking": [
+          {
+            "type": "thinking",
+            "thinking": "Need the weather tool.",
+            "signature": "sig-abc"
+          },
+          {
+            "type": "redacted_thinking",
+            "data": "opaque-data"
+          }
+        ],
+        "reasoning_content": "ignored"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "call_t",
+        "name": "get_weather",
+        "content": "Rain"
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "get_weather"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "model": "claude-opus-4-8",
+    "max_tokens": 4000,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hi"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hello"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Weather?"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "Need the weather tool.",
+            "signature": "sig-abc"
+          },
+          {
+            "type": "redacted_thinking",
+            "data": "opaque-data"
+          },
+          {
+            "type": "text",
+            "text": "Let me check."
+          },
+          {
+            "type": "tool_use",
+            "id": "call_t",
+            "name": "get_weather",
+            "input": {
+              "city": "Oslo"
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "call_t",
+            "content": "Rain"
+          }
+        ]
+      }
+    ],
+    "thinking": {
+      "type": "adaptive",
+      "display": "summarized"
+    },
+    "tools": [
+      {
+        "name": "get_weather",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    ],
+    "tool_choice": {
+      "type": "auto"
+    }
+  }
+}

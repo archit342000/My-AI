@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
+import { devicesApi } from '../../api/devices';
+import { providersApi } from '../../api/providers';
 import { modelsApi, personasApi, preferencesApi, settingsApi, skillsApi } from '../../api/settings';
 import { markSaved, resetSaveLight } from '../../lib/save-light';
 import { ADMIN, USER, signInAs } from '../../test/roles';
@@ -62,9 +64,11 @@ describe('SettingsPage', () => {
     signInAs(ADMIN);
     resetSaveLight();
     vi.spyOn(modelsApi, 'list').mockResolvedValue([]);
+    vi.spyOn(providersApi, 'list').mockResolvedValue([]);
     vi.spyOn(personasApi, 'list').mockResolvedValue([]);
     vi.spyOn(skillsApi, 'list').mockResolvedValue([]);
     vi.spyOn(preferencesApi, 'list').mockResolvedValue([]);
+    vi.spyOn(devicesApi, 'list').mockResolvedValue([]);
     vi.spyOn(settingsApi, 'getAgents').mockResolvedValue({});
     vi.spyOn(settingsApi, 'getBrowser').mockResolvedValue({ stealth_level: 'minimal' });
     vi.spyOn(settingsApi, 'getSystem').mockResolvedValue({
@@ -84,12 +88,22 @@ describe('SettingsPage', () => {
     expect(document.documentElement.dataset.settings).toBeUndefined();
   });
 
-  it('is a page with Back, its seven parts listed and all in one column', () => {
+  it('is a page with Back, its nine parts listed and all in one column', () => {
     renderAt('/chat/c1?settings=chat');
     const page = screen.getByRole('region', { name: 'Settings' });
     expect(within(page).getByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
     expect(within(page).getByRole('button', { name: 'Back' })).toBeTruthy();
-    const names = ['Chat', 'Models', 'Personas', 'Skills', 'Memory', 'Agents', 'System'];
+    const names = [
+      'Chat',
+      'Models',
+      'Providers',
+      'Personas',
+      'Skills',
+      'Memory',
+      'Devices',
+      'Agents',
+      'System',
+    ];
     expect(
       list()
         .getAllByRole('button')
@@ -103,16 +117,17 @@ describe('SettingsPage', () => {
     expect(screen.queryByRole('dialog')).toBeNull(); // a page, not a pop-up
   });
 
-  it("a user gets five parts: models and agents are the admin's, and their data is never asked for", async () => {
+  it("a user gets six parts: models, providers and agents are the admin's, and their data is never asked for", async () => {
     signInAs(USER);
     renderAt('/?settings=models'); // asks for a part that is not theirs: opens at Chat
     expect(
       list()
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Chat', 'Personas', 'Skills', 'Memory', 'System']);
+    ).toEqual(['Chat', 'Personas', 'Skills', 'Memory', 'Devices', 'System']);
     expect(list().getByRole('button', { name: 'Chat' }).getAttribute('aria-current')).toBe('true');
     await screen.findByText(/Version 9\.9\.9/);
+    expect(providersApi.list).not.toHaveBeenCalled();
     expect(settingsApi.getAgents).not.toHaveBeenCalled();
     expect(settingsApi.getBrowser).not.toHaveBeenCalled();
     expect(settingsApi.getSystem).not.toHaveBeenCalled();

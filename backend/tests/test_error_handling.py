@@ -106,3 +106,24 @@ def test_circuit_breaker_thread_safety():
         t.join()
         
     assert cb.state in ('closed', 'open')
+
+
+def test_provider_error_message_is_its_text_and_defaults():
+    from backend.error_handling import ProviderError
+    err = ProviderError("OpenAI: rate limit reached.")
+    assert str(err) == "OpenAI: rate limit reached."
+    assert err.message == "OpenAI: rate limit reached."
+    assert err.retryable is False
+    assert err.detail == ""
+    assert ProviderError("x", retryable=True, detail="status=503").retryable is True
+
+
+def test_user_stream_error_passes_only_provider_errors_through():
+    from backend.error_handling import ProviderError, USER_STREAM_ERROR, user_stream_error
+
+    class LookAlike(Exception):
+        message = "leaky look-alike"
+
+    assert user_stream_error(ProviderError("OpenAI: the API key was rejected.")) == "OpenAI: the API key was rejected."
+    assert user_stream_error(ValueError("boom")) == USER_STREAM_ERROR
+    assert user_stream_error(LookAlike()) == USER_STREAM_ERROR

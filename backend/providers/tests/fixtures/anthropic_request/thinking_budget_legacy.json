@@ -1,0 +1,33 @@
+{
+  "description": "A budget-family model gets enabled thinking with the requested budget and no effort.",
+  "request": {
+    "model": "claude-haiku-4-5",
+    "max_tokens": 8000,
+    "thinking_budget_tokens": 4000,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "expected": {
+    "model": "claude-haiku-4-5",
+    "max_tokens": 8000,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hi"
+          }
+        ]
+      }
+    ],
+    "thinking": {
+      "type": "enabled",
+      "budget_tokens": 4000
+    }
+  }
+}
