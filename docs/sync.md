@@ -2,7 +2,7 @@
 
 The single entry point for how the phone (Android, Room) and the server (the hub) exchange chats and settings. Status: contract v1, written by
 MA-118 and implemented by the stories in "Owners". It is normative: MUST and SHOULD are used as in RFC 2119. Companions (also normative):
-`docs/sync-entities.md` (per-entity wire fields, which are last-writer-wins) and `docs/sync-device.md` (device auth, pairing, blobs, device turns).
+`docs/sync-entities.md` (per-entity wire fields, which are last-writer-wins) and `docs/sync-device.md` (device auth, email sign-in, blobs, device turns).
 Cite a section of this file, not a story. Schema: `docs/data.md`. Error shape: `docs/standards/api.md`.
 
 ## Model
@@ -163,9 +163,9 @@ Per-block and per-item `code` values inside a `200` push result: `uuid_conflict`
 
 Over a count or body limit: `413 payload_too_large`. One oversized field: a `rejected` block with `field_too_large`.
 
-## Blobs, pairing and device turns
+## Blobs, sign-in and device turns
 
-Summarised here, specified in `docs/sync-device.md`: attachments are content-addressed blobs (`PUT/GET/HEAD /api/sync/blobs/<sha256>`, owner-scoped, `404` for a foreign hash); the pairing payload is JSON with `v`, `base_url`, the Cloudflare Access service-token `access` pair, the device token and a name, shown once, carried by a `myai://pair?p=` link or QR; a device starts a server turn with `POST /v1/chat/completions` carrying the chat `id` and a client-made user message `uuid`, reattaches with `GET /api/chats/<id>/stream` and stops with `POST /api/chats/<id>/stop`.
+Summarised here, specified in `docs/sync-device.md`: attachments are content-addressed blobs (`PUT/GET/HEAD /api/sync/blobs/<sha256>`, owner-scoped, `404` for a foreign hash); the sign-in payload is JSON with `v`, `base_url`, the Cloudflare Access service-token `access` id and secret, the device token and a name, shown once, delivered in the URL fragment after email sign-in; a device starts a server turn with `POST /v1/chat/completions` carrying the chat `id` and a client-made user message `uuid`, reattaches with `GET /api/chats/<id>/stream` and stops with `POST /api/chats/<id>/stop`.
 
 ## Owners and compatibility
 
@@ -173,10 +173,10 @@ Summarised here, specified in `docs/sync-device.md`: attachments are content-add
 |---------|----------|
 | Schema, ids, tombstone columns | MA-118 (`backend/database/init_db.py`) |
 | Write paths log changes, tombstones, uuids | MA-119 |
-| Device auth, pairing | MA-120 |
+| Device auth, sign-in | MA-120, MA-138, MA-139 |
 | Pull and cursor | MA-121 |
 | Push, fork, replay | MA-122 |
 | Blobs | MA-125 |
 | Device side (Room, outbox) | AC-55 to AC-58, AC-62 |
 
-New optional fields and new codes may be added without notice; clients ignore unknown fields. A changed meaning needs a new path or, for the pairing payload, a new `v`.
+New optional fields and new codes may be added without notice; clients ignore unknown fields. A changed meaning needs a new path or, for the sign-in payload, a new `v`.

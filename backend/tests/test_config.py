@@ -184,7 +184,7 @@ def test_temporary_chat_ttl_defaults_to_a_day_and_reads_the_environment():
     importlib.reload(backend.config)
 
 
-# --- device pairing settings ---
+# --- device sign-in settings ---
 
 def _device_settings(monkeypatch, **env):
     import backend.config as c
@@ -237,7 +237,7 @@ def test_device_settings_are_read_and_the_base_url_is_normalised(clean_env, monk
         importlib.reload(c)
 
 
-def test_empty_pairing_settings_do_not_fail_validation():
+def test_empty_signin_settings_do_not_fail_validation():
     from backend.config import validate_auth_config
     with _auth(PUBLIC_BASE_URL="", SYNC_ACCESS_CLIENT_ID="", SYNC_ACCESS_CLIENT_SECRET="", DEVICE_ACCESS_CLAIM="common_name"):
         validate_auth_config()
@@ -266,7 +266,7 @@ def test_device_claim_with_whitespace_is_rejected():
         validate_auth_config()
 
 
-def test_pairing_settings_are_not_needed_with_the_static_provider():
+def test_signin_settings_are_not_needed_with_the_static_provider():
     from backend.config import validate_auth_config
     with _auth(AUTH_PROVIDER="static", AUTH_STATIC_EMAIL="a@x.io", CF_ACCESS_TEAM_DOMAIN="", CF_ACCESS_AUD="",
                PUBLIC_BASE_URL=""):

@@ -397,7 +397,7 @@ def authenticate_request():
     """
     Verify the caller on every route, WebSocket upgrades included: 401 without a valid identity, 403 for an unknown or inactive user.
 
-    A request with `Authorization: Bearer mai_dev_...` behind Cloudflare Access is a paired phone and takes the device
+    A request with `Authorization: Bearer mai_dev_...` behind Cloudflare Access is a signed-in phone and takes the device
     path (never the browser path); it acts as the device's user with the ordinary `user` role.
     """
     provider = get_provider()

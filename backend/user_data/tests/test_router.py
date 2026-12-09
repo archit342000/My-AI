@@ -1,4 +1,4 @@
-"""Tests for the `/api/user` routes over a real temporary database, as two users and as a paired device."""
+"""Tests for the `/api/user` routes over a real temporary database, as two users and as a signed-in device."""
 import io
 import json
 from unittest.mock import patch

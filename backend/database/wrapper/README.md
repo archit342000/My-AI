@@ -28,7 +28,7 @@
 | `sync_push_ops.py` | Entry points of sync push: `begin_sync_push` (the `PushTransaction`), `get_stored_push` (replay fast path, no write lock) and `lookup_sync_chat` (ownership probe for delete blocks; another user's chat reports only existence). | `SyncPushOpsMixin` |
 | `task_ops.py` | Persistence related to background tasks. | `TaskOpsMixin` |
 | `user_ops.py` | Users table: lookup by email or id, create, activate/deactivate, list. | `UserOpsMixin` |
-| `device_ops.py` | Devices table (paired phones): create with token hash and how it was added (`via`: `pairing` or `signin`), read with its user, list, revoke, throttled last-seen touch. Only the token hash is stored. | `DeviceOpsMixin` |
+| `device_ops.py` | Devices table (signed-in phones): create with token hash and how it was added (`via`: `signin`; `pairing` only on rows from before email-only sign-in), read with its user, list, revoke, throttled last-seen touch. Only the token hash is stored. | `DeviceOpsMixin` |
 | `blob_ops.py` | Attachment blobs table (content-addressed bytes per owner): idempotent insert that reports whether a row was added, owner-scoped lookup. | `BlobOpsMixin` |
 
 ## 🧩 Architectural Context

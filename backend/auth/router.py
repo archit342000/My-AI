@@ -1,6 +1,7 @@
 """
-Device pairing routes (`/api/devices`): create, enrol, list and revoke the caller's paired phones; and the email sign-in
-pages (`/device-signin`). Browser sessions only. The sign-in pages are server-rendered HTML (see `docs/standards/api.md`).
+Device routes (`/api/devices`): enrol (email sign-in), list and sign out the caller's phones, and a phone's own sign-out;
+and the email sign-in pages (`/device-signin`). Browser sessions only, except `POST /api/devices/me/signout`, which is
+device-path only. The sign-in pages are server-rendered HTML (see `docs/standards/api.md`).
 """
 from flask import Blueprint, Response, g, jsonify, request
 
@@ -17,7 +18,9 @@ signin_bp = Blueprint("device_signin", __name__)
 
 @devices_bp.before_request
 def forbid_devices():
-    """A paired phone cannot pair, list or revoke devices: only a browser session can."""
+    """A signed-in phone cannot enrol, list or sign out other devices (only a browser session can); it may sign itself out."""
+    if request.endpoint == "devices.signout_device":
+        return None
     if g.get("device") is not None:
         return jsonify({"error": "Forbidden"}), 403
     return None
@@ -47,17 +50,17 @@ def _enroll_limited(user: dict) -> int | None:
 
 @signin_bp.route("", methods=["GET"])
 def signin_page():
-    """The confirm page for `?name=<device name>`: the signed-in email, the name, Allow and Cancel. Never a payload."""
+    """The sign-in page for `?name=<device name>`: "Signing you in..." and a nonce its script posts at once. Never a payload."""
     name = devices.validate_device_name(request.args.get("name"))
     if name is None:
         return _html(signin.render_error("invalid_request"), 400)
-    if not devices.pairing_configured():
-        return _html(signin.render_error("pairing_not_configured"), 503)
+    if not devices.signin_configured():
+        return _html(signin.render_error("signin_not_configured"), 503)
     user = current_user()
     retry_after = _enroll_limited(user)
     if retry_after is not None:
         return _html(signin.render_error("rate_limited"), 429, retry_after=retry_after)
-    return _html(signin.render_confirm(user["email"], name, signin.nonces.issue(user["id"], name)))
+    return _html(signin.render_signin(signin.nonces.issue(user["id"], name)))
 
 
 @signin_bp.route("/done", methods=["GET"])
@@ -69,7 +72,7 @@ def signin_done():
 @devices_bp.route("/enroll", methods=["POST"])
 def enroll_device():
     """
-    Enrol the phone the user just confirmed on `/device-signin` and return the pairing payload, the link and the fragment.
+    Enrol the phone whose sign-in page the user just loaded and return the sign-in payload and its fragment.
 
     The Origin must be this app's, the body a JSON object with the page's one-time nonce, and the device name is the one
     the nonce was issued for. Browser sessions only (the blueprint hook refuses the device path).
@@ -90,29 +93,13 @@ def enroll_device():
         response.status_code = 429
         response.headers["Retry-After"] = str(retry_after)
         return response
-    if not devices.pairing_configured():
-        return jsonify({"error": devices.NOT_CONFIGURED_MESSAGE, "code": "pairing_not_configured"}), 503
+    if not devices.signin_configured():
+        return jsonify({"error": devices.NOT_CONFIGURED_MESSAGE, "code": "signin_not_configured"}), 503
     name = signin.nonces.consume(nonce, user["id"])
     if name is None:
         return jsonify({"error": signin.INVALID_NONCE_MESSAGE, "code": "invalid_nonce"}), 403
-    _, payload = devices.enroll_device(user, name, "signin")
-    link = devices.pairing_link(payload)
-    return jsonify({**payload, "link": link, "fragment": devices.encode_payload(payload)}), 201
-
-
-@devices_bp.route("", methods=["POST"])
-def create_device():
-    """Pair a new device: store the hash of a fresh token and return the pairing payload and link once."""
-    data, err = read_json_object(extra={"code": "invalid_request"})
-    if err:
-        return err
-    name = devices.validate_device_name(data.get("name"))
-    if name is None:
-        return jsonify({"error": f"name is required (1-{devices.MAX_NAME_LENGTH} characters)", "code": "invalid_request"}), 400
-    if not devices.pairing_configured():
-        return jsonify({"error": devices.NOT_CONFIGURED_MESSAGE, "code": "pairing_not_configured"}), 503
-    _, payload = devices.enroll_device(current_user(), name, "pairing")
-    return jsonify({**payload, "link": devices.pairing_link(payload)}), 201
+    _, payload = devices.enroll_device(user, name)
+    return jsonify({**payload, "fragment": devices.encode_payload(payload)}), 201
 
 
 @devices_bp.route("", methods=["GET"])
@@ -123,10 +110,24 @@ def list_devices():
 
 @devices_bp.route("/<device_id>", methods=["DELETE"])
 def revoke_device(device_id):
-    """Revoke one of the caller's devices; its token is refused from the next request. Revoking twice is fine."""
+    """Sign out one of the caller's devices; its token is refused from the next request. Doing it twice is fine."""
     outcome = db.revoke_device(current_user()["id"], device_id)
     if outcome == "not_found":
         return jsonify({"error": "Device not found"}), 404
     if outcome == "revoked":
-        log_event("device_revoked", {"device_id": device_id})
+        log_event("device_revoked", {"device_id": device_id, "by": "browser"})
+    return jsonify({"success": True})
+
+
+@devices_bp.route("/me/signout", methods=["POST"])
+def signout_device():
+    """Sign out the calling device (device path only): its token is refused from the next request."""
+    device = g.get("device")
+    if device is None:
+        return jsonify({"error": "Forbidden"}), 403
+    outcome = db.revoke_device(current_user()["id"], device["id"])
+    if outcome == "not_found":
+        return jsonify({"error": "Device not found"}), 404
+    if outcome == "revoked":
+        log_event("device_revoked", {"device_id": device["id"], "by": "device"})
     return jsonify({"success": True})

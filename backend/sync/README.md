@@ -4,7 +4,7 @@
 ## Layout
 | File | Purpose |
 | :--- | :--- |
-| `router.py` | `sync_bp` (`/api/sync`): `GET /pull` and `POST /push`. Thin: pull reads `cursor` and `limit`; push checks the body size, reads the JSON and calls `handle_push` (`Idempotent-Replay: true` on a replay). Runs behind `authenticate_request`, so browser sessions and paired devices both reach it as their user. |
+| `router.py` | `sync_bp` (`/api/sync`): `GET /pull` and `POST /push`. Thin: pull reads `cursor` and `limit`; push checks the body size, reads the JSON and calls `handle_push` (`Idempotent-Replay: true` on a replay). Runs behind `authenticate_request`, so browser sessions and signed-in devices both reach it as their user. |
 | `pull.py` | `parse_cursor`, `parse_limit`, `build_pull_response`: validates the query, makes one database call, orders the page (chat objects first, then the rest in seq order) and builds `next_cursor`. |
 | `wire.py` | `WIRE_COLUMNS`: the only table of wire names and server columns (`docs/sync-entities.md`); `to_wire` and `stub`. A column not listed never reaches the wire. |
 | `push.py` | `handle_push` (parse, replay check, delete blocks, then one transaction over the other blocks and entity items, response stored under the `push_id`); an entity list without an applier answers `rejected` / `not_supported`. |

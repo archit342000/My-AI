@@ -103,11 +103,11 @@ def test_touch_is_throttled(db, alice):
     assert db.list_devices(alice["id"])[0]["last_seen_at"] == 1_060_000
 
 
-def test_via_is_stored_listed_and_defaults_to_pairing(db, alice):
-    paired = db.create_device(alice["id"], "Paired", sha("a"))
-    signed_in = db.create_device(alice["id"], "Signed in", sha("b"), via="signin")
-    assert (paired["via"], signed_in["via"]) == ("pairing", "signin")
-    assert {d["id"]: d["via"] for d in db.list_devices(alice["id"])} == {paired["id"]: "pairing", signed_in["id"]: "signin"}
+def test_via_is_stored_listed_and_defaults_to_signin(db, alice):
+    legacy = db.create_device(alice["id"], "Legacy", sha("a"), via="pairing")
+    signed_in = db.create_device(alice["id"], "Signed in", sha("b"))
+    assert (legacy["via"], signed_in["via"]) == ("pairing", "signin")
+    assert {d["id"]: d["via"] for d in db.list_devices(alice["id"])} == {legacy["id"]: "pairing", signed_in["id"]: "signin"}
 
 
 def test_an_unknown_via_is_refused_and_nothing_is_stored(db, alice):

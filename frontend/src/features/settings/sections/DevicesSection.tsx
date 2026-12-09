@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ApiError } from '../../../api/client';
-import type { PairedDevice } from '../../../api/devices';
+import type { SignedInDevice } from '../../../api/devices';
 import { Button } from '../../../components/ui/Button';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { EmptyState } from '../../../components/ui/EmptyState';
@@ -10,24 +10,14 @@ import { Tag } from '../../../components/ui/Tag';
 import { showToast } from '../../../components/ui/toast-store';
 import { fullDateTime } from '../../../lib/format-time';
 import { SettingsSection } from '../forms';
-import { PairDeviceDialog } from '../PairDeviceDialog';
 import { useDevices, useRevokeDevice } from '../useDevices';
 
-/** Devices: the phones paired with the account. Pair a new one, or revoke one so its token stops working at once. */
+/** Signed-in devices: the phones signed in with the account. Sign one out so it stops syncing at once. */
 export function DevicesSection() {
   const devices = useDevices();
   const revoke = useRevokeDevice();
-  const [pairing, setPairing] = useState(false);
-  const [toRevoke, setToRevoke] = useState<PairedDevice | null>(null);
+  const [toRevoke, setToRevoke] = useState<SignedInDevice | null>(null);
   const list = devices.data ?? [];
-  const pairButton = (
-    <Button variant="quiet" onClick={() => setPairing(true)}>
-      Pair a device
-    </Button>
-  );
-
-  // The empty state carries its own button.
-  const showPairButton = devices.isError || list.length > 0;
 
   async function confirmRevoke() {
     const target = toRevoke;
@@ -36,7 +26,7 @@ export function DevicesSection() {
     // mutateAsync, not the per-call callbacks of mutate: those only fire for the latest of overlapping revokes.
     try {
       await revoke.mutateAsync(target.id);
-      showToast('Device revoked', 'success');
+      showToast('Device signed out', 'success');
     } catch (err) {
       // A 403 is already toasted by the client, once.
       if (err instanceof ApiError && err.status === 403) return;
@@ -46,7 +36,7 @@ export function DevicesSection() {
         showToast(
           err instanceof Error && err.message
             ? err.message
-            : 'The device could not be revoked. Try again.',
+            : 'The device could not be signed out. Try again.',
           'error',
         );
     }
@@ -55,8 +45,8 @@ export function DevicesSection() {
   return (
     <SettingsSection
       id="devices"
-      title="Devices"
-      lead="Phones paired with your account. Revoke one to stop it working at once."
+      title="Signed-in devices"
+      lead="Phones signed in with your account. Sign one out to stop it syncing at once."
     >
       <div className="dev">
         {devices.isPending ? (
@@ -67,9 +57,8 @@ export function DevicesSection() {
           </Notice>
         ) : list.length === 0 ? (
           <EmptyState
-            title="No devices paired"
-            description="Pair a phone to use your chats on it."
-            action={pairButton}
+            title="No signed-in devices"
+            description="Sign in with your email in the My-AI app on your phone and it appears here."
           />
         ) : (
           <ul className="crud-list">
@@ -78,10 +67,10 @@ export function DevicesSection() {
                 <div className="crud-text">
                   <div className="crud-title">
                     <span className="crud-title__name">{d.name}</span>
-                    {d.revoked_at ? <Tag>Revoked</Tag> : null}
+                    {d.revoked_at ? <Tag>Signed out</Tag> : null}
                   </div>
                   <div className="ui-hint dev__sub">
-                    {d.via === 'signin' ? 'Added by sign-in' : 'Paired'} {fullDateTime(d.created_at)}
+                    Signed in {fullDateTime(d.created_at)}
                     {' · '}
                     {d.last_seen_at ? `Last used ${fullDateTime(d.last_seen_at)}` : 'Never used'}
                   </div>
@@ -90,25 +79,22 @@ export function DevicesSection() {
                   <Button
                     variant="secondary"
                     size="sm"
-                    aria-label={`Revoke ${d.name}`}
+                    aria-label={`Sign out ${d.name}`}
                     onClick={() => setToRevoke(d)}
                   >
-                    Revoke
+                    Sign out
                   </Button>
                 )}
               </li>
             ))}
           </ul>
         )}
-        {showPairButton ? pairButton : null}
       </div>
-      {/* Mounted here, outside the branches above, so a list that goes from empty to one row cannot drop a shown secret. */}
-      <PairDeviceDialog open={pairing} onClose={() => setPairing(false)} />
       <ConfirmDialog
         open={toRevoke !== null}
-        title="Revoke this device?"
-        message={`"${toRevoke?.name ?? ''}" stops working at once. You can pair it again later.`}
-        confirmLabel="Revoke device"
+        title="Sign out this device?"
+        message={`"${toRevoke?.name ?? ''}" is signed out at once and stops syncing. It can sign in again from the app.`}
+        confirmLabel="Sign out"
         danger
         onCancel={() => setToRevoke(null)}
         onConfirm={() => void confirmRevoke()}

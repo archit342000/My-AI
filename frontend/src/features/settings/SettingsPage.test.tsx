@@ -100,7 +100,7 @@ describe('SettingsPage', () => {
       'Personas',
       'Skills',
       'Memory',
-      'Devices',
+      'Signed-in devices',
       'Agents',
       'System',
     ];
@@ -124,7 +124,7 @@ describe('SettingsPage', () => {
       list()
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Chat', 'Personas', 'Skills', 'Memory', 'Devices', 'System']);
+    ).toEqual(['Chat', 'Personas', 'Skills', 'Memory', 'Signed-in devices', 'System']);
     expect(list().getByRole('button', { name: 'Chat' }).getAttribute('aria-current')).toBe('true');
     await screen.findByText(/Version 9\.9\.9/);
     expect(providersApi.list).not.toHaveBeenCalled();

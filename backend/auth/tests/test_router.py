@@ -1,7 +1,6 @@
-import base64
 import hashlib
-import json
 import os
+import re
 import shutil
 import tempfile
 from unittest.mock import patch
@@ -10,12 +9,21 @@ import pytest
 from flask import Flask, g
 
 from backend import config
-from backend.auth.router import devices_bp
+from backend.auth import rate_limit, signin
+from backend.auth.router import devices_bp, signin_bp
 from backend.database.db_wrapper import DatabaseWrapper
 from backend.database.init_db import init_db
 
-PAIRING = dict(PUBLIC_BASE_URL="https://my-ai.example.com", SYNC_ACCESS_CLIENT_ID="cid.access",
-               SYNC_ACCESS_CLIENT_SECRET="the-secret")
+ORIGIN = "https://my-ai.example.com"
+SIGNIN = dict(PUBLIC_BASE_URL=ORIGIN, SYNC_ACCESS_CLIENT_ID="cid.access", SYNC_ACCESS_CLIENT_SECRET="the-secret")
+
+
+@pytest.fixture(autouse=True)
+def fresh_state():
+    rate_limit.reset_limiters()
+    with patch.object(signin, "nonces", signin.NonceStore()):
+        yield
+    rate_limit.reset_limiters()
 
 
 @pytest.fixture
@@ -44,76 +52,81 @@ def users(real_db):
 def app(login_as):
     flask_app = Flask(__name__)
     flask_app.register_blueprint(devices_bp, url_prefix="/api/devices")
+    flask_app.register_blueprint(signin_bp, url_prefix="/device-signin")
+
+    @flask_app.before_request
+    def _device_of_the_request():
+        if flask_app.config.get("_AS_DEVICE"):
+            g.device = flask_app.config["_AS_DEVICE"]
     return flask_app
 
 
 @pytest.fixture
 def client(app, users, login_as):
     login_as(app, users[0])
-    with patch.multiple(config, **PAIRING):
+    with patch.multiple(config, **SIGNIN):
         yield app.test_client()
 
 
-def pair(client, name="Pixel 9"):
-    return client.post("/api/devices", json={"name": name})
-
-
-def test_create_returns_the_payload_once_and_stores_only_the_hash(client, real_db, users):
-    response = pair(client)
-    assert response.status_code == 201
-    body = response.get_json()
-    token = body["device"]["token"]
-    assert body["v"] == 1 and body["base_url"] == "https://my-ai.example.com" and body["name"] == "Pixel 9"
-    assert body["access"] == {"client_id": "cid.access", "client_secret": "the-secret"}
-    assert token.startswith("mai_dev_") and len(token) == 51
-    encoded = body["link"][len("myai://pair?p="):]
-    decoded = json.loads(base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)))
-    assert decoded == {k: v for k, v in body.items() if k != "link"}
-    stored = real_db.get_device_with_user(hashlib.sha256(token.encode()).hexdigest())
-    assert stored["id"] == body["device"]["id"] and stored["user"]["id"] == users[0]["id"]
-    listed = client.get("/api/devices").get_data(as_text=True)
-    assert token not in listed and "the-secret" not in listed
-
-
-@pytest.mark.parametrize("body", [{}, {"name": ""}, {"name": "   "}, {"name": 5}, {"name": "x" * 81}])
-def test_blank_or_oversized_name_is_400(client, real_db, body):
-    response = client.post("/api/devices", json=body)
-    assert response.status_code == 400 and response.get_json()["code"] == "invalid_request"
-    assert real_db.list_devices(g_user_id(client)) == []
+def sign_in(client, name="Pixel 9"):
+    """Load the sign-in page, then post its nonce to enrol, as the page script does."""
+    page = client.get("/device-signin", query_string={"name": name})
+    nonce = re.search(r'data-nonce="([^"]+)"', page.get_data(as_text=True)).group(1)
+    return client.post("/api/devices/enroll", json={"nonce": nonce}, headers={"Origin": ORIGIN})
 
 
 def g_user_id(client):
     return client.application.config["_TEST_LOGIN_STATE"]["user"]["id"]
 
 
-def test_a_non_json_body_is_400(client):
-    response = client.post("/api/devices", data="x")
-    assert response.status_code == 400 and response.get_json()["code"] == "invalid_request"
+def as_device(app, device_id="d", name="phone"):
+    """Make the following requests of `app` come from a device (the real hook is in app.py); `None` ends it."""
+    app.config["_AS_DEVICE"] = {"id": device_id, "name": name} if device_id else None
 
 
-def test_a_name_that_cannot_be_stored_is_400_not_500(client):
-    response = client.post("/api/devices", data='{"name": "\\ud800"}', content_type="application/json")
-    assert response.status_code == 400 and response.get_json()["code"] == "invalid_request"
-
-
-def test_name_is_trimmed(client):
-    assert pair(client, "  Pixel  ").get_json()["name"] == "Pixel"
-
-
-@pytest.mark.parametrize("missing", list(PAIRING))
-def test_unset_pairing_config_is_503_and_writes_nothing(client, real_db, missing):
-    with patch.object(config, missing, ""):
-        response = pair(client)
-    assert response.status_code == 503
+def test_enrol_returns_the_payload_once_and_stores_only_the_hash(client, real_db, users):
+    response = sign_in(client)
+    assert response.status_code == 201
     body = response.get_json()
-    assert body["code"] == "pairing_not_configured" and "PUBLIC_BASE_URL" in body["error"]
+    token = body["device"]["token"]
+    assert body["v"] == 1 and body["base_url"] == ORIGIN and body["name"] == "Pixel 9"
+    assert body["access"] == {"client_id": "cid.access", "client_secret": "the-secret"}
+    assert token.startswith("mai_dev_") and len(token) == 51 and "link" not in body
+    stored = real_db.get_device_with_user(hashlib.sha256(token.encode()).hexdigest())
+    assert stored["id"] == body["device"]["id"] and stored["user"]["id"] == users[0]["id"]
+    listed = client.get("/api/devices").get_data(as_text=True)
+    assert token not in listed and "the-secret" not in listed
+
+
+def test_post_to_the_collection_is_405_because_nothing_creates_a_device_there(client, real_db):
+    assert client.post("/api/devices", json={"name": "Pixel"}).status_code == 405
+    assert real_db.list_devices(g_user_id(client)) == []
+
+
+@pytest.mark.parametrize("query", ["", "?name=", "?name=%20%20%20", "?name=" + "x" * 81])
+def test_blank_or_oversized_name_is_an_error_page(client, real_db, query):
+    response = client.get("/device-signin" + query)
+    assert response.status_code == 400 and 'data-error="invalid_request"' in response.get_data(as_text=True)
+    assert real_db.list_devices(g_user_id(client)) == []
+
+
+def test_name_is_trimmed(client, real_db):
+    assert sign_in(client, "  Pixel  ").get_json()["name"] == "Pixel"
+    assert [d["name"] for d in real_db.list_devices(g_user_id(client))] == ["Pixel"]
+
+
+@pytest.mark.parametrize("missing", list(SIGNIN))
+def test_unset_signin_config_is_503_and_writes_nothing(client, real_db, missing):
+    with patch.object(config, missing, ""):
+        response = client.get("/device-signin", query_string={"name": "Pixel"})
+    assert response.status_code == 503 and 'data-error="signin_not_configured"' in response.get_data(as_text=True)
     assert real_db.list_devices(g_user_id(client)) == []
 
 
 def test_list_shows_only_the_callers_devices(client, app, real_db, users, login_as):
-    pair(client, "Mine")
+    sign_in(client, "Mine")
     login_as(app, users[1])
-    pair(client, "Theirs")
+    sign_in(client, "Theirs")
     assert [d["name"] for d in client.get("/api/devices").get_json()] == ["Theirs"]
     login_as(app, users[0])
     listed = client.get("/api/devices").get_json()
@@ -122,15 +135,17 @@ def test_list_shows_only_the_callers_devices(client, app, real_db, users, login_
 
 
 def test_revoke_own_device_twice_is_200(client, real_db):
-    device_id = pair(client).get_json()["device"]["id"]
-    assert client.delete(f"/api/devices/{device_id}").get_json() == {"success": True}
+    device_id = sign_in(client).get_json()["device"]["id"]
+    with patch("backend.auth.router.log_event") as events:
+        assert client.delete(f"/api/devices/{device_id}").get_json() == {"success": True}
+    events.assert_called_once_with("device_revoked", {"device_id": device_id, "by": "browser"})
     assert client.get("/api/devices").get_json()[0]["revoked_at"] is not None
     assert client.delete(f"/api/devices/{device_id}").status_code == 200
 
 
 def test_revoking_another_users_or_unknown_device_is_404(client, app, real_db, users, login_as):
     login_as(app, users[1])
-    theirs = pair(client, "Theirs").get_json()["device"]["id"]
+    theirs = sign_in(client, "Theirs").get_json()["device"]["id"]
     login_as(app, users[0])
     assert client.delete(f"/api/devices/{theirs}").status_code == 404
     assert client.delete("/api/devices/missing").status_code == 404
@@ -138,16 +153,64 @@ def test_revoking_another_users_or_unknown_device_is_404(client, app, real_db, u
     assert client.get("/api/devices").get_json()[0]["revoked_at"] is None
 
 
-def test_a_request_as_a_device_is_403_on_all_three_routes(client, app, real_db):
-    @app.before_request
-    def _as_device():
-        g.device = {"id": "d", "name": "phone"}
-    assert client.post("/api/devices", json={"name": "x"}).status_code == 403
+def test_a_request_as_a_device_is_refused_on_list_delete_enroll_and_post(client, app, real_db):
+    as_device(app)
+    assert client.post("/api/devices", json={"name": "x"}).status_code == 405
     assert client.get("/api/devices").status_code == 403
     assert client.delete("/api/devices/anything").status_code == 403
+    assert client.post("/api/devices/enroll", json={"nonce": "n"}, headers={"Origin": ORIGIN}).status_code == 403
     assert real_db.list_devices(g_user_id(client)) == []
 
 
-def test_pairing_stores_via_pairing(client, real_db):
-    pair(client)
-    assert [d["via"] for d in client.get("/api/devices").get_json()] == ["pairing"]
+def test_new_devices_are_stored_with_via_signin(client):
+    sign_in(client)
+    assert [d["via"] for d in client.get("/api/devices").get_json()] == ["signin"]
+
+
+def test_signout_revokes_the_calling_device_and_nothing_else(client, app, real_db, users):
+    own = sign_in(client, "Mine").get_json()["device"]["id"]
+    other = sign_in(client, "Other").get_json()["device"]["id"]
+    as_device(app, own)
+    with patch("backend.auth.router.log_event") as events:
+        response = client.post("/api/devices/me/signout")
+    assert response.status_code == 200 and response.get_json() == {"success": True}
+    events.assert_called_once_with("device_revoked", {"device_id": own, "by": "device"})
+    by_id = {d["id"]: d for d in real_db.list_devices(users[0]["id"])}
+    assert by_id[own]["revoked_at"] is not None and by_id[other]["revoked_at"] is None
+
+
+def test_signout_by_a_browser_session_is_403_and_changes_nothing(client, real_db, users):
+    sign_in(client)
+    assert client.post("/api/devices/me/signout").status_code == 403
+    assert client.post("/api/devices/me/signout").get_json() == {"error": "Forbidden"}
+    assert [d["revoked_at"] for d in real_db.list_devices(users[0]["id"])] == [None]
+
+
+def test_the_handler_maps_a_vanished_device_row_to_404_like_delete(  # real auth refuses an unknown token first (401)
+        client, app, real_db):
+    as_device(app, "not-in-the-database")
+    response = client.post("/api/devices/me/signout")
+    assert response.status_code == 404 and response.get_json() == {"error": "Device not found"}
+
+
+def test_the_handler_maps_an_already_revoked_row_to_200_like_delete(  # real auth refuses it first (403, tests/test_app.py)
+        client, app, real_db, users):
+    device_id = sign_in(client).get_json()["device"]["id"]
+    assert client.delete(f"/api/devices/{device_id}").status_code == 200
+    as_device(app, device_id)
+    assert client.post("/api/devices/me/signout").get_json() == {"success": True}
+
+
+def test_signout_never_touches_another_users_device(client, app, real_db, users, login_as):
+    login_as(app, users[1])
+    theirs = sign_in(client, "Theirs").get_json()["device"]["id"]
+    login_as(app, users[0])
+    as_device(app, theirs)  # a device id that belongs to another user: the caller's user does not own it
+    assert client.post("/api/devices/me/signout").status_code == 404
+    assert real_db.list_devices(users[1]["id"])[0]["revoked_at"] is None
+
+
+def test_signout_is_the_only_device_route_open_to_a_device(client, app):
+    as_device(app)
+    assert client.post("/api/devices/me/signout").status_code == 404  # reached the handler (unknown id), not the 403 hook
+    assert client.get("/api/devices").status_code == 403

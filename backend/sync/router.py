@@ -1,4 +1,4 @@
-"""Sync routes (`/api/sync`, `docs/sync.md`). Every request runs behind `authenticate_request`, so `g.user` is a browser session or a paired device."""
+"""Sync routes (`/api/sync`, `docs/sync.md`). Every request runs behind `authenticate_request`, so `g.user` is a browser session or a signed-in device."""
 from typing import Any
 
 from flask import Blueprint, g, jsonify, request
