@@ -292,6 +292,30 @@ def test_two_starts_at_once_both_finish(db_path):
     conn.close()
 
 
+def test_devices_via_column_is_added_to_an_existing_devices_table_and_defaults_to_pairing(db_path):
+    init_db()
+    conn = make_connection()
+    assert "via" in {r[1] for r in conn.execute("PRAGMA table_info(devices)")}
+    conn.execute("DROP INDEX idx_devices_user_id")
+    conn.execute("DROP TABLE devices")  # a devices table as the sync release created it, before sign-in enrolment
+    conn.execute("CREATE TABLE devices (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL, "
+                 "token_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, last_seen_at INTEGER, revoked_at INTEGER)")
+    conn.execute("INSERT INTO devices (id, user_id, name, token_hash, created_at) VALUES ('d1', 'u1', 'Old', 'h1', 1)")
+    conn.commit()
+    conn.close()
+    init_db()
+    init_db()  # a rerun changes nothing
+    conn = make_connection()
+    assert conn.execute("SELECT id, via FROM devices").fetchall() == [("d1", "pairing")]
+    assert [r[1] for r in conn.execute("PRAGMA table_info(devices)")].count("via") == 1
+    for statement in SYNC_ROLLBACK_STATEMENTS:  # the documented rollback still runs, with the column in place
+        if "devices" in statement:
+            conn.execute(statement)
+    conn.commit()
+    assert conn.execute("SELECT name FROM sqlite_master WHERE name = 'devices'").fetchone() is None
+    conn.close()
+
+
 def test_rollback_statements_restore_the_previous_schema_and_data(db_path):
     build_legacy_db(db_path)
     legacy = sqlite3.connect(db_path)

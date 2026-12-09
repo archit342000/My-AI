@@ -7,12 +7,13 @@ from backend.database.uuid7 import new_uuid7
 
 logger = logging.getLogger(__name__)
 
-_PUBLIC_COLUMNS = "id, name, created_at, last_seen_at, revoked_at"
+_PUBLIC_COLUMNS = "id, name, created_at, last_seen_at, revoked_at, via"
+DEVICE_VIA = ("pairing", "signin")
 LAST_SEEN_THROTTLE_MS = 60_000
 
 
 def _row_to_device(row) -> dict:
-    return {"id": row[0], "name": row[1], "created_at": row[2], "last_seen_at": row[3], "revoked_at": row[4]}
+    return {"id": row[0], "name": row[1], "created_at": row[2], "last_seen_at": row[3], "revoked_at": row[4], "via": row[5]}
 
 
 class DeviceOpsMixin:
@@ -23,21 +24,29 @@ class DeviceOpsMixin:
     seen by the next read.
     """
 
-    def create_device(self, user_id: str, name: str, token_hash: str) -> dict:
-        """Store a new device for `user_id`; returns its public row. Raises sqlite3.IntegrityError for a duplicate hash."""
+    def create_device(self, user_id: str, name: str, token_hash: str, via: str = "pairing") -> dict:
+        """
+        Store a new device for `user_id`; returns its public row. Raises sqlite3.IntegrityError for a duplicate hash.
+
+        `via` records how the device was added (`pairing` for the QR dialog, `signin` for email sign-in) and raises
+        ValueError for any other value.
+        """
+        if via not in DEVICE_VIA:
+            raise ValueError(f"via must be one of {DEVICE_VIA}")
         device_id = new_uuid7()
         now_ms = int(time.time() * 1000)
         try:
             with make_connection() as conn:
                 conn.execute(
-                    "INSERT INTO devices (id, user_id, name, token_hash, created_at) VALUES (?, ?, ?, ?, ?)",
-                    (device_id, user_id, name, token_hash, now_ms),
+                    "INSERT INTO devices (id, user_id, name, token_hash, created_at, via) VALUES (?, ?, ?, ?, ?, ?)",
+                    (device_id, user_id, name, token_hash, now_ms, via),
                 )
                 conn.commit()
         except Exception as e:
             logger.error(f"DeviceOpsMixin.create_device error: {e}")
             raise
-        return {"id": device_id, "name": name, "created_at": now_ms, "last_seen_at": None, "revoked_at": None}
+        return {"id": device_id, "name": name, "created_at": now_ms, "last_seen_at": None, "revoked_at": None,
+                "via": via}
 
     def get_device_with_user(self, token_hash: str) -> Optional[dict]:
         """

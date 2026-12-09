@@ -41,7 +41,7 @@ My-AI is the hub for the Android client: the server owns the data, the phone kee
 | Access | login, JWT with `email` | service token, JWT without `email` |
 | App identity | the user of that email | `Authorization: Bearer mai_dev_...` of a device row |
 | Role | the account's | always `user` |
-| Pair, list, revoke | yes | no (`403`) |
+| Pair, enrol by email sign-in, list, revoke | yes | no (`403`) |
 
 Setup of the service token: `docs/cloudflare-access.md`; release steps: `docs/deploy-sync.md`.
 

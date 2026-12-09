@@ -83,7 +83,11 @@ You need no paired device: the claim check runs before the device token is looke
    service-token id and secret, so the phone needs nothing else. Close the dialog when done; nothing can show them again.
 3. Scan the QR code or open the link on the phone.
 4. If the dialog says pairing is not configured, one of `PUBLIC_BASE_URL`, `SYNC_ACCESS_CLIENT_ID` or the secret is empty (part 3).
-5. A paired phone acts as your user with the role `user`, even when your account is an admin. Admin pages stay in the browser.
+5. **Email sign-in needs no QR:** the Android app can open `/device-signin` in a WebView, you sign in through Access with your email, confirm once, and the
+   phone is enrolled as a device (`docs/sync-device.md`, Email sign-in enrolment). It still needs the service token and `PUBLIC_BASE_URL` from part 3,
+   because the payload carries them. The `/device-signin` page must reach the browser unmodified: turn off Rocket Loader and auto-minify for the host
+   (a rewritten script no longer matches the page's Content-Security-Policy hash and Allow does nothing).
+6. A paired phone acts as your user with the role `user`, even when your account is an admin. Admin pages stay in the browser.
    Pairing, listing and revoking devices are browser-only; a phone gets `403` there.
 
 ## 6. Revoke and rotate

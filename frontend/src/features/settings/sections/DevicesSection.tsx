@@ -81,7 +81,7 @@ export function DevicesSection() {
                     {d.revoked_at ? <Tag>Revoked</Tag> : null}
                   </div>
                   <div className="ui-hint dev__sub">
-                    Paired {fullDateTime(d.created_at)}
+                    {d.via === 'signin' ? 'Added by sign-in' : 'Paired'} {fullDateTime(d.created_at)}
                     {' · '}
                     {d.last_seen_at ? `Last used ${fullDateTime(d.last_seen_at)}` : 'Never used'}
                   </div>

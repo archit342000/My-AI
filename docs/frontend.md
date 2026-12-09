@@ -154,7 +154,7 @@ items (personas, skills, memory, agents) and the GitHub token have a Save button
 confirmation) stops a turn that is generating, deletes the caller's chats, discards a temporary chat and returns to the empty home page. The
 GitHub token is write-only: sent once, never read back, shown only as "Configured" or "Not configured". Memory has a text search, a tag
 filter and a sort; skills have a text search (client-side, `lib/list-filter.ts`).
-Devices (`sections/DevicesSection.tsx`) lists the caller's paired phones with Revoke (after a confirmation) and opens `PairDeviceDialog`. The pairing
+Devices (`sections/DevicesSection.tsx`) lists the caller's phones ("Paired" or "Added by sign-in") with Revoke (after a confirmation) and opens `PairDeviceDialog`. The pairing
 result lives only in the create mutation (`useCreateDevice`: `gcTime: 0`, `reset()` on close; closing is refused while it runs); the secret rules are in
 `docs/standards/security.md`. The QR is drawn by `lib/qr.ts` (`qrcode-generator` gives the squares, one SVG path, no `innerHTML`). A forked chat's header links to its
 original (`features/chat/ForkOrigin.tsx`): `GET /api/chats/<id>` returns `forked_from_id`, the original's chat id, because `forked_from` is a sync uuid.

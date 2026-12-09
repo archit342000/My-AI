@@ -136,6 +136,16 @@ def test_authenticate_request_rejects_missing_identity(client, path):
     assert response.get_json() == {"error": "Unauthorized"}
 
 
+def test_email_sign_in_routes_are_registered_and_sit_behind_authenticate_request(client):
+    """`/device-signin`, `/device-signin/done` and `POST /api/devices/enroll` exist and refuse a request with no identity."""
+    rules = {(rule.rule, method) for rule in flask_app.app.url_map.iter_rules() for method in rule.methods - {"HEAD", "OPTIONS"}}
+    assert {("/device-signin", "GET"), ("/device-signin/done", "GET"), ("/api/devices/enroll", "POST")} <= rules
+    with patch('app.get_provider', return_value=_cloudflare_provider()):
+        assert client.get('/device-signin?name=Pixel').status_code == 401
+        assert client.get('/device-signin/done').status_code == 401
+        assert client.post('/api/devices/enroll', json={"nonce": "n"}, headers={"Origin": "https://my-ai.example.com"}).status_code == 401
+
+
 @pytest.mark.parametrize("method", ["put", "get", "head"])
 def test_blob_routes_sit_behind_authenticate_request(client, method):
     """The blob routes are registered under /api/sync/blobs and refuse a request with no identity."""
@@ -881,6 +891,33 @@ def test_a_device_cannot_pair_list_or_revoke_devices(client, device_env):
     assert client.post('/api/devices', json={"name": "x"}, headers=headers).status_code == 403
     assert client.get('/api/devices', headers=headers).status_code == 403
     assert client.delete(f'/api/devices/{device["id"]}', headers=headers).status_code == 403
+
+
+def test_a_device_cannot_use_the_email_sign_in_routes(client, device_env):
+    device = _pair(client, device_env)
+    headers = _device(device_env, device["token"])
+    assert client.get('/device-signin?name=x', headers=headers).status_code == 403
+    assert client.get('/device-signin/done', headers=headers).status_code == 403
+    assert client.post('/api/devices/enroll', json={"nonce": "n"}, headers=headers | {"Origin": "https://my-ai.example.com"}).status_code == 403
+
+
+def test_email_sign_in_enrols_a_device_that_works_on_the_device_path_and_is_revocable(client, device_env):
+    """The whole flow through the real app: confirm page (not the SPA shell), enroll, then the new device token syncs."""
+    browser = _browser(device_env)
+    page = client.get('/device-signin', query_string={"name": "Pixel 9"}, headers=browser)
+    text = page.get_data(as_text=True)
+    assert page.status_code == 200 and "Content-Security-Policy" in page.headers and "Allow this phone" in text and "user@test.io" in text
+    nonce = text.split('data-nonce="')[1].split('"')[0]
+    response = client.post('/api/devices/enroll', json={"nonce": nonce}, headers=browser | {"Origin": "https://my-ai.example.com"})
+    assert response.status_code == 201
+    payload = response.get_json()
+    with patch('backend.sync.pull.db', device_env.db):
+        assert client.get('/api/sync/pull', headers=_device(device_env, payload["device"]["token"])).status_code == 200
+    listed = client.get('/api/devices', headers=browser).get_json()
+    assert [(d["name"], d["via"]) for d in listed] == [("Pixel 9", "signin")]
+    assert client.delete(f'/api/devices/{payload["device"]["id"]}', headers=browser).status_code == 200
+    assert client.get('/api/me', headers=_device(device_env, payload["device"]["token"])).status_code == 403
+    assert client.get('/device-signin/done', headers=browser).get_data(as_text=True).count("You can return to the app") == 1
 
 
 def test_a_service_token_jwt_without_a_device_token_is_refused_by_the_browser_path(client, device_env):

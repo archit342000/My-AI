@@ -372,7 +372,8 @@ SYNC_TABLES_SQL = (
     token_hash TEXT NOT NULL UNIQUE,
     created_at INTEGER NOT NULL,
     last_seen_at INTEGER,
-    revoked_at INTEGER
+    revoked_at INTEGER,
+    via TEXT NOT NULL DEFAULT 'pairing'
 )""",
     """CREATE TABLE IF NOT EXISTS user_settings (
     user_id TEXT NOT NULL,
@@ -545,6 +546,9 @@ def _migrate_sync_schema(conn: sqlite3.Connection, c: sqlite3.Cursor) -> None:
                     c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
         for statement in SYNC_TABLES_SQL:
             c.execute(statement)
+        if not _has_columns(c, "devices", "via"):  # a devices table created before sign-in enrolment (`docs/data.md`)
+            logger.info("MIGRATION: Adding 'via' column to 'devices' table.")
+            c.execute("ALTER TABLE devices ADD COLUMN via TEXT NOT NULL DEFAULT 'pairing'")
         for table in SYNC_UUID_TABLES:
             ts = "timestamp" if _has_columns(c, table, "timestamp") else "NULL"  # tables of very old databases may lack it
             if table == "chats":

@@ -18,6 +18,7 @@ const live: PairedDevice = {
   created_at: new Date(2026, 10, 3, 12, 0).getTime(),
   last_seen_at: null,
   revoked_at: null,
+  via: 'pairing',
 };
 const used: PairedDevice = {
   ...live,
@@ -75,6 +76,15 @@ describe('DevicesSection', () => {
     expect(await screen.findByText('No devices paired')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Pair a device' }));
     expect(screen.getByRole('dialog', { name: 'Pair a device' })).toBeTruthy();
+  });
+
+  it('a device added by email sign-in says so instead of Paired', async () => {
+    vi.spyOn(devicesApi, 'list').mockResolvedValue([{ ...live, via: 'signin' }]);
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByText('Pixel 9')).toBeTruthy();
+    const row = must(screen.getAllByRole('listitem')[0], 'first row');
+    expect(row.textContent).toContain('Added by sign-in 3 Nov 2026');
+    expect(row.textContent).not.toContain('Paired');
   });
 
   it('rows show name, dates and Never used; a revoked device has a tag and no Revoke button', async () => {
