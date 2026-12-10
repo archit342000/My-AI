@@ -402,6 +402,10 @@
 .fb-acts > * {
   flex: none;
 }
+/* A button that does not apply stays in the row as drawn: a muted glyph, not a filled tile. */
+.fb-acts .ui-icon-button:disabled {
+  background: transparent;
+}
 .fb-acts__gap {
   flex: 1;
 }
@@ -609,10 +613,26 @@
   .fb-prev .task-list-item-checkbox {
     margin-top: 0;
   }
-  .fb-acts .ui-icon-button,
   .fb-back {
     width: var(--touch);
     height: var(--touch);
+  }
+  /* The whole row fits the screen, More included: the pick takes what is left, the buttons are 40 px. */
+  .fb-acts {
+    gap: 0;
+    padding-inline: var(--space-2);
+    overflow-x: visible;
+  }
+  .fb-acts > .ui-segmented {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .fb-acts .ui-segmented__item {
+    padding-inline: 10px;
+  }
+  .fb-acts .ui-icon-button {
+    width: 40px;
+    height: 40px;
   }
   .file-place {
     padding-bottom: max(var(--space-5), env(safe-area-inset-bottom));

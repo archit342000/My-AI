@@ -89,8 +89,8 @@ export function EditorToolbar(p: EditorToolbarProps): ReactNode {
           />
         ) : null}
         <span className="fb-acts__gap" />
-        <IconButton icon="undo" size="sm" label="Undo" disabled={!p.canUndo} onClick={p.onUndo} />
-        <IconButton icon="redo" size="sm" label="Redo" disabled={!p.canRedo} onClick={p.onRedo} />
+        <IconButton icon="chevron-left" size="sm" label="Undo" disabled={!p.canUndo} onClick={p.onUndo} />
+        <IconButton icon="chevron-right" size="sm" label="Redo" disabled={!p.canRedo} onClick={p.onRedo} />
         <IconButton icon="copy" size="sm" label="Copy" onClick={p.onCopy} />
         <IconButton
           icon="play"

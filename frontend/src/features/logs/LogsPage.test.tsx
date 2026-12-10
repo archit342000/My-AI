@@ -64,7 +64,11 @@ describe('LogsPage expanded rows', () => {
     expect(details[0]?.textContent).toContain('/api/older');
     expect(details[0]?.textContent).not.toContain('/api/newer');
     // the same entry is the one that shows as open in the phone's list too
-    expect(screen.getAllByRole('button', { expanded: true })).toHaveLength(2);
+    const phoneBodies = screen
+      .getByRole('list', { name: 'Entries' })
+      .querySelectorAll('.logs-json');
+    expect(phoneBodies).toHaveLength(1);
+    expect(phoneBodies[0]?.textContent).toContain('/api/older');
   });
 
   it('a row is one line with its time, name and the rest; opening it shows the whole entry and a way to the chat', async () => {
@@ -101,20 +105,21 @@ describe('LogsPage expanded rows', () => {
   });
 });
 
-describe('LogsPage filter, count and states', () => {
+describe('LogsPage filter and states', () => {
   afterEach(() => vi.restoreAllMocks());
   const lines = ['INFO server started', 'ERROR could not reach the model', 'WARNING slow answer'];
 
-  it('says how many entries there are, and how many of them match the filter', async () => {
+  it('narrows the entries by the words typed', async () => {
     signInAs(ADMIN);
     vi.spyOn(logsApi, 'stream').mockResolvedValue(lines);
     renderWithProviders(<LogsPage />);
     fireEvent.click(await screen.findByRole('radio', { name: 'App' }));
-    expect(await screen.findByText('3 entries')).toBeTruthy();
+    await screen.findByTestId('logs-table');
+    expect(inTable().getByRole('button', { name: /server started/ })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Filter entries'), {
       target: { value: 'MODEL' },
     });
-    expect(screen.getByText('1 of 3 entries')).toBeTruthy();
+    expect(inTable().queryByRole('button', { name: /server started/ })).toBeNull();
     expect(inTable().getByRole('button', { name: /could not reach the model/ })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Filter entries'), {
       target: { value: 'zzz' },
@@ -127,7 +132,7 @@ describe('LogsPage filter, count and states', () => {
     vi.spyOn(logsApi, 'stream').mockResolvedValue(lines);
     renderWithProviders(<LogsPage />);
     fireEvent.click(await screen.findByRole('radio', { name: 'App' }));
-    await screen.findByText('3 entries');
+    await screen.findByTestId('logs-table');
     // Info, Warning and Error are on and Debug is off, as drawn.
     const error = screen.getByRole('button', { name: 'Error' });
     expect(error.getAttribute('aria-pressed')).toBe('true');
@@ -136,9 +141,11 @@ describe('LogsPage filter, count and states', () => {
     );
     fireEvent.click(error);
     expect(error.getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByText('2 of 3 entries')).toBeTruthy();
+    expect(inTable().queryByRole('button', { name: /could not reach the model/ })).toBeNull();
+    expect(inTable().getByRole('button', { name: /slow answer/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Warning' }));
-    expect(screen.getByText('1 of 3 entries')).toBeTruthy();
+    expect(inTable().queryByRole('button', { name: /slow answer/ })).toBeNull();
+    expect(inTable().getByRole('button', { name: /server started/ })).toBeTruthy();
   });
 
   it('the events log has the level chips too; an entry that names no level always shows; info has a word and no light', async () => {
@@ -150,7 +157,7 @@ describe('LogsPage filter, count and states', () => {
     ]);
     renderWithProviders(<LogsPage />);
     fireEvent.click(await screen.findByRole('radio', { name: 'Events' }));
-    await screen.findByText('2 of 3 entries');
+    await screen.findByTestId('logs-table');
     const table = inTable();
     expect(table.queryByText('Cache hit')).toBeNull();
     expect(table.getByText('No level here')).toBeTruthy();
@@ -185,7 +192,7 @@ describe('LogsPage filter, count and states', () => {
     expect(alert).not.toHaveTextContent('Failed to fetch');
     stream.mockResolvedValue(['INFO back']);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('1 entry')).toBeTruthy();
+    expect(await screen.findByTestId('logs-table')).toBeTruthy();
   });
 
   it("a server error on the log page shows the server's own plain message", async () => {

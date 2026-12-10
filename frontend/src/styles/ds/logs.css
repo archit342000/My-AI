@@ -33,6 +33,19 @@
   flex: 1;
   min-width: 160px;
 }
+/* The library's search box is the tall message box; here it is one control line, as drawn: 40 px. */
+.logs-filter {
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border-radius: var(--r-ctl);
+  box-shadow: none;
+}
+.logs-filter:focus-within {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.logs-filter .ui-searchbox__input {
+  padding-block: 0;
+}
 .logs-limit {
   flex: none;
   width: 8.5rem;
@@ -151,9 +164,6 @@ td.logs-body > * + * {
   scrollbar-width: thin;
   scrollbar-color: var(--edge-strong) transparent;
 }
-.logs-count {
-  margin: 0;
-}
 
 /* While loading: rows of the same height as the real ones. */
 @keyframes log-wait {
@@ -206,9 +216,9 @@ td.logs-body > * + * {
   .logs-limit {
     display: none;
   }
-  /* The search box's field is the library's own size; on a phone it is a touch target. */
-  .logs-filter .ui-searchbox__input {
-    min-height: var(--touch);
+  /* An entry with nothing to flag has the grey light in a pale blue ring, as drawn; a warning and an error keep theirs. */
+  .logs-rows .led.off {
+    box-shadow: 0 0 0 3px var(--accent-soft);
   }
   .logs-table {
     display: none;

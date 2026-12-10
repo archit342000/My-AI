@@ -168,13 +168,15 @@ export function VersionsDialog({
     return when ? `Saved ${when}` : 'Saved';
   };
   const comparing = shown?.kind === 'diff' && shown.version === picked;
+  const phone = window.matchMedia('(max-width: 599px)').matches;
 
   return (
     <Window
       open={open}
       onClose={onClose}
       title="Version history"
-      onBack={screen === 'view' ? () => setScreen('list') : undefined}
+      // On a phone this is a screen of its own: Back goes to the list, and from the list it closes.
+      onBack={screen === 'view' ? () => setScreen('list') : phone ? onClose : undefined}
       footer={
         chosen ? (
           <div className="versions__actions">

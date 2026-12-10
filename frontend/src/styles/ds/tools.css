@@ -340,3 +340,10 @@
     animation: none;
   }
 }
+
+/* On a phone the version history is a screen of its own: Back at the start of the bar closes it, so no X. */
+@media (max-width: 599px) {
+  .ui-modal--window .modal-content:has(.versions) .ui-modal__header-row > .ui-icon-button:last-child {
+    display: none;
+  }
+}

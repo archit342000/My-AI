@@ -344,7 +344,7 @@ function LogsContent() {
             </table>
           </div>
           <Rows look="ruled" label="Entries" className="logs-rows">
-            {entryRows.map(({ key, summary, level, isOpen, date, text, toggleLabel }) => (
+            {entryRows.map(({ key, summary, level, isOpen, date, text }) => (
               <Fragment key={key}>
                 <Row
                   start={
@@ -361,17 +361,7 @@ function LogsContent() {
                   ]
                     .filter(Boolean)
                     .join(' \u00b7 ')}
-                  end={
-                    <IconButton
-                      icon="chevron-right"
-                      size="sm"
-                      label={toggleLabel}
-                      tooltip={false}
-                      aria-expanded={isOpen}
-                      className="logs-toggle"
-                      onClick={() => setOpen((o) => toggle(o, key))}
-                    />
-                  }
+                  onPress={() => setOpen((o) => toggle(o, key))}
                 />
                 {isOpen ? (
                   <div className="logs-body" role="listitem">
@@ -384,14 +374,6 @@ function LogsContent() {
           </Rows>
         </>
       )}
-
-      {!awaitingChatId && !data.isError && !data.isPending && entries.length > 0 ? (
-        <p className="ui-hint logs-count" role="status">
-          {visible.length !== entries.length
-            ? `${visible.length} of ${entries.length} entries`
-            : `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`}
-        </p>
-      ) : null}
     </div>
   );
 }
