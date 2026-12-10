@@ -340,6 +340,46 @@ test('everything that can be pressed is at least 48 on every screen', async ({ p
   expect(await smallTargets(page), 'logs').toEqual([]);
 });
 
+test('on a phone a persona form and the speed test are screens of their own, with Back to the part', async ({
+  page,
+}) => {
+  await page.goto('/?settings=personas');
+  const settings = page.getByRole('region', { name: 'Settings' });
+  await settled(settings);
+  await page.getByRole('button', { name: 'New persona' }).click();
+  await expect(settings.getByRole('heading', { level: 1, name: 'New persona' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New persona' })).toHaveCount(0);
+  expect(await smallTargets(page), 'persona form').toEqual([]);
+  await settings.getByRole('button', { name: 'Back' }).click();
+  await expect(settings.getByRole('heading', { level: 1, name: 'Personas' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New persona' })).toBeVisible();
+  await page.route('**/api/tools/preferences', (route) =>
+    route.fulfill({
+      json: {
+        preferences: [{ id: 'p1', content: 'Use metric units', tag: 'units', timestamp: 1 }],
+      },
+    }),
+  );
+  await page.goto('/?settings=memory');
+  await settled(settings);
+  await page
+    .getByRole('button', { name: /^Edit / })
+    .first()
+    .click();
+  await expect(settings.getByRole('heading', { level: 1, name: 'Edit memory' })).toBeVisible();
+  // The part's Danger zone does not sit under a form.
+  await expect(page.getByRole('button', { name: 'Reset memory' })).toBeHidden();
+  await settings.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('button', { name: 'Reset memory' })).toBeVisible();
+  await page.goto('/?settings=models');
+  await settled(settings);
+  await page.getByRole('button', { name: /^Speed test/ }).click();
+  await expect(settings.getByRole('heading', { level: 1, name: 'Speed test' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Run' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings.getByRole('heading', { level: 1, name: 'Models' })).toBeVisible();
+});
+
 test('Back closes the newest layer first, and only then moves between pages', async ({ page }) => {
   await page.goto('/');
   await longChat(page);

@@ -16,7 +16,7 @@ import {
 import { Icon } from '../../../components/icons/Icon';
 import { groupModels, isLlamaCppModel, modelDetail } from '../../../lib/model-options';
 import { SettingsSection, SubHead } from '../forms';
-import { SpeedTestPanel } from '../SpeedTestPanel';
+import { SpeedTestScreen } from '../SpeedTestScreen';
 import { useOpenSettings } from '../settings-nav';
 
 /** How often the list is read: slowly at rest, quickly while a model is being loaded. */
@@ -37,6 +37,7 @@ export function ModelsSection() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [speedOpen, setSpeedOpen] = useState(false);
+  const searchRow = useRef<HTMLDivElement>(null);
   const models = useQuery({
     queryKey: settingsKeys.models,
     queryFn: modelsApi.list,
@@ -102,7 +103,7 @@ export function ModelsSection() {
 
   return (
     <SettingsSection id="models" title="Models">
-      <div className="model-search">
+      <div ref={searchRow} className="model-search">
         <SearchBox
           className="model-search__box"
           value={query}
@@ -122,9 +123,13 @@ export function ModelsSection() {
         </Button>
       </div>
       {/* Kept mounted when closed: unmounting would stop a test that is running. */}
-      <div id="model-speed-test" hidden={!speedOpen}>
-        <SpeedTestPanel models={(models.data ?? []).filter(isLlamaCppModel)} />
-      </div>
+      <SpeedTestScreen
+        id="model-speed-test"
+        models={(models.data ?? []).filter(isLlamaCppModel)}
+        open={speedOpen}
+        onClose={() => setSpeedOpen(false)}
+        returnTo={searchRow}
+      />
       {models.isPending ? (
         <p className="ui-hint crud-none" role="status">
           Loading the models

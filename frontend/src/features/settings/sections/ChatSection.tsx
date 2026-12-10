@@ -100,6 +100,7 @@ export function ChatSection() {
           : 'Used for the next message, and what every new chat starts with.'
       }
     >
+      <SubHead>{chatScoped ? 'This chat' : 'The next message'}</SubHead>
       <SettingsGroup label={chatScoped ? 'This chat' : 'The next message'}>
         <SettingRow label="Model" hint="Answers the next message." wide>
           {({ id }) => (

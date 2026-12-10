@@ -14,6 +14,7 @@ import { Icon } from '../../components/icons/Icon';
 import type { IconName } from '../../components/icons/icon-paths';
 import { failedSave } from '../../lib/save-light';
 import { useLeaveGuard } from './useLeaveGuard';
+import { useSubScreen } from './useSubScreen';
 
 /** What a form needs from the list it belongs to (see `CrudList`). */
 export interface FormFooter {
@@ -42,10 +43,10 @@ const shortened = (text: string, max = 60) =>
 
 /**
  * The add / edit / delete list of the settings page (personas, skills, memory): boxed rows and a form that
- * opens in place under the list. Two ways to work a row:
+ * opens in place under the list (on a phone the form is a screen of its own). Two ways to work a row:
  * - `open` (personas, skills): the whole row opens its form, with an arrow at its end; Delete is in the
  *   form, apart on the left, and asks first in a pop-up.
- * - `remove` (memory): the row carries an edit and a bin; the bin turns the row into the question, with no
+ * - `remove` (memory): the row's text opens its form and its bin turns the row into the question, with no
  *   pop-up.
  * A form with changes asks before it is thrown away (Cancel, New, another row).
  */
@@ -125,6 +126,9 @@ export function CrudList<T>({
       setEditing(next);
     });
   };
+  // On a phone an open form is a screen of its own: the list is out of the way, the top bar names the form.
+  const formScreen = guard.phone && editing !== null;
+  useSubScreen(formScreen, `${editing?.item ? 'Edit' : 'New'} ${noun}`, () => show(null));
   const toDeleteTitle = toDelete ? describe(toDelete).title : '';
   const subject = `The ${noun}`;
 
@@ -148,27 +152,29 @@ export function CrudList<T>({
 
   return (
     <div className="crud">
-      <div className="crud-head">
-        {toolbar ? <div className="crud-toolbar">{toolbar}</div> : null}
-        <Button
-          ref={add}
-          variant="quiet"
-          className="crud-new"
-          onClick={() => show({ item: null, key: 'new' })}
-        >
-          <Icon name="plus" size={18} />
-          New {noun}
-        </Button>
-      </div>
-      {items.length === 0 && !loading ? (
+      {formScreen ? null : (
+        <div className="crud-head">
+          {toolbar ? <div className="crud-toolbar">{toolbar}</div> : null}
+          <Button
+            ref={add}
+            variant="secondary"
+            className="crud-new"
+            onClick={() => show({ item: null, key: 'new' })}
+          >
+            <Icon name="plus" size={18} />
+            New {noun}
+          </Button>
+        </div>
+      )}
+      {items.length === 0 && !loading && !formScreen ? (
         <p className="ui-hint crud-none">{filtering ? 'Nothing matches.' : emptyText}</p>
       ) : null}
-      {loading ? (
+      {loading && !formScreen ? (
         <p className="ui-hint crud-none" role="status">
           Loading
         </p>
       ) : null}
-      {items.length > 0 ? (
+      {items.length > 0 && !formScreen ? (
         <Rows look="boxed" label={label} className="crud-rows">
           {items.map((item) => {
             const d = describe(item);
@@ -186,9 +192,8 @@ export function CrudList<T>({
                 />
               );
             }
-            const text = (
-              <span className={d.mono ? 'crud-clamp font-mono' : 'crud-clamp'}>{d.title}</span>
-            );
+            const clamp = rowAction === 'remove' ? 'crud-clamp crud-clamp--one' : 'crud-clamp';
+            const text = <span className={d.mono ? `${clamp} font-mono` : clamp}>{d.title}</span>;
             const title = d.fullText ? <Tooltip content={d.fullText}>{text}</Tooltip> : text;
             const tag = d.tag ? <Tag>{d.tag}</Tag> : null;
             return rowAction === 'open' ? (
@@ -209,17 +214,22 @@ export function CrudList<T>({
             ) : (
               <Row
                 key={d.id}
-                title={title}
+                title={
+                  // The text itself opens the form: a memory row carries one bin, no pencil.
+                  <button
+                    type="button"
+                    className="crud-edit"
+                    aria-label={`Edit ${d.title}`}
+                    onClick={() => show({ item, key: d.id })}
+                  >
+                    {title}
+                  </button>
+                }
                 sub={d.subtitle}
+                selected={editing?.key === d.id}
                 end={
                   <>
                     {tag}
-                    <IconButton
-                      icon="edit"
-                      label={`Edit ${d.title}`}
-                      size="sm"
-                      onClick={() => show({ item, key: d.id })}
-                    />
                     <IconButton
                       icon="trash"
                       label={`Remove ${d.title}`}

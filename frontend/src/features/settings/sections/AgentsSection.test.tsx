@@ -88,8 +88,7 @@ describe('AgentsSection', () => {
       .mockResolvedValue(new Response(null) as never);
     renderWithProviders(<AgentsSection />);
     await tokens();
-    fireEvent.click(screen.getByRole('combobox', { name: /thinking profile$/ }));
-    fireEvent.click(screen.getByRole('option', { name: /Precision/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Precision' }));
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith(
         'research',

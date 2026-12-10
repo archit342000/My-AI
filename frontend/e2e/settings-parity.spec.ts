@@ -172,7 +172,7 @@ test('a thinking profile set in Settings away from a chat is what the next new c
   await page.goto('/');
   await openSystemSettings(page);
   await page
-    .getByRole('radiogroup', { name: 'Thinking profile' })
+    .getByRole('radiogroup', { name: 'Thinking profile', exact: true })
     .getByRole('radio', { name: 'None' })
     .click();
   await page.keyboard.press('Escape');
