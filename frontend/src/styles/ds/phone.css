@@ -73,8 +73,7 @@
 
   /* ── A lone button at the foot of a form runs the full width ── */
 
-  .crud > .ui-button,
-  .set-token > .ui-button {
+  .crud > .ui-button {
     width: 100%;
   }
 }
