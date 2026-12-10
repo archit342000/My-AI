@@ -4,12 +4,14 @@ import { Link } from 'react-router';
 import { PageTitle } from '../../app/PageTitle';
 import { ApiError } from '../../api/client';
 import { Icon } from '../../components/icons/Icon';
-import { Button } from '../../components/ui/Button';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { Input } from '../../components/ui/Field';
-import { Notice } from '../../components/ui/Notice';
-import { SegmentedControl } from '../../components/ui/SegmentedControl';
-import { Select } from '../../components/ui/Select';
+import {
+  Button,
+  EmptyState,
+  Input,
+  Notice,
+  SegmentedControl,
+  Select,
+} from '@archit342000/console-react';
 import { clockTime, fullDateTime, toDate } from '../../lib/format-time';
 import { useIsAdmin } from '../../state/user-store';
 import {

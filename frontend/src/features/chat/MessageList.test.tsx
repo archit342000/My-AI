@@ -12,7 +12,7 @@ import { modelsApi } from '../../api/settings';
 import { chatListInvalidated } from '../../test/invalidation';
 import { useStreamStore } from '../../state/stream-store';
 import { useThoughtStore } from '../../state/thought-store';
-import { useToastStore } from '../../components/ui/toast-store';
+import { useToastStore } from '@archit342000/console-react';
 import * as sendTurnModule from './send-turn';
 
 const msgs = [

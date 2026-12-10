@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { IconButton } from '../../components/ui/Button';
-import { showToast } from '../../components/ui/toast-store';
+import { ConfirmDialog, IconButton, showToast } from '@archit342000/console-react';
 
 interface Props {
   text: string;

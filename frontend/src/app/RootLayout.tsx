@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { IconButton } from '../components/ui/Button';
-import { TickRule } from '../components/ui/TickRule';
-import { isPhoneWidth } from '../lib/breakpoints';
-import { pushModal } from '../lib/modal-stack';
-import { trapFocus } from '../lib/focus-trap';
+import {
+  IconButton,
+  isPhoneWidth,
+  pushModal,
+  TickRule,
+  ToastViewport,
+  trapFocus,
+} from '@archit342000/console-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { discardTemporaryChat, shouldDiscardTemporaryChat } from '../features/chat/temporary-chat';
 import { Outlet, useLocation } from 'react-router';
 import { AmbientBackground } from '../components/background/AmbientBackground';
-import { ToastViewport } from '../components/ui/Toast';
 import { usePlatformClass } from '../hooks/usePlatformClass';
 import { useThemeSync } from '../hooks/useThemeSync';
 import { useModalStore } from '../state/modal-store';

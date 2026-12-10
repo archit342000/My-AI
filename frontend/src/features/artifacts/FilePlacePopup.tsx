@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Button } from '../../components/ui/Button';
-import { Field, Input } from '../../components/ui/Field';
-import { Popover } from '../../components/ui/Popover';
-import { Select } from '../../components/ui/Select';
-import { Sheet } from '../../components/ui/Sheet';
-import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { PHONE_QUERY } from '../../lib/breakpoints';
+import {
+  Button,
+  Field,
+  Input,
+  PHONE_QUERY,
+  Popover,
+  Select,
+  Sheet,
+  useMediaQuery,
+} from '@archit342000/console-react';
 
 const ROOT = '';
 

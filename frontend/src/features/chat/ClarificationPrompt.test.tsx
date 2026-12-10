@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { clarificationApi } from '../../api/tools';
-import { useToastStore } from '../../components/ui/toast-store';
+import { useToastStore } from '@archit342000/console-react';
 import * as sendTurnModule from './send-turn';
 import { ClarificationPrompt } from './ClarificationPrompt';
 

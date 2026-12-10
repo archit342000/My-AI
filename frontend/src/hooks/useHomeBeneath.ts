@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { isPhoneWidth } from '../lib/breakpoints';
+import { isPhoneWidth } from '@archit342000/console-react';
 
 /**
  * On a phone, Back only leaves the app from Home (rule book Part 6). When the app is opened straight

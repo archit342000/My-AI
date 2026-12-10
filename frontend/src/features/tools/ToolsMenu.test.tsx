@@ -34,6 +34,7 @@ describe('ToolsMenu placement', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    document.documentElement.style.removeProperty('--space-2');
   });
 
   /** The wrench sits near the bottom; the composer box around it starts higher. */
@@ -73,6 +74,8 @@ describe('ToolsMenu placement', () => {
   it('on a phone it is a sheet on top of the composer box, as wide as the screen less 8px a side', () => {
     signInAs(USER);
     stubLayout();
+    // The sheet's side margin is the shared `--space-2`; jsdom loads no sheets, so set it here.
+    document.documentElement.style.setProperty('--space-2', '8px');
     vi.stubGlobal(
       'matchMedia',
       vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),

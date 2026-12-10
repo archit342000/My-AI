@@ -22,13 +22,18 @@ import {
 } from '../../api/filesystem';
 import { clarificationApi } from '../../api/tools';
 import { Markdown } from '../../components/markdown/Markdown';
-import { Button, IconButton } from '../../components/ui/Button';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { Field, Textarea } from '../../components/ui/Field';
-import { Menu, type MenuEntry } from '../../components/ui/Menu';
-import { Notice } from '../../components/ui/Notice';
-import { showToast } from '../../components/ui/toast-store';
+import {
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  Field,
+  IconButton,
+  Menu,
+  type MenuEntry,
+  Notice,
+  showToast,
+  Textarea,
+} from '@archit342000/console-react';
 import { nextArtifactTitle } from '../../lib/artifact-names';
 import { useStreamStore } from '../../state/stream-store';
 import { useUiStore } from '../../state/ui-store';

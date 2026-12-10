@@ -1,53 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DeadEnd } from './DeadEnd';
-import { EmptyState } from './EmptyState';
-import { Skeleton, SkeletonLines } from './Skeleton';
 
 afterEach(() => {
   document.documentElement.removeAttribute('data-dim');
-});
-
-describe('EmptyState', () => {
-  it('shows a dotted drawing, what is missing, a line of help and one way forward', () => {
-    const { container } = render(
-      <EmptyState
-        title="No files yet"
-        description="Use + to start a note."
-        action={<button>New file</button>}
-      />,
-    );
-    const drawing = container.querySelector('svg.dotted-drawing');
-    expect(drawing?.getAttribute('aria-hidden')).toBe('true');
-    expect(drawing?.querySelector('[stroke-dasharray]')).toBeTruthy();
-    expect(screen.getByText('No files yet')).toBeTruthy();
-    expect(screen.getByText('Use + to start a note.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'New file' })).toBeTruthy();
-  });
-
-  it('each kind of drawing is drawn', () => {
-    for (const drawing of ['nothing', 'not-found', 'offline', 'broke', 'gone'] as const) {
-      const { container, unmount } = render(<EmptyState drawing={drawing} title="x" />);
-      expect(container.querySelector('svg.dotted-drawing')?.children.length).toBeGreaterThan(0);
-      unmount();
-    }
-  });
-});
-
-describe('Skeleton', () => {
-  it('is a shape of the size asked for, hidden from screen readers', () => {
-    const { container } = render(<Skeleton width="56%" height="48px" />);
-    const shape = container.querySelector('.skel') as HTMLElement;
-    expect(shape.getAttribute('aria-hidden')).toBe('true');
-    expect(shape.style.getPropertyValue('--skel-w')).toBe('56%');
-    expect(shape.style.getPropertyValue('--skel-h')).toBe('48px');
-  });
-
-  it('several lines are announced once', () => {
-    render(<SkeletonLines widths={['70%', '85%', '60%']} label="Loading your chats" />);
-    const group = screen.getByRole('status', { name: 'Loading your chats' });
-    expect(group.querySelectorAll('.skel')).toHaveLength(3);
-  });
 });
 
 describe('DeadEnd', () => {

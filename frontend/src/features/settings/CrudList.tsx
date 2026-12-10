@@ -1,9 +1,12 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Button, IconButton } from '../../components/ui/Button';
-import { Chip } from '../../components/ui/Chip';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { showToast } from '../../components/ui/toast-store';
-import { Tooltip } from '../../components/ui/Tooltip';
+import {
+  Button,
+  Chip,
+  ConfirmDialog,
+  IconButton,
+  showToast,
+  Tooltip,
+} from '@archit342000/console-react';
 
 /** What a form needs from the list it belongs to (see `CrudList`). */
 export interface FormFooter {

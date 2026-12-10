@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { groupOptions } from './option-groups';
-import { cx } from './cx';
-import { rovingTarget } from './roving';
+import { cx, rovingTarget } from '@archit342000/console-react';
 
 describe('groupOptions', () => {
   it('lists ungrouped options first and numbers in rendered order', () => {

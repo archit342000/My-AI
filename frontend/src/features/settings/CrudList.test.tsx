@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useEffect, useState } from 'react';
-import { useToastStore } from '../../components/ui/toast-store';
+import { useToastStore } from '@archit342000/console-react';
 import { CrudList, type FormFooter } from './CrudList';
 
 type Item = { id: string; name: string };

@@ -1,8 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useMatch, useNavigate } from 'react-router';
 import { queryKeys } from '../../api/chats';
-import { Notice } from '../../components/ui/Notice';
-import { showToast } from '../../components/ui/toast-store';
+import { Notice, showToast } from '@archit342000/console-react';
 import { useUiStore } from '../../state/ui-store';
 import { saveTemporaryChat } from '../chat/temporary-chat';
 

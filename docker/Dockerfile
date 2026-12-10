@@ -2,6 +2,8 @@
 FROM node:22-slim AS frontend
 WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./
+# The Console at Rest packages are file: tarballs, so they must be here before npm ci.
+COPY frontend/vendor/ ./vendor/
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build

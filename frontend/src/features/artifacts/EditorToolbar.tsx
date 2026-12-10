@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react';
-import { IconButton } from '../../components/ui/Button';
-import { Chip } from '../../components/ui/Chip';
+import {
+  Chip,
+  IconButton,
+  Menu,
+  type MenuEntry,
+  SegmentedControl,
+  StatusLight,
+} from '@archit342000/console-react';
 import { languageLabel } from '../../lib/labels';
-import { Menu, type MenuEntry } from '../../components/ui/Menu';
-import { SegmentedControl } from '../../components/ui/SegmentedControl';
-import { StatusLight } from '../../components/ui/StatusLight';
 import type { SaveState } from './useAutoSave';
 
 const SAVE_WORD: Record<SaveState, string> = {

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Markdown } from './Markdown';
-import { useToastStore } from '../ui/toast-store';
+import { useToastStore } from '@archit342000/console-react';
 import { useUiStore } from '../../state/ui-store';
 
 describe('Markdown file links', () => {

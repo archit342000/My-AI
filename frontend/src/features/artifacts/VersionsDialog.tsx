@@ -6,13 +6,16 @@ import {
   type ScopeRef,
   type VersionDiff,
 } from '../../api/filesystem';
-import { Button, IconButton } from '../../components/ui/Button';
-import { Chip } from '../../components/ui/Chip';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { Notice } from '../../components/ui/Notice';
-import { showToast } from '../../components/ui/toast-store';
-import { Window } from '../../components/ui/Window';
+import {
+  Button,
+  Chip,
+  ConfirmDialog,
+  EmptyState,
+  IconButton,
+  Notice,
+  showToast,
+  Window,
+} from '@archit342000/console-react';
 import { diffRows, diffSummary } from '../../lib/diff-lines';
 import { fullDateTime, whenLabel } from '../../lib/format-time';
 import { authorLabel } from '../../lib/labels';

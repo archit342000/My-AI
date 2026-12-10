@@ -17,7 +17,7 @@ import {
 import { toTurns, turnText } from '../../lib/chat-model';
 import { finishedFileChanges } from '../../lib/fs-tools';
 import type { ChatDetail, ChatSummary } from '../../api/types';
-import { showToast } from '../../components/ui/toast-store';
+import { showToast } from '@archit342000/console-react';
 import { useSettingsStore } from '../../state/settings-store';
 import { useStreamStore, type InterruptedTurn, type PendingUser } from '../../state/stream-store';
 import { useUiStore } from '../../state/ui-store';

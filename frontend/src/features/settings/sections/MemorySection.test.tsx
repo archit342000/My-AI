@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '../../../test/render';
 import { MemorySection } from './MemorySection';
 import { preferencesApi } from '../../../api/settings';
-import { useToastStore } from '../../../components/ui/toast-store';
+import { useToastStore } from '@archit342000/console-react';
 
 const prefs = [{ id: 'p1', content: 'Use metric units', tag: 'units', timestamp: 1 }];
 

@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Icon } from '../../components/icons/Icon';
-import { Button } from '../../components/ui/Button';
-import { TickRule } from '../../components/ui/TickRule';
-import { pushModal } from '../../lib/modal-stack';
+import { Button, pushModal, TickRule } from '@archit342000/console-react';
 import { resetSaveLight } from '../../lib/save-light';
 import { useIsAdmin } from '../../state/user-store';
 import { SavedLight } from './SavedLight';

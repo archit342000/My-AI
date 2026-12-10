@@ -2,10 +2,7 @@ import { useState } from 'react';
 import { useIsFetching } from '@tanstack/react-query';
 import { providersApi, type Provider, type RefreshResult } from '../../api/providers';
 import { settingsKeys } from '../../api/settings';
-import { Button } from '../../components/ui/Button';
-import { Checkbox } from '../../components/ui/Checkbox';
-import { Chip } from '../../components/ui/Chip';
-import { Toggle } from '../../components/ui/Toggle';
+import { Button, Checkbox, Chip, Toggle } from '@archit342000/console-react';
 import { trackSave } from '../../lib/save-light';
 import {
   errorMessage,

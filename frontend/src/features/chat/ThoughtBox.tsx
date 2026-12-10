@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '../../components/icons/Icon';
-import { Button } from '../../components/ui/Button';
-import { cx } from '../../lib/cx';
+import { Button, cx } from '@archit342000/console-react';
 import { useThoughtStore } from '../../state/thought-store';
 import { toolSummary, type TimelineItem } from '../../lib/thought-timeline';
 import { TimelineEntry } from './TimelineEntry';

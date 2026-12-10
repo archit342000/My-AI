@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Markdown } from '../../components/markdown/Markdown';
-import { cx } from '../../lib/cx';
+import { cx } from '@archit342000/console-react';
 import { isLongMessage, splitSkill } from '../../lib/user-text';
 
 /**

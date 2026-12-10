@@ -1,4 +1,4 @@
-import { SegmentedControl } from '../../components/ui/SegmentedControl';
+import { SegmentedControl } from '@archit342000/console-react';
 import { useUiStore, type GlassMode, type ThemeMode } from '../../state/ui-store';
 
 const THEMES: ThemeMode[] = ['light', 'dark', 'system'];

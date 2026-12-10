@@ -23,7 +23,7 @@ import {
 } from './send-turn';
 import { turnText, turnTools } from '../../lib/chat-model';
 import { threeToolReply } from '../../test/fixtures/chat-detail';
-import { useToastStore } from '../../components/ui/toast-store';
+import { useToastStore } from '@archit342000/console-react';
 import { queryKeys } from '../../api/chats';
 import { artifactsKey } from '../../api/filesystem';
 import { useUiStore } from '../../state/ui-store';

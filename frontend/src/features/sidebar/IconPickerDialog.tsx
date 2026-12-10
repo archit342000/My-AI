@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from '../../components/icons/Icon';
 import { WORKSPACE_ICON_PATHS } from '../../components/icons/workspace-icons.generated';
-import { Button } from '../../components/ui/Button';
-import { Modal } from '../../components/ui/Modal';
+import { Button, Modal } from '@archit342000/console-react';
 import { DEFAULT_WORKSPACE_ICON, workspaceIconName } from '../../lib/workspace-icon';
 
 /** The spoken name of an icon: its key in plain words ("help-circle" is "Help circle"). */

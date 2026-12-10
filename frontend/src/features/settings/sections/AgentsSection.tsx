@@ -7,10 +7,7 @@ import {
   type AgentConfig,
   type ThinkingProfile,
 } from '../../../api/settings';
-import { Field, Input } from '../../../components/ui/Field';
-import { SegmentedControl } from '../../../components/ui/SegmentedControl';
-import { Select } from '../../../components/ui/Select';
-import { showToast } from '../../../components/ui/toast-store';
+import { Field, Input, SegmentedControl, Select, showToast } from '@archit342000/console-react';
 import { agentLabel, thinkingProfileLabel } from '../../../lib/labels';
 import { trackSave } from '../../../lib/save-light';
 import { SettingRow, SettingsSection, SubHead } from '../forms';

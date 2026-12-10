@@ -2,13 +2,16 @@ import { createContext, useContext, useRef, useState, type TouchEvent } from 're
 import { NavLink, useMatch, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { chatsApi, queryKeys } from '../../api/chats';
-import { Menu, type MenuEntry } from '../../components/ui/Menu';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import {
+  ConfirmDialog,
+  Menu,
+  type MenuEntry,
+  PromptDialog,
+  showToast,
+  SkeletonLines,
+} from '@archit342000/console-react';
 import { IconPickerDialog } from './IconPickerDialog';
-import { PromptDialog } from '../../components/ui/PromptDialog';
-import { SkeletonLines } from '../../components/ui/Skeleton';
 import { useUiStore } from '../../state/ui-store';
-import { showToast } from '../../components/ui/toast-store';
 import { Icon } from '../../components/icons/Icon';
 import { workspaceEmoji, workspaceIconName } from '../../lib/workspace-icon';
 import { isWorkspaceExpanded, setWorkspaceExpanded } from '../../lib/workspace-prefs';

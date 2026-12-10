@@ -13,7 +13,6 @@ React 19 + TypeScript + Vite single-page app. Replaces the legacy UI in `static/
 | `npm run e2e:stack`                              | Playwright against the real backend with a scripted model (needs venv Python, a cached tokenizer and `dist/`; not in `check.sh`)                                                                        |
 | `node scripts/gen-icons.cjs`                     | Regenerates `src/components/icons/workspace-icons.generated.ts` from `static/js/icons.js`                                                                                                               |
 | `node scripts/gen-tool-labels.cjs`               | Regenerates `src/features/chat/tool-labels.generated.ts` from `static/js/constants.js`                                                                                                                  |
-| `node scripts/sync-design-tokens.cjs <checkout>` | Refreshes `src/styles/tokens.css` from a checkout of the `console-at-rest` design repository                                                                                                            |
 
 ## Layout
 
@@ -21,16 +20,22 @@ React 19 + TypeScript + Vite single-page app. Replaces the legacy UI in `static/
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/api/`        | Typed fetch client (`client.ts`), SSE reader (`sse.ts`), chat/workspace calls (`chats.ts`), server types                                                               |
 | `src/app/`        | `UserGate` (loads `/api/me` first), router, root layout, sidebar                                                                                                       |
-| `src/components/` | Shared UI: `ui/` (buttons, fields, menus, layers, states), `icons/`, `markdown/`, `background/`                                                                        |
+| `src/components/` | `icons/`, `markdown/`, `background/` (the app's sphere and, until MA-142, its `DeadEnd`); the controls come from `@archit342000/console-react` |
 | `src/features/`   | Feature folders: `chat/`, `composer/`, `sidebar/`, `artifacts/`, `workspace/`, `settings/`, `tools/`, `logs/`, `home/`, `dev/` (dev-only primitives page at `/dev/ui`) |
 | `public/`         | Files copied as-is to the `dist/` root (`theme-init.js`, loaded from `index.html` before the app)                                                                      |
 | `src/lib/`        | Pure logic with unit tests: markdown pipeline, chat model, scroll, particles, theme                                                                                    |
 | `src/state/`      | Zustand stores (UI state, current user `user-store.ts`)                                                                                                                |
-| `src/styles/`     | `tokens.css` (shared design values, synced copy, never edited), `fonts.css`, `ds/` (the app's own sheets, one per area)                                                |
+| `src/styles/`     | `fonts.css` and `ds/` (the app's own sheets, one per area); values and the controls' styles come from the packages |
 
 ## Conventions
 
-- The look follows the Console at Rest design system (design repository `console-at-rest`); styles use only the shared values. Keep the existing `localStorage` keys so existing browsers keep working. Settings keys are per user through `nsKey()` (the admin keeps the existing names, others get `<key>:<userId>`; newer keys: `my_ai_modes`, and `userPreferences` inside `my_ai_chat_defaults`); admin-only controls are hidden with `useIsAdmin()`. See `docs/frontend.md`.
+- The look follows the Console at Rest design system (design repository `console-at-rest`); styles use only the shared values from `@archit342000/console-tokens`. Keep the existing `localStorage` keys so existing browsers keep working. Settings keys are per user through `nsKey()` (the admin keeps the existing names, others get `<key>:<userId>`; newer keys: `my_ai_modes`, and `userPreferences` inside `my_ai_chat_defaults`); admin-only controls are hidden with `useIsAdmin()`. See `docs/frontend.md`.
 - Server state goes through TanStack Query; UI state through Zustand.
 - Markdown HTML is always sanitised by DOMPurify before it reaches the DOM.
 - Every modal must close on Escape (use `Modal`, which handles the stack). Layers close newest first (`Modal`, `Window`, `Sheet`, `Popover`); the settings page closes on Escape once nothing is open on top of it.
+
+## Design system packages
+
+Values (`@archit342000/console-tokens`), the controls and the layer helpers (`@archit342000/console-react`) and the sphere (`@archit342000/console-sphere`) are the Console at Rest packages, installed from the tarballs in `vendor/` (`vendor/README.md` names the design repository commit they were packed from). `main.tsx` loads `tokens.css` and then `styles.css`; `<html>` carries `console-app`. Never edit them and never keep a copy of a piece or helper they export: two copies are two layer stacks.
+
+To take a new version: in the design repository run `npm install` and `npm run build`, then `npm pack -w @archit342000/console-tokens -w @archit342000/console-sphere -w @archit342000/console-react`; replace the three tarballs in `vendor/`; run one `npm install --save file:vendor/<tokens>.tgz file:vendor/<sphere>.tgz file:vendor/<react>.tgz` for all three (they depend on each other by exact version); run `npm run typecheck`, `npm run lint`, `npm test` and `npm run e2e`. The Docker build copies `vendor/` before `npm ci`.

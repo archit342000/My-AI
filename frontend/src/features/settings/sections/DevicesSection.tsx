@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { ApiError } from '../../../api/client';
 import type { SignedInDevice } from '../../../api/devices';
-import { Button } from '../../../components/ui/Button';
-import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
-import { EmptyState } from '../../../components/ui/EmptyState';
-import { Notice } from '../../../components/ui/Notice';
-import { SkeletonLines } from '../../../components/ui/Skeleton';
-import { Tag } from '../../../components/ui/Tag';
-import { showToast } from '../../../components/ui/toast-store';
+import {
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  Notice,
+  showToast,
+  SkeletonLines,
+  Tag,
+} from '@archit342000/console-react';
 import { fullDateTime } from '../../../lib/format-time';
 import { SettingsSection } from '../forms';
 import { useDevices, useRevokeDevice } from '../useDevices';

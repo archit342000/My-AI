@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { renderMarkdown } from '../../lib/markdown/renderer';
-import { showToast } from '../ui/toast-store';
+import { showToast } from '@archit342000/console-react';
 import { useUiStore } from '../../state/ui-store';
 import { ImageLightbox } from './ImageLightbox';
 import { MermaidDialog } from './MermaidDialog';

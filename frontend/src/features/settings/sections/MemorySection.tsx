@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { preferencesApi, settingsKeys, type Preference } from '../../../api/settings';
-import { showToast } from '../../../components/ui/toast-store';
+import {
+  Button,
+  ConfirmDialog,
+  Field,
+  Input,
+  Select,
+  showToast,
+} from '@archit342000/console-react';
 import { memoryTagLabel } from '../../../lib/labels';
-import { Button } from '../../../components/ui/Button';
-import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { trackSave } from '../../../lib/save-light';
 import { CrudList, type FormFooter } from '../CrudList';
 import { SettingsSection, SubHead } from '../forms';
-import { Select } from '../../../components/ui/Select';
 import { filterPreferences, tagsOf, type PreferenceSort } from '../../../lib/list-filter';
-import { Field, Input } from '../../../components/ui/Field';
 
 /** Memory: what the model should remember about the person across chats. */
 export function MemorySection() {

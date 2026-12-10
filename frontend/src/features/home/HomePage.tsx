@@ -3,7 +3,7 @@ import { toTurns } from '../../lib/chat-model';
 import { useChatDetail } from '../chat/useChatQueries';
 import { useStreamStore } from '../../state/stream-store';
 import { useUiStore } from '../../state/ui-store';
-import { useSphereDim } from '../../hooks/useSphereDim';
+import { useSphereDim } from '@archit342000/console-react';
 import { OnSphere } from '../../components/background/OnSphere';
 
 /** New-chat landing: the welcome hero and composer. In temporary mode it also shows the unsaved transcript. */

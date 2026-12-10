@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiJson, shouldRetryQuery } from './client';
 import { useUserStore } from '../state/user-store';
-import { useToastStore } from '../components/ui/toast-store';
+import { useToastStore } from '@archit342000/console-react';
 
 afterEach(() => vi.restoreAllMocks());
 

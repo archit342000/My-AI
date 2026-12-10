@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { OnSphere } from '../background/OnSphere';
-import { useSphereDim } from '../../hooks/useSphereDim';
-import { DottedDrawing, type DrawingName } from './DottedDrawing';
+import { DottedDrawing, useSphereDim, type DrawingName } from '@archit342000/console-react';
+import { OnSphere } from './OnSphere';
 
 export interface DeadEndProps {
   drawing: DrawingName;
@@ -16,6 +15,10 @@ export interface DeadEndProps {
 }
 
 /**
+ * The app's own dead end, kept until the sphere moves to the library (MA-142): the library's `DeadEnd`
+ * reports its words to the library's sphere, which is not running yet, so the words would sit on
+ * full-strength dots. This one reports them to the app's own sphere through `OnSphere`.
+ *
  * A dead end (rule book 7.13): the thing asked for is gone, or something broke. The screen is open,
  * so the sphere shows at full strength and the words sit on it: a dotted drawing, what happened, a
  * line of help and a way out. Error codes stay behind "Show details".

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { clarificationApi } from '../../api/tools';
 import { Markdown } from '../../components/markdown/Markdown';
-import { Button } from '../../components/ui/Button';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { Textarea } from '../../components/ui/Field';
-import { RadioCards } from '../../components/ui/RadioCards';
-import { showToast } from '../../components/ui/toast-store';
+import {
+  Button,
+  ConfirmDialog,
+  RadioCards,
+  showToast,
+  Textarea,
+} from '@archit342000/console-react';
 import type { ClarificationRequest } from '../../lib/clarification';
 import { stopTurn } from './send-turn';
 

@@ -1,8 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { portalApi } from '../../api/filesystem';
-import { Button } from '../../components/ui/Button';
-import { StatusLight } from '../../components/ui/StatusLight';
-import { Window } from '../../components/ui/Window';
+import { Button, StatusLight, Window } from '@archit342000/console-react';
 
 /**
  * The browser window: the AI's own browser, shown live. It starts a session when it opens and says

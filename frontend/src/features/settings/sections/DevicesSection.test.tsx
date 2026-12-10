@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { ApiError } from '../../../api/client';
 import { devicesApi, devicesKeys, type SignedInDevice } from '../../../api/devices';
-import { useToastStore } from '../../../components/ui/toast-store';
+import { useToastStore } from '@archit342000/console-react';
 import { renderWithProviders } from '../../../test/render';
 import { DevicesSection } from './DevicesSection';
 import { must } from '../../../test/must';

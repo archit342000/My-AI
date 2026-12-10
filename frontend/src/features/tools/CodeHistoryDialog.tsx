@@ -1,9 +1,7 @@
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { useMatch } from 'react-router';
 import { codeExecApi } from '../../api/filesystem';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { Notice } from '../../components/ui/Notice';
-import { Window } from '../../components/ui/Window';
+import { EmptyState, Notice, Window } from '@archit342000/console-react';
 import { RunCard } from './RunCard';
 
 /** The code runs of the chat that is open, newest first: each folds open to its code and output. */

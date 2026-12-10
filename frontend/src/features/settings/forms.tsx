@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { TickRule } from '../../components/ui/TickRule';
+import { TickRule } from '@archit342000/console-react';
 
 /** One of the parts of the settings page. `id` is what the section list scrolls to. */
 export function SettingsSection({
