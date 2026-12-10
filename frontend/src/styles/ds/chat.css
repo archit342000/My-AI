@@ -61,7 +61,13 @@
   overflow-wrap: anywhere;
 }
 .user-message[data-pending='true'] > .message-content {
-  opacity: 0.7;
+  color: var(--muted);
+}
+/*
+ * A message still being sent is muted words with the working dots after them: nothing see-through.
+ */
+.message-content--sending .sending-dots {
+  margin-top: var(--space-2);
 }
 .user-message:has(.edit-box) {
   width: min(30rem, 100%);
@@ -99,12 +105,7 @@
   gap: var(--space-2);
 }
 .message-image {
-  max-width: min(100%, 15rem);
-  max-height: 15rem;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-sm);
-  object-fit: cover;
-  cursor: zoom-in;
+  width: min(100%, 15rem);
 }
 .lightbox-img {
   cursor: zoom-in;
@@ -235,113 +236,29 @@
   color: var(--fg);
 }
 .action-btn:disabled {
-  opacity: 0.5;
+  background: var(--well);
+  color: var(--muted);
   cursor: not-allowed;
 }
 
-/* ── Thought process: one fold, steps along a line in the order they happened ── */
+/*
+ * ── Thought process: the library's fold, its steps along a line in order ──
+ */
 
-.thought-container {
-  border: 1px solid var(--edge);
-  border-radius: var(--r-ctl);
-  background: color-mix(in srgb, var(--glass-strong) 55%, transparent);
-}
-.thought-header {
-  display: flex;
-  align-items: center;
-}
-.thought-toggle {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  min-height: var(--touch);
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: var(--r-ctl);
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--t-base) var(--ease-spring);
-}
-.thought-toggle:hover {
-  background: var(--well);
-}
-.thought-chevron,
+/* The turning arrow of a tool row. */
 .activity-chevron {
   flex: none;
   color: var(--muted);
   transition: transform var(--t-base) var(--ease-spring);
 }
-.thought-container.expanded .thought-chevron,
 .activity-item.expanded .activity-chevron {
   transform: rotate(90deg);
-}
-.thought-header-title {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  font-weight: 500;
-}
-.thought-status-line {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* "Open bigger" sits at the top right of the open box, clear of the line of steps. */
 .thought-actions {
   display: flex;
   justify-content: flex-end;
   margin-bottom: calc(var(--space-2) * -1);
-}
-@keyframes thought-dot {
-  0%,
-  80%,
-  100% {
-    opacity: 0.25;
-  }
-  40% {
-    opacity: 1;
-  }
-}
-.thought-progress-dots {
-  display: inline-flex;
-  gap: 3px;
-}
-.thought-progress-dots > span {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--led);
-  animation: thought-dot 1.2s ease-in-out infinite;
-}
-.thought-progress-dots > span:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.thought-progress-dots > span:nth-child(3) {
-  animation-delay: 0.3s;
-}
-.reasoning-active {
-  border-color: color-mix(in srgb, var(--led) 45%, var(--edge));
-}
-.thought-timeline-wrapper {
-  min-width: 0;
-}
-.thought-body {
-  padding: 4px 14px var(--space-4) 18px;
-  animation: ds-fade var(--t-base) ease-out;
-}
-@keyframes ds-fade {
-  from {
-    opacity: 0;
-  }
 }
 .activity-feed {
   display: flex;
@@ -498,23 +415,27 @@
   margin-bottom: 0;
 }
 
-/* ── A question back to the user, and the resume offer: one card ── */
+/* ── A question back to the user: one card ── */
 
-.clarify,
-.resume-banner {
+/* The question is a solid card docked above the message box (rule book 14.5). */
+.clarify {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  max-height: 55dvh;
   padding: var(--space-4) 18px;
+  overflow-y: auto;
   border: 1px solid var(--edge);
   border-radius: var(--r-panel);
-  background: color-mix(in srgb, var(--glass-strong) 55%, transparent);
+  background: var(--pop);
+  box-shadow: var(--shadow);
 }
-.resume-banner {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+.clarify__head {
+  margin: 0;
+  font-size: var(--text-small);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
 }
 .clarify__question {
   min-width: 0;
@@ -535,26 +456,25 @@
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-.clarify__actions,
-.resume-banner-actions {
+.clarify__actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
 }
-.resume-banner-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-.resume-confirm,
-.resume-dismiss {
-  flex: none;
-}
-
 /* ── Notices inside the thread ── */
 
+/*
+ * What arrived of a reply that did not finish: muted words, and the line that says it is not saved.
+ */
+.partial-reply {
+  color: var(--muted);
+}
+.partial-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
 .turn-notice {
   display: inline-flex;
   flex-wrap: wrap;
@@ -562,39 +482,6 @@
   gap: var(--space-2) var(--space-3);
   color: var(--muted);
   font-size: 14px;
-}
-.chat-error {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--edge));
-  border-radius: var(--r-ctl);
-  background: color-mix(in srgb, var(--bad) 8%, transparent);
-}
-main > .chat-error {
-  margin: var(--space-5) auto;
-  max-width: min(var(--measure), calc(100% - var(--pad) * 2));
-}
-.chat-error__message {
-  flex: 1;
-  min-width: 12rem;
-  overflow-wrap: anywhere;
-}
-.chat-error__action {
-  min-height: 36px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--edge-strong);
-  border-radius: var(--r-ctl);
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
-.chat-error__action:hover {
-  background: var(--well);
 }
 .chat-jump-latest {
   position: sticky;
@@ -610,9 +497,6 @@ main > .chat-error {
     gap: 18px;
     padding: var(--space-4) var(--pad);
   }
-  .thought-body {
-    padding: 4px 10px 14px 12px;
-  }
   .activity-feed {
     padding-left: var(--space-3);
   }
@@ -622,9 +506,7 @@ main > .chat-error {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .message-row,
-  .thought-body,
-  .thought-progress-dots > span {
+  .message-row {
     animation: none;
   }
 }

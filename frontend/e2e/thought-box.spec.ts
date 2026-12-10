@@ -73,22 +73,20 @@ test('a box opened while the turn streams stays open on the saved reply, and the
 
   // Live: the header says Thinking… until the stream ends; open the box now.
   const live = page.locator('[data-live="true"]');
-  await expect(live.locator('.thought-header-title')).toContainText(/thinking/i);
-  await live.locator('.thought-toggle').click();
-  await expect(live.locator('.thought-container.expanded')).toHaveCount(1);
+  await expect(live.locator('.ui-fold__title')).toContainText(/thinking/i);
+  await live.locator('.ui-fold__head').click();
+  await expect(live.locator('.ui-fold__head[aria-expanded="true"]')).toHaveCount(1);
 
   // Saved: the live row is gone, the same box is still open and says Thought process.
   await expect(page.locator('[data-live="true"]')).toHaveCount(0);
   const saved = page.locator('.bot-message').last();
   await expect(saved).toContainText('There are 3 files.');
-  await expect(saved.locator('.thought-container.expanded')).toHaveCount(1);
-  await expect(saved.locator('.thought-header-title')).toHaveText(/thought process/i);
+  await expect(saved.locator('.ui-fold__head[aria-expanded="true"]')).toHaveCount(1);
+  await expect(saved.locator('.ui-fold__title')).toHaveText(/thought process/i);
+  await expect(saved.locator('.ui-fold__summary')).toHaveText('1 tool used');
   // Thoughts are plain text on the line; the tool call is one row between them.
-  await expect(saved.locator('.thought-timeline-wrapper .timeline-reasoning')).toHaveCount(2);
-  await expect(saved.locator('.thought-timeline-wrapper .activity-type')).toHaveText([
-    'List files',
-  ]);
-  await expect(page.locator('.tool-summary')).toHaveCount(0);
+  await expect(saved.locator('.ui-fold__body .timeline-reasoning')).toHaveCount(2);
+  await expect(saved.locator('.ui-fold__body .activity-type')).toHaveText(['List files']);
 
   // Full view: opens a dialog with every step and closes with Escape, returning focus to its button.
   const fullView = saved.locator('.thought-full-view-btn');

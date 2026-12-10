@@ -3,13 +3,24 @@ import { useQueryClient } from '@tanstack/react-query';
 import { chatsApi, queryKeys } from '../../api/chats';
 import { Markdown } from '../../components/markdown/Markdown';
 import { StreamingMarkdown } from '../../components/markdown/StreamingMarkdown';
-import { Button, EmptyState, showToast, StatusLight, Textarea } from '@archit342000/console-react';
+import {
+  Button,
+  cx,
+  EmptyState,
+  Notice,
+  Picture,
+  showToast,
+  StatusLight,
+  Textarea,
+  WorkingDots,
+} from '@archit342000/console-react';
 import { useAutoFollow } from './useAutoFollow';
 import { firstMessageId, turnText, type Step, type Turn } from '../../lib/chat-model';
 import { statusOf, timelineOf } from '../../lib/thought-timeline';
 import { emptyLiveTurn, type LiveTurn } from './stream-reducer';
 import { useStreamStore, type InterruptedTurn, type PendingUser } from '../../state/stream-store';
-import { ClarificationPrompt } from './ClarificationPrompt';
+import { ReplySources } from './ReplySources';
+import { ImageLightbox } from '../../components/markdown/ImageLightbox';
 import { ThoughtBox } from './ThoughtBox';
 import { friendlyToolName } from './tool-names';
 import { useModelDisplayName } from './useModelDisplayName';
@@ -18,7 +29,7 @@ import { MessageActions } from './MessageActions';
 import { ResumeBanner } from './ResumeBanner';
 import { resumeTurn } from './send-turn';
 import { UserText } from './UserText';
-import { clockTime, toDate } from '../../lib/format-time';
+import { toDate, whenLabel } from '../../lib/format-time';
 
 function UserTurn({
   turn,
@@ -37,6 +48,7 @@ function UserTurn({
   onRetry: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [viewing, setViewing] = useState<string | null>(null);
   const caretPlaced = useRef(false);
   const [draft, setDraft] = useState(turn.text);
   const queryClient = useQueryClient();
@@ -111,7 +123,13 @@ function UserTurn({
           {turn.images.length > 0 ? (
             <div className="message-images">
               {turn.images.map((src, i) => (
-                <img key={i} src={src} alt="" className="lightbox-img message-image" />
+                <Picture
+                  key={i}
+                  className="message-image"
+                  src={src}
+                  alt="A picture you sent"
+                  onOpen={() => setViewing(src)}
+                />
               ))}
             </div>
           ) : null}
@@ -132,6 +150,7 @@ function UserTurn({
           ) : null}
         </div>
       )}
+      {viewing ? <ImageLightbox src={viewing} onClose={() => setViewing(null)} /> : null}
       {!editing ? (
         <MessageActions
           text={turn.text}
@@ -185,11 +204,14 @@ function BotBody({
   steps,
   active,
   turnKey,
+  tookSeconds,
   children,
   footer,
 }: {
   model: string | null | undefined;
   time?: number | string | null;
+  /** How long the saved reply took, in seconds; a live reply has none. */
+  tookSeconds?: number | null;
   steps: Step[];
   /** True for as long as the turn streams. */
   active: boolean;
@@ -210,7 +232,7 @@ function BotBody({
           <span className="bot-model-label dat">{displayName(model)}</span>
           {when ? (
             <time className="bot-time dat" dateTime={when.toISOString()}>
-              {clockTime(when)}
+              {whenLabel(time)}
             </time>
           ) : null}
         </div>
@@ -221,6 +243,7 @@ function BotBody({
           items={items}
           active={active}
           status={active ? statusOf(steps, friendlyToolName) : null}
+          tookSeconds={tookSeconds}
         />
       ) : null}
       <div className="message-content-wrapper">
@@ -257,6 +280,7 @@ function AssistantTurn({
         steps={turn.steps}
         active={false}
         turnKey={thoughtKey(chatId, ordinal)}
+        tookSeconds={turn.tookSeconds}
         footer={
           <MessageActions
             text={text}
@@ -268,38 +292,17 @@ function AssistantTurn({
         }
       >
         <Markdown text={text} className="message-content raw-text-content" />
+        {turn.sources ? <ReplySources sources={turn.sources} /> : null}
       </BotBody>
     </div>
   );
 }
 
-function LiveAssistant({
-  live,
-  turnKey,
-  chatId,
-}: {
-  live: LiveTurn;
-  turnKey: string;
-  chatId: string;
-}) {
+function LiveAssistant({ live, turnKey }: { live: LiveTurn; turnKey: string }) {
   const content = turnText(live.steps);
   return (
     <div className="message-row bot-message bot streaming thinking" data-live="true">
-      <BotBody
-        model={live.model}
-        steps={live.steps}
-        active
-        turnKey={turnKey}
-        footer={
-          live.pendingRequest ? (
-            <ClarificationPrompt
-              key={live.pendingRequest.id}
-              chatId={chatId}
-              request={live.pendingRequest}
-            />
-          ) : null
-        }
-      >
+      <BotBody model={live.model} steps={live.steps} active turnKey={turnKey}>
         {live.redactNotice ? (
           <div className="validation-fixing" role="status">
             <span className="ui-spinner" aria-hidden="true" /> Fixing the reply
@@ -321,28 +324,32 @@ function InterruptedAssistant({
   interrupted: InterruptedTurn;
   turnKey: string;
   onRetry: () => void;
-  /** The server is still stopping or generating: Retry waits until the store is idle. */
+  /** The server is still stopping or generating: Try again waits until the store is idle. */
   busy: boolean;
 }) {
   const { live } = interrupted;
   const content = turnText(live.steps);
-  // The notice sits in the bubble column, under the answer, like the action row of a finished reply.
+  // What arrived is muted text; a line says it is not saved. A failure is a red notice where the
+  // reply would have been (what happened and what to do, one button while the store is idle); a
+  // stopped reply keeps its light and its button, which waits until the store is idle.
   const notice =
     interrupted.kind === 'error' ? (
-      <div className="chat-error" role="alert">
-        <span className="chat-error__message">
-          {interrupted.message ?? "The answer couldn't be finished."}
-        </span>
-        <Button variant="secondary" size="sm" disabled={busy} onClick={onRetry}>
-          Retry
-        </Button>
-      </div>
+      <>
+        {content ? <p className="partial-note">This partial reply is not saved.</p> : null}
+        <Notice
+          tone="bad"
+          actionLabel={busy ? undefined : 'Try again'}
+          onAction={busy ? undefined : onRetry}
+        >
+          {interrupted.message || "The answer couldn't be finished."}
+        </Notice>
+      </>
     ) : (
       <div className="turn-notice" role="status">
         <StatusLight label="Stopped" tone="warn" />
         <span>This partial reply is not saved.</span>
         <Button variant="secondary" size="sm" disabled={busy} onClick={onRetry}>
-          Retry
+          Try again
         </Button>
       </div>
     );
@@ -355,16 +362,20 @@ function InterruptedAssistant({
         turnKey={turnKey}
         footer={notice}
       >
-        {content ? <Markdown text={content} className="message-content raw-text-content" /> : null}
+        {content ? (
+          <Markdown text={content} className="message-content raw-text-content partial-reply" />
+        ) : null}
       </BotBody>
     </div>
   );
 }
 
-function LiveUser({ pending }: { pending: PendingUser }) {
+function LiveUser({ pending, sending }: { pending: PendingUser; sending: boolean }) {
   return (
     <div className="message-row user-message" data-pending="true">
-      <div className="message-content raw-text-content">
+      <div
+        className={cx('message-content raw-text-content', sending && 'message-content--sending')}
+      >
         {pending.text ? <UserText text={pending.text} /> : null}
         {pending.files.length ? (
           <div className="message-attachments">
@@ -375,6 +386,7 @@ function LiveUser({ pending }: { pending: PendingUser }) {
             ))}
           </div>
         ) : null}
+        {sending ? <WorkingDots label="Sending the message" className="sending-dots" /> : null}
       </div>
     </div>
   );
@@ -491,10 +503,10 @@ export function MessageList({
           description="Send a message to start the conversation."
         />
       ) : null}
-      {pending ? <LiveUser pending={pending} /> : null}
+      {pending ? <LiveUser pending={pending} sending={!interrupted} /> : null}
       {/* A stopped or failed turn has its own row: the live row never shows next to it. */}
       {streaming && !interrupted ? (
-        <LiveAssistant live={live ?? emptyLiveTurn()} turnKey={liveKey} chatId={chatId} />
+        <LiveAssistant live={live ?? emptyLiveTurn()} turnKey={liveKey} />
       ) : null}
       {showInterrupted && interrupted ? (
         <InterruptedAssistant

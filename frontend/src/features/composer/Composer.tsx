@@ -37,6 +37,7 @@ import { allReady, nextToUpload, toUploadedFiles, type Attachment } from './atta
 import { AttachmentChip } from './AttachmentChip';
 import { HelpDialog } from './HelpDialog';
 import { TemporaryNote } from './TemporaryNote';
+import { ClarificationPrompt } from '../chat/ClarificationPrompt';
 import { useSlashComboboxAttrs } from './useSlashComboboxAttrs';
 import { filesIn, useFileDrop } from './useFileDrop';
 import { ToolsMenu } from '../tools/ToolsMenu';
@@ -108,6 +109,14 @@ export function Composer() {
     openChat.current = openChatId;
   }, [openChatId]);
   const detail = useChatDetail(routeChatId);
+  // A question the assistant has asked while it works. The stream store holds one turn, so only the
+  // open chat's own question is docked here.
+  // A turn that was stopped or failed keeps its live data until it ends, but it asks nothing now.
+  const request = useStreamStore((s) =>
+    openChatId !== null && s.chatId === openChatId && s.interrupted?.chatId !== openChatId
+      ? (s.live?.pendingRequest ?? null)
+      : null,
+  );
   // Staged files belong to the chat they were uploaded for: the open chat, the temporary chat, or the draft id
   // of the next new chat. The list shown is the open chat's own.
   const draftChatId = useAttachmentStore((s) => s.draftChatId);
@@ -369,6 +378,9 @@ export function Composer() {
       style={{ transform: keyboard ? `translateY(-${keyboard}px)` : undefined }} // dynamic-style
     >
       <TemporaryNote />
+      {request && openChatId ? (
+        <ClarificationPrompt key={request.id} chatId={openChatId} request={request} />
+      ) : null}
       {!online ? (
         <Notice tone="warn" className="offline-notice">
           No connection. Everything here is saved; sending is paused until you are back online.

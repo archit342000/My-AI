@@ -3,7 +3,8 @@
  * Tool results (role `tool`) are attached to the assistant tool call with the same id.
  */
 import { parseContent } from './markdown/content';
-import type { StoredMessage, StoredSubAgentRow } from '../api/types';
+import type { AnswerSource, StoredMessage, StoredSubAgentRow } from '../api/types';
+import { sourcesOfCollections } from './answer-sources';
 import type { UploadedFile } from '../api/completions';
 
 export interface ToolActivity {
@@ -48,6 +49,13 @@ export type Turn =
       model: string | null;
       /** When the reply was written (its last stored message). */
       time?: number | string | null;
+      /**
+       * How long the turn took, in seconds, as the server stored it on the turn's last row; null
+       * when it did not.
+       */
+      tookSeconds?: number | null;
+      /** What the answer cited, from the stored `sources` collection of its rows. */
+      sources?: AnswerSource[];
     };
 
 /** The answer: main-agent text steps, one paragraph each. */
@@ -278,7 +286,14 @@ export function toTurns(messages: StoredMessage[]): Turn[] {
   let current: Extract<Turn, { kind: 'assistant' }> | null = null;
   const open = (id: string): Extract<Turn, { kind: 'assistant' }> => {
     if (!current) {
-      current = { kind: 'assistant', id, messageIds: [id], steps: [], model: null };
+      current = {
+        kind: 'assistant',
+        id,
+        messageIds: [id],
+        steps: [],
+        model: null,
+        tookSeconds: null,
+      };
       turns.push(current);
     }
     return current;
@@ -306,6 +321,11 @@ export function toTurns(messages: StoredMessage[]): Turn[] {
       if (!turn.messageIds.includes(id)) turn.messageIds.push(id);
       if (!isAbsent(m.model)) turn.model = String(m.model);
       if (!isAbsent(m.timestamp)) turn.time = m.timestamp;
+      const cited = sourcesOfCollections(m.collections);
+      if (cited.length > 0) turn.sources = cited;
+      // The turn's duration is on its last row: a later row without one resets it.
+      turn.tookSeconds =
+        typeof m.duration_ms === 'number' && m.duration_ms >= 0 ? m.duration_ms / 1000 : null;
       const own = assistantSteps(m, null, results);
       turn.steps.push(...withSubAgentSteps(own, m.sub_agent_history ?? [], results));
     } else if (m.role === 'event') {

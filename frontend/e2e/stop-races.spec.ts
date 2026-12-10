@@ -114,16 +114,16 @@ async function startAndStop(page: Page) {
   await expect(page.getByRole('button', { name: 'Stop the reply' })).toBeVisible();
   await page.getByRole('button', { name: 'Stop the reply' }).click();
   await expect(page.locator('.bot-message')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Retry' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeDisabled();
 }
 
-test('Stop pressed twice asks once; Retry after it waits for the server, then works', async ({
+test('Stop pressed twice asks once; Try again after it waits for the server, then works', async ({
   page,
 }) => {
   const events = await mockServer(page);
   await startAndStop(page);
   const getsBeforeAnswer = events.filter((e) => e === 'chat-get').length;
-  await expect(page.getByRole('button', { name: 'Retry' })).toBeEnabled({
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeEnabled({
     timeout: STOP_DELAY_MS + 3000,
   });
   expect(events.indexOf('stop-answered')).toBeGreaterThan(-1);
@@ -135,7 +135,7 @@ test('Stop pressed twice asks once; Retry after it waits for the server, then wo
     events.slice(0, events.indexOf('stop-answered')).filter((e) => e === 'chat-get').length,
   ).toBe(getsBeforeAnswer);
   await expect(page.locator('.bot-message')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('.bot-message').last()).toContainText('Hello there, friend!');
   // refused once right after the stop, repeated, then accepted: no refusal reaches the user
   expect(events.filter((e) => e === 'resume')).toHaveLength(2);

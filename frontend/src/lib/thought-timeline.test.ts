@@ -6,7 +6,6 @@ import {
   toolCount,
   toolDetail,
   toolFailed,
-  toolSummary,
   type TimelineItem,
 } from './thought-timeline';
 
@@ -107,7 +106,7 @@ describe('statusOf', () => {
   });
 });
 
-describe('toolCount and toolSummary', () => {
+describe('toolCount', () => {
   const call = (key: string): TimelineItem => ({
     kind: 'tool',
     key,
@@ -124,12 +123,6 @@ describe('toolCount and toolSummary', () => {
   it('counts calls, also inside sub-agent groups', () => {
     expect(toolCount(items)).toBe(3);
     expect(toolCount([])).toBe(0);
-  });
-
-  it('says it in words, singular and plural, and nothing when no tool was used', () => {
-    expect(toolSummary(items)).toBe('3 tools used');
-    expect(toolSummary([call('a')])).toBe('1 tool used');
-    expect(toolSummary([{ kind: 'reasoning', key: 'r', text: 'x' }])).toBe('');
   });
 });
 

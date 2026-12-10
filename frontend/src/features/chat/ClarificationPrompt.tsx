@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { clarificationApi } from '../../api/tools';
 import { Markdown } from '../../components/markdown/Markdown';
 import {
@@ -29,12 +29,6 @@ export function ClarificationPrompt({
   const [sending, setSending] = useState(false);
   const [answeredId, setAnsweredId] = useState<string | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
-  const section = useRef<HTMLElement>(null);
-  // A prompt that appears below the fold is brought into view.
-  useEffect(() => {
-    section.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [request.id]);
-
   if (answeredId === request.id) return null;
 
   // Nothing is chosen until the user picks (an empty choice must not read as option 0).
@@ -62,13 +56,10 @@ export function ClarificationPrompt({
   }
 
   return (
-    <section
-      ref={section}
-      className="clarify"
-      role="group"
-      aria-live="polite"
-      aria-label="The assistant has a question"
-    >
+    <section className="clarify" role="group" aria-live="polite" aria-labelledby="clarify-head">
+      <h2 id="clarify-head" className="clarify__head">
+        The assistant has a question
+      </h2>
       <div className="clarify__question">
         <Markdown text={request.question} className="message-content raw-text-content" />
       </div>

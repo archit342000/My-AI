@@ -26,6 +26,23 @@ describe('ThoughtBox', () => {
     expect(screen.queryByText('Searching the web')).toBeNull();
   });
 
+  it('says how many tools and how long once the reply is saved, not while it runs', () => {
+    const { rerender } = render(box({ active: true, tookSeconds: 46 }));
+    expect(screen.queryByText('46 s')).toBeNull();
+    rerender(box({ active: false, tookSeconds: 46 }));
+    expect(screen.getByText('1 tool used')).toBeTruthy();
+    expect(screen.getByText('46 s')).toBeTruthy();
+    rerender(box({ active: false, tookSeconds: null }));
+    expect(screen.queryByText('46 s')).toBeNull();
+  });
+
+  it('is shut to begin with', () => {
+    render(box());
+    expect(
+      screen.getByRole('button', { name: /Thought process/ }).getAttribute('aria-expanded'),
+    ).toBe('false');
+  });
+
   it('has no avatar, and lists the entries in order when expanded', () => {
     const { container } = render(box());
     expect(container.querySelector('.avatar, .assistant-avatar-column')).toBeNull();
@@ -40,10 +57,10 @@ describe('ThoughtBox', () => {
   it('follows the store: an expanded key stays expanded on a re-rendered box', () => {
     act(() => useThoughtStore.getState().toggle('c1:1'));
     const { container, unmount } = render(box());
-    expect(container.querySelector('.thought-container.expanded')).toBeTruthy();
+    expect(container.querySelector('.ui-thought [aria-expanded="true"]')).toBeTruthy();
     unmount();
     const again = render(box({ active: false }));
-    expect(again.container.querySelector('.thought-container.expanded')).toBeTruthy();
+    expect(again.container.querySelector('.ui-thought [aria-expanded="true"]')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: /Thought process/ }).getAttribute('aria-expanded'),
     ).toBe('true');
@@ -64,7 +81,7 @@ describe('ThoughtBox', () => {
   it('the header is one button, and nothing is offered to open when there is nothing to show', () => {
     const { container } = render(box({ items: [], active: true }));
     expect(container.querySelectorAll('button button').length).toBe(0);
-    expect(container.querySelectorAll('.thought-header button').length).toBe(1);
+    expect(container.querySelectorAll('.ui-thought button').length).toBe(1);
     fireEvent.click(screen.getByRole('button', { name: /Thinking/ }));
     expect(screen.queryByRole('button', { name: 'Open bigger' })).toBeNull();
   });

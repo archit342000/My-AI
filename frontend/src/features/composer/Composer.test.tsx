@@ -756,3 +756,65 @@ describe('Composer drop and paste', () => {
     expect(screen.queryByText('Drop files to attach')).toBeNull();
   });
 });
+
+describe('Composer: the question the assistant asks', () => {
+  const live = (pendingRequest: { id: string; question: string; options: string[] } | null) =>
+    ({ steps: [], model: 'M', redactNotice: null, snapshot: [], pendingRequest }) as never;
+  const request = { id: 'q1', question: 'Which colour?', options: ['Red', 'Blue'] };
+  const asking = (chatId: string) =>
+    useStreamStore.setState({
+      chatId,
+      live: live(request),
+      pending: null,
+      interrupted: null,
+      controller: null,
+    });
+  beforeEach(() => {
+    useSettingsStore.setState({ model: 'm1', modelName: 'Model 1' });
+  });
+  afterEach(() => {
+    useStreamStore.setState({ chatId: null, live: null, pending: null, interrupted: null });
+    vi.restoreAllMocks();
+  });
+
+  it('is a card docked above the box, headed "The assistant has a question"', () => {
+    asking('c1');
+    renderWithProviders(<Composer />, { route: '/chat/c1', path: '/chat/:chatId' });
+    const card = screen.getByRole('group', { name: 'The assistant has a question' });
+    expect(card.closest('#chat-input-area')).not.toBeNull();
+    // Above the box, not beside it: the card comes before the text area in the page.
+    expect(
+      card.compareDocumentPosition(textarea()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText('Which colour?')).toBeTruthy();
+    // The box below it shows Stop, because the reply is still running.
+    expect(screen.getByRole('button', { name: 'Stop the reply' })).toBeTruthy();
+  });
+
+  it('stopping the turn takes the question away at once, before the turn has ended', () => {
+    asking('c1');
+    renderWithProviders(<Composer />, { route: '/chat/c1', path: '/chat/:chatId' });
+    expect(screen.getByText('Which colour?')).toBeTruthy();
+    // The turn has not ended yet (`finish` has not run): the question must not stay answerable.
+    act(() =>
+      useStreamStore
+        .getState()
+        .interrupt({ chatId: 'c1', live: live(request), kind: 'stopped', message: null }),
+    );
+    expect(screen.queryByText('Which colour?')).toBeNull();
+  });
+
+  it('goes when the request closes', () => {
+    asking('c1');
+    renderWithProviders(<Composer />, { route: '/chat/c1', path: '/chat/:chatId' });
+    expect(screen.getByText('Which colour?')).toBeTruthy();
+    act(() => useStreamStore.setState({ live: live(null) }));
+    expect(screen.queryByText('Which colour?')).toBeNull();
+  });
+
+  it("shows nothing for another chat's question", () => {
+    asking('other');
+    renderWithProviders(<Composer />, { route: '/chat/c1', path: '/chat/:chatId' });
+    expect(screen.queryByText('Which colour?')).toBeNull();
+  });
+});

@@ -69,12 +69,6 @@ export function toolCount(items: TimelineItem[]): number {
   );
 }
 
-/** "3 tools used", "1 tool used", or "" when no tool was called. */
-export function toolSummary(items: TimelineItem[]): string {
-  const n = toolCount(items);
-  return n === 0 ? '' : `${n} ${n === 1 ? 'tool' : 'tools'} used`;
-}
-
 /**
  * What a tool was asked, in a few words for its row: the first plain value among its arguments
  * (a path, a search, a command). Empty while the arguments are still arriving or hold nothing plain.

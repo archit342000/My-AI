@@ -125,6 +125,33 @@ describe('parseToolCalls shapes', () => {
   });
 });
 
+describe('toTurns: how long a turn took', () => {
+  const took = (messages: StoredMessage[]) => {
+    const turn = toTurns(messages).find((t) => t.kind === 'assistant');
+    return turn?.kind === 'assistant' ? turn.tookSeconds : undefined;
+  };
+
+  it('is the last row of the turn, in seconds', () => {
+    const messages = [
+      msg({ id: '1', role: 'user', content: 'hi' }),
+      msg({ id: '2', role: 'assistant', content: 'first', duration_ms: 3000 }),
+      msg({ id: '3', role: 'assistant', content: 'last', duration_ms: 46000 }),
+    ];
+    expect(took(messages)).toBe(46);
+  });
+
+  it('is null when the last row stored none, even if an earlier one did', () => {
+    const messages = [
+      msg({ id: '1', role: 'user', content: 'hi' }),
+      msg({ id: '2', role: 'assistant', content: 'first', duration_ms: 3000 }),
+      msg({ id: '3', role: 'assistant', content: 'last', duration_ms: null }),
+    ];
+    expect(took(messages)).toBeNull();
+    const noDuration = [msg({ id: '1', role: 'user' }), msg({ id: '2', role: 'assistant' })];
+    expect(took(noDuration)).toBeNull();
+  });
+});
+
 describe('toTurns with the real API shape', () => {
   const assistants = (m: Parameters<typeof toTurns>[0]) => toTurns(m).filter((t) => t.kind === 'assistant');
 
