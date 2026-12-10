@@ -1,7 +1,7 @@
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Icon } from '../../components/icons/Icon';
 import { IconButton } from '@archit342000/console-react';
-import { countFiles, type TreeNode } from './artifact-tree';
+import { countFiles, PLAN_PENDING, type TreeNode } from './artifact-tree';
 
 /** Where a row's menu was asked for: at the pointer (right-click) or at its More button. */
 export interface RowMenuRequest {
@@ -114,6 +114,12 @@ function Rows({ nodes, ...rest }: FileTreeProps) {
           >
             <Icon name="file" size={18} />
             <span className="fb-row__name">{node.name}</span>
+            {a.file_system_type === PLAN_PENDING ? (
+              <>
+                <span className="led warn fb-row__wait" aria-hidden="true" />
+                <span className="fb-row__wait-text">Waits for your go-ahead</span>
+              </>
+            ) : null}
             {extensionOf(node.name) ? (
               <span className="dat keep fb-row__count">{extensionOf(node.name)}</span>
             ) : null}

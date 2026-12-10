@@ -4,13 +4,16 @@ import {
   ConfirmDialog,
   EmptyState,
   IconButton,
+  Menu,
   Notice,
   PromptDialog,
+  Row,
+  Rows,
   showToast,
   Skeleton,
   TickRule,
 } from '@archit342000/console-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { GonePage } from '../../app/DeadEnds';
 import { PageTitle } from '../../app/PageTitle';
@@ -25,7 +28,7 @@ import { IconPickerDialog } from '../sidebar/IconPickerDialog';
 import { useChatList, useWorkspaceList } from '../chat/useChatQueries';
 
 /**
- * Workspace page: its icon and name, its chats as cards, and the files the workspace shares
+ * Workspace page: its icon and name, its chats as rows, and the files the workspace shares
  * (always shown, one Files section).
  */
 export function WorkspacePage() {
@@ -152,17 +155,43 @@ export function WorkspacePage() {
             {members.length} {members.length === 1 ? 'chat' : 'chats'}
           </p>
         </div>
-        <IconButton
-          ref={renameButton}
-          icon="edit"
-          label="Rename workspace"
-          onClick={() => setRenaming(true)}
+        <Menu
+          label="This workspace"
+          items={[
+            { id: 'rename', label: 'Rename', icon: 'edit', onSelect: () => setRenaming(true) },
+            {
+              id: 'icon',
+              label: 'Change icon',
+              icon: 'grid',
+              onSelect: () => setPickingIcon(true),
+            },
+            { type: 'separator', id: 'sep' },
+            {
+              id: 'delete',
+              label: 'Delete workspace',
+              icon: 'trash',
+              danger: true,
+              onSelect: () => setConfirming(true),
+            },
+          ]}
+          trigger={(props) => (
+            <IconButton
+              icon="more"
+              label="More for this workspace"
+              {...props}
+              ref={(el) => {
+                props.ref.current = el;
+                renameButton.current = el;
+              }}
+            />
+          )}
         />
-        <IconButton icon="trash" label="Delete workspace" onClick={() => setConfirming(true)} />
-        <Button variant="quiet" className="ws-head__new" onClick={startChat}>
-          <Icon name="plus" size={16} />
-          New chat here
-        </Button>
+        {members.length > 0 ? (
+          <Button variant="primary" className="ws-head__new" onClick={startChat}>
+            <Icon name="plus" size={16} />
+            New chat here
+          </Button>
+        ) : null}
       </header>
 
       <section className="ws-block" aria-labelledby="ws-chats-title">
@@ -173,21 +202,27 @@ export function WorkspacePage() {
           <TickRule />
         </div>
         {members.length > 0 ? (
-          <div className="workspace-chat-grid">
+          <Rows look="boxed" label="Chats in this workspace">
             {members.map((c) => {
               const when = whenLabel(c.timestamp);
               return (
-                <Link key={c.id} to={`/chat/${c.id}`} className="workspace-chat-card">
-                  {when ? (
-                    <time className="dat" title={fullDateTime(c.timestamp)}>
-                      {/^\d\d:\d\d$/.test(when) ? `Today · ${when}` : when}
-                    </time>
-                  ) : null}
-                  <span className="workspace-chat-card__title">{c.title || 'Untitled chat'}</span>
-                </Link>
+                <Row
+                  key={c.id}
+                  start={<Icon name="message-square" size={18} />}
+                  title={c.title || 'Untitled chat'}
+                  sub={
+                    when ? (
+                      <time title={fullDateTime(c.timestamp)}>
+                        {/^\d\d:\d\d$/.test(when) ? `Today · ${when}` : when}
+                      </time>
+                    ) : undefined
+                  }
+                  end={<Icon name="chevron-right" size={16} />}
+                  onPress={() => navigate(`/chat/${c.id}`)}
+                />
               );
             })}
-          </div>
+          </Rows>
         ) : chats.isPending ? null : chats.isError ? (
           <Notice tone="bad" actionLabel="Try again" onAction={() => void chats.refetch()}>
             The chats here could not be loaded.
@@ -243,7 +278,7 @@ export function WorkspacePage() {
       <ConfirmDialog
         open={confirming}
         title="Delete this workspace?"
-        message={`"${workspace.name}" will be deleted. This cannot be undone.`}
+        message={`"${workspace.name}" will be deleted with its files. Its chats stay, outside any workspace. This cannot be undone.`}
         confirmLabel="Delete workspace"
         danger
         onCancel={() => setConfirming(false)}

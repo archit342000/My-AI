@@ -107,12 +107,23 @@ describe('ArtifactPanel', () => {
       const wsList = Object.assign(
         [
           { id: '', type: 'directory', filename: 'workspace', title: 'workspace' },
-          { id: 'w1', type: 'file', filename: 'workspace/notes/plan.md', title: 'workspace/notes/plan.md', language: 'markdown' },
+          {
+            id: 'w1',
+            type: 'file',
+            filename: 'workspace/notes/plan.md',
+            title: 'workspace/notes/plan.md',
+            language: 'markdown',
+          },
         ],
         { root: 'workspace/' },
       );
       vi.spyOn(artifactsApi, 'list').mockResolvedValue(wsList as never);
-      const get = vi.spyOn(artifactsApi, 'get').mockResolvedValue({ id: 'w1', title: 'plan.md', language: 'markdown', content: '# Plan' } as never);
+      const get = vi.spyOn(artifactsApi, 'get').mockResolvedValue({
+        id: 'w1',
+        title: 'plan.md',
+        language: 'markdown',
+        content: '# Plan',
+      } as never);
       renderWithProviders(<ArtifactPanel scope={{ workspaceId: 'ws1' }} />);
       const folder = await screen.findByRole('button', { name: /^notes/ });
       expect(screen.queryByRole('button', { name: /^workspace/ })).toBeNull(); // no extra level
@@ -125,12 +136,23 @@ describe('ArtifactPanel', () => {
       const wsList = Object.assign(
         [
           { id: '', type: 'directory', filename: 'workspace', title: 'workspace' },
-          { id: 'w1', type: 'file', filename: 'workspace/readme.md', title: 'workspace/readme.md', language: 'markdown' },
+          {
+            id: 'w1',
+            type: 'file',
+            filename: 'workspace/readme.md',
+            title: 'workspace/readme.md',
+            language: 'markdown',
+          },
         ],
         { root: 'workspace/' },
       );
       vi.spyOn(artifactsApi, 'list').mockResolvedValue(wsList as never);
-      vi.spyOn(artifactsApi, 'get').mockResolvedValue({ id: 'w1', title: 'readme.md', language: 'markdown', content: '# R' } as never);
+      vi.spyOn(artifactsApi, 'get').mockResolvedValue({
+        id: 'w1',
+        title: 'readme.md',
+        language: 'markdown',
+        content: '# R',
+      } as never);
       renderWithProviders(<ArtifactPanel scope={{ workspaceId: 'ws1' }} />);
       fireEvent.click(await screen.findByRole('button', { name: /^readme.md/ }));
       await screen.findByRole('button', { name: 'More' });
@@ -144,7 +166,13 @@ describe('ArtifactPanel', () => {
       const chatList = Object.assign(
         [
           { id: '', type: 'directory', filename: 'workspace', title: 'workspace' },
-          { id: 'w1', type: 'file', filename: 'workspace/shared.md', title: 'workspace/shared.md', language: 'markdown' },
+          {
+            id: 'w1',
+            type: 'file',
+            filename: 'workspace/shared.md',
+            title: 'workspace/shared.md',
+            language: 'markdown',
+          },
           { id: 'c1', type: 'file', filename: 'own.md', title: 'own.md', language: 'markdown' },
         ],
         { root: '' },
@@ -672,7 +700,7 @@ describe('ArtifactPanel', () => {
       await openApp();
       fireEvent.click(screen.getByRole('button', { name: 'Run' }));
       const output = await screen.findByRole('region', { name: 'Run output' });
-      await waitFor(() => expect(within(output).getByText('Finished')).toBeTruthy());
+      await waitFor(() => expect(within(output).getByText('Passed')).toBeTruthy());
       expect(runFile).toHaveBeenCalledWith({ chatId: 'c' }, 'app.py');
       expect(output).toHaveTextContent('1');
       fireEvent.click(within(output).getByRole('button', { name: 'Close the output' }));
@@ -680,12 +708,14 @@ describe('ArtifactPanel', () => {
     });
 
     it('a run that fails says why; a file that cannot be run has Run switched off', async () => {
-      vi.spyOn(codeExecApi, 'runFile').mockRejectedValue(new Error('Could not run the file. Try again.'));
+      vi.spyOn(codeExecApi, 'runFile').mockRejectedValue(
+        new Error('Could not run the file. Try again.'),
+      );
       renderWithProviders(<ArtifactPanel scope={{ chatId: 'c' }} />);
       await openApp();
       fireEvent.click(screen.getByRole('button', { name: 'Run' }));
       const output = await screen.findByRole('region', { name: 'Run output' });
-      await waitFor(() => expect(within(output).getByText('Did not run')).toBeTruthy());
+      await waitFor(() => expect(within(output).getByText('Errors')).toBeTruthy());
       expect(output).toHaveTextContent('Could not run the file. Try again.');
       fireEvent.click(screen.getByRole('button', { name: /^notes.md/ }));
       await screen.findByRole('heading', { name: 'Heading' });
@@ -763,6 +793,30 @@ describe('ArtifactPanel', () => {
           },
         },
       });
+    });
+
+    it('marks the waiting file in the list with an amber light and says so in words', async () => {
+      const { container } = renderWithProviders(<ArtifactPanel scope={{ chatId: 'c' }} />);
+      const row = await file(/^Research Plan/);
+      expect(row.textContent).toContain('Waits for your go-ahead');
+      expect(row.querySelector('.led.warn')).not.toBeNull();
+      expect(container.querySelectorAll('.led.warn')).toHaveLength(1);
+    });
+
+    it('the go-ahead bar has Approve as its one main button, first, with Suggest changes beside it', async () => {
+      renderWithProviders(<ArtifactPanel scope={{ chatId: 'c' }} />);
+      fireEvent.click(await file(/^Research Plan/));
+      const approve = await screen.findByRole('button', { name: 'Approve' });
+      const bar = approve.closest('.fb-plan') as HTMLElement;
+      expect(within(bar).getByText('This plan waits for your go-ahead.')).toBeInTheDocument();
+      expect(bar.querySelectorAll('.ui-button--primary')).toHaveLength(1);
+      // at the foot: the document comes first
+      const doc = document.querySelector('.fb-prev, .fb-code') as HTMLElement;
+      expect(doc.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(approve.className).toContain('ui-button--primary');
+      expect(approve.nextElementSibling).toBe(
+        within(bar).getByRole('button', { name: 'Suggest changes' }),
+      );
     });
 
     it('Approve answers the waiting question', async () => {

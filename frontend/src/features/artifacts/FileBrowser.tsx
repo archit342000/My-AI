@@ -32,6 +32,7 @@ import {
   type MenuEntry,
   Notice,
   showToast,
+  StatusLight,
   Textarea,
 } from '@archit342000/console-react';
 import { nextArtifactTitle } from '../../lib/artifact-names';
@@ -45,6 +46,7 @@ import {
   languageForName,
   folderInRoot,
   parentFolder,
+  PLAN_PENDING,
   type TreeNode,
 } from './artifact-tree';
 import type { CodeEditorHandle } from './CodeEditor';
@@ -54,7 +56,8 @@ import { searchFiles } from './file-search';
 import { FileSearchBox, FileSearchResults } from './FileSearch';
 import { FileTree, type RowMenuRequest } from './FileTree';
 import { previewKind } from './language';
-import { RunOutput, type RunResult } from './RunOutput';
+import { RunOutput } from './RunOutput';
+import type { RunResult } from './run-result';
 import { toggleTask } from './task-list';
 import { useAutoSave } from './useAutoSave';
 import { VersionsDialog } from './VersionsDialog';
@@ -66,9 +69,6 @@ const EXPORTS: Array<{ format: 'markdown' | 'html' | 'pdf'; label: string }> = [
   { format: 'html', label: 'HTML (.html)' },
   { format: 'pdf', label: 'PDF (.pdf)' },
 ];
-
-/** The type the research agent gives a plan that waits for a go-ahead (backend research agent). */
-const PLAN_PENDING = 'research_plan_pending';
 
 export interface FileBrowserHandle {
   /** Saves anything still unsaved. Resolves false when it could not be saved. */
@@ -366,14 +366,23 @@ export function FileBrowser({ ref, scope, full, onToggleFull }: FileBrowserProps
     // Another file opened while the save ran: there is nothing to run here any more.
     if (!(await saved()) || runToken.current !== started) return;
     setRun({ state: 'running', text: '' });
+    const t0 = performance.now();
     try {
       const text = await codeExecApi.runFile(scope, path);
       // Another file was opened (or run) meanwhile: this result belongs to nothing on screen.
       if (runToken.current !== started) return;
-      setRun({ state: text.startsWith('Error:') ? 'failed' : 'done', text });
+      setRun({
+        state: text.startsWith('Error:') ? 'failed' : 'done',
+        text,
+        ms: performance.now() - t0,
+      });
     } catch (err) {
       if (runToken.current !== started) return;
-      setRun({ state: 'failed', text: message(err, 'The file could not be run.') });
+      setRun({
+        state: 'failed',
+        text: message(err, 'The file could not be run.'),
+        ms: performance.now() - t0,
+      });
     }
   }
 
@@ -702,26 +711,58 @@ export function FileBrowser({ ref, scope, full, onToggleFull }: FileBrowserProps
                 This file could not be saved. Your changes are still here.
               </Notice>
             ) : null}
+            {showEditor ? (
+              <div className="fb-code">
+                <Suspense fallback={<p className="fb-status">Loading the editor</p>}>
+                  <CodeEditor
+                    key={current.id}
+                    ref={editor}
+                    value={content}
+                    language={current.language}
+                    onChange={edit}
+                    onSave={() => void auto.flush()}
+                    onHistory={(undo, redo) =>
+                      setHistory((h) => (h.undo === undo && h.redo === redo ? h : { undo, redo }))
+                    }
+                  />
+                </Suspense>
+              </div>
+            ) : kind === 'html' ? (
+              <div className="fb-prev fb-prev--page">
+                <iframe
+                  title={current.title}
+                  sandbox=""
+                  srcDoc={content}
+                  className="fb-prev__frame"
+                />
+              </div>
+            ) : (
+              // A press on a tick box inside the rendered text is handled here (the boxes are keyboard-operable themselves).
+              <div ref={preview} className="fb-prev" data-keep-scroll onClick={onPreviewClick}>
+                <Markdown text={content} className="message-content raw-text-content" />
+              </div>
+            )}
             {planAsk && !suggesting ? (
-              <div className="ui-notice fb-plan" role="status">
-                <span className="ui-notice__light" aria-hidden="true" />
-                <div className="ui-notice__text">This plan waits for your go-ahead.</div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={answering}
-                  onClick={() => setSuggesting(true)}
-                >
-                  Suggest changes
-                </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  loading={answering}
-                  onClick={() => void answerPlan(planAsk.options[0] ?? 'Yes, proceed')}
-                >
-                  Approve
-                </Button>
+              <div className="fb-plan" role="status">
+                <StatusLight label="This plan waits for your go-ahead." tone="warn" />
+                <div className="fb-plan__buttons">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    loading={answering}
+                    onClick={() => void answerPlan(planAsk.options[0] ?? 'Yes, proceed')}
+                  >
+                    Approve
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={answering}
+                    onClick={() => setSuggesting(true)}
+                  >
+                    Suggest changes
+                  </Button>
+                </div>
               </div>
             ) : null}
             {planAsk && suggesting ? (
@@ -758,38 +799,6 @@ export function FileBrowser({ ref, scope, full, onToggleFull }: FileBrowserProps
                 </div>
               </form>
             ) : null}
-
-            {showEditor ? (
-              <div className="fb-code">
-                <Suspense fallback={<p className="fb-status">Loading the editor</p>}>
-                  <CodeEditor
-                    key={current.id}
-                    ref={editor}
-                    value={content}
-                    language={current.language}
-                    onChange={edit}
-                    onSave={() => void auto.flush()}
-                    onHistory={(undo, redo) =>
-                      setHistory((h) => (h.undo === undo && h.redo === redo ? h : { undo, redo }))
-                    }
-                  />
-                </Suspense>
-              </div>
-            ) : kind === 'html' ? (
-              <div className="fb-prev fb-prev--page">
-                <iframe
-                  title={current.title}
-                  sandbox=""
-                  srcDoc={content}
-                  className="fb-prev__frame"
-                />
-              </div>
-            ) : (
-              // A press on a tick box inside the rendered text is handled here (the boxes are keyboard-operable themselves).
-              <div ref={preview} className="fb-prev" data-keep-scroll onClick={onPreviewClick}>
-                <Markdown text={content} className="message-content raw-text-content" />
-              </div>
-            )}
             {run ? <RunOutput run={run} onClose={() => setRun(null)} /> : null}
           </>
         ) : selected && !detail.isError ? (

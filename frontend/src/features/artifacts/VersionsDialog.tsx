@@ -13,6 +13,8 @@ import {
   EmptyState,
   IconButton,
   Notice,
+  Row,
+  Rows,
   showToast,
   Window,
 } from '@archit342000/console-react';
@@ -166,29 +168,25 @@ export function VersionsDialog({
               description="A version is kept each time the file is saved."
             />
           ) : null}
-          <ul className="versions__list">
+          <Rows look="ruled" label="Versions">
             {list.map((v) => (
-              <li key={v.version_number}>
-                <button
-                  type="button"
-                  className="versions__item"
-                  aria-current={picked === v.version_number ? 'true' : undefined}
-                  onClick={() => void view(v.version_number)}
-                >
-                  <span className="versions__item-top">
-                    <span>Version {v.version_number}</span>
+              <Row
+                key={v.version_number}
+                title={`Version ${v.version_number}`}
+                sub={[authorLabel(v.author), v.comment].filter(Boolean).join(' · ') || undefined}
+                selected={picked === v.version_number}
+                onPress={() => void view(v.version_number)}
+                end={
+                  <span className="versions__item-end">
                     {v.version_number === current ? <Chip tint>Current</Chip> : null}
                     <time className="dat keep" title={fullDateTime(v.timestamp)}>
                       {whenLabel(v.timestamp)}
                     </time>
                   </span>
-                  <span className="versions__item-note">
-                    {[authorLabel(v.author), v.comment].filter(Boolean).join(' · ')}
-                  </span>
-                </button>
-              </li>
+                }
+              />
             ))}
-          </ul>
+          </Rows>
         </div>
 
         <div className="versions__view">
@@ -227,7 +225,7 @@ export function VersionsDialog({
                   Compare with current
                 </Button>
                 <Button
-                  variant="quiet"
+                  variant="primary"
                   size="sm"
                   disabled={chosen.version_number === current}
                   reason="This is the current version"

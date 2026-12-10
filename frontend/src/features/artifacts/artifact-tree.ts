@@ -1,5 +1,8 @@
 import type { Artifact } from '../../api/filesystem';
 
+/** The type the research agent gives a plan that waits for a go-ahead (backend research agent). */
+export const PLAN_PENDING = 'research_plan_pending';
+
 export interface TreeFolder {
   kind: 'folder';
   path: string;

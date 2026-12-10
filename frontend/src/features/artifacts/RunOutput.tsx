@@ -1,29 +1,21 @@
 import { IconButton, StatusLight } from '@archit342000/console-react';
+import { runTime, runWord, type RunResult } from './run-result';
 
-export interface RunResult {
-  state: 'running' | 'done' | 'failed';
-  /** What the run printed, or why it could not run. */
-  text: string;
-}
-
-/** The strip under the editor that shows what a run printed. */
+/** The strip docked under the editor that shows what a run printed. */
 export function RunOutput({ run, onClose }: { run: RunResult; onClose: () => void }) {
+  const { word, tone } = runWord(run);
   return (
     <section className="fb-out" aria-label="Run output">
       <div className="fb-out__head">
-        <StatusLight
-          label={
-            run.state === 'running'
-              ? 'Running'
-              : run.state === 'failed'
-                ? 'Did not run'
-                : 'Finished'
-          }
-          tone={run.state === 'failed' ? 'bad' : run.state === 'done' ? 'ok' : 'neutral'}
-          busy={run.state === 'running'}
-        />
-        <IconButton icon="close" size="sm" label="Close the output" onClick={onClose} />
+        <StatusLight label={word} tone={tone} busy={run.state === 'running'} />
+        <span className="fb-out__tools">
+          {run.ms !== undefined && run.state !== 'running' ? (
+            <span className="dat keep fb-out__time">{runTime(run.ms)}</span>
+          ) : null}
+          <IconButton icon="close" size="sm" label="Close the output" onClick={onClose} />
+        </span>
       </div>
+      <p className="dat keep fb-out__label">Output</p>
       {/* Focusable so a long output can be scrolled from the keyboard. */}
       <pre className="fb-out__text" tabIndex={0} data-keep-scroll>
         {run.state === 'running' ? '' : run.text || 'It printed nothing.'}

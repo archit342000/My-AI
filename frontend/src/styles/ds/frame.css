@@ -16,6 +16,12 @@
   padding-right: max(var(--space-4), env(safe-area-inset-right, 0px));
 }
 
+/* The session has ended: no panels, only the dead end, in the middle of the open sphere. */
+#app-root.session-ended {
+  align-items: center;
+  justify-content: center;
+}
+
 /* ── Navigation panel ── */
 
 #sidebar {
@@ -473,23 +479,6 @@ input.chat-title-input {
   box-shadow: 0 0 0 3px var(--accent-soft);
   cursor: text;
   outline: 0;
-}
-
-/* Your session has expired: a strip across the top, above everything. */
-.session-banner {
-  position: fixed;
-  top: var(--space-3);
-  left: 50%;
-  z-index: var(--z-top);
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
-  border-radius: var(--r-ctl);
-  background: var(--pop);
-  box-shadow: var(--shadow-lift);
-  translate: -50% 0;
 }
 
 /* ── Phone: the panel becomes a drawer that slides in over the screen ── */

@@ -11,6 +11,12 @@ import { useUiStore } from '../../state/ui-store';
 const ws = [{ id: 'w1', name: 'Research', icon: null }];
 const chats = [{ id: 'c1', title: 'Paper draft', workspace_id: 'w1' }];
 
+/** Opens the More menu and picks one of its entries. */
+async function choose(label: string) {
+  fireEvent.click(await screen.findByRole('button', { name: 'More for this workspace' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: label }));
+}
+
 describe('WorkspacePage', () => {
   beforeEach(() => {
     useUiStore.setState({ artifactsOpen: false });
@@ -31,6 +37,51 @@ describe('WorkspacePage', () => {
     });
     expect(await screen.findByRole('heading', { name: 'Research' })).toBeTruthy();
     expect(screen.getByText('Paper draft')).toBeTruthy();
+  });
+
+  it('has New chat here as the one main button while it has chats, and the More menu holds the rest', async () => {
+    vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue(ws as never);
+    vi.spyOn(chatsApi, 'list').mockResolvedValue(chats as never);
+    vi.spyOn(artifactsApi, 'list').mockResolvedValue([] as never);
+    const { container } = renderWithProviders(<WorkspacePage />, {
+      route: '/workspace/w1',
+      path: '/workspace/:workspaceId',
+    });
+    await screen.findByRole('heading', { name: 'Research' });
+    expect(container.querySelectorAll('.ws-head .ui-button--primary')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'New chat here' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Rename workspace' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More for this workspace' }));
+    for (const name of ['Rename', 'Change icon', 'Delete workspace']) {
+      expect(await screen.findByRole('menuitem', { name })).toBeTruthy();
+    }
+  });
+
+  it('an empty workspace has exactly one way to start a chat: the empty state', async () => {
+    vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue(ws as never);
+    vi.spyOn(chatsApi, 'list').mockResolvedValue([] as never);
+    vi.spyOn(artifactsApi, 'list').mockResolvedValue([] as never);
+    renderWithProviders(<WorkspacePage />, {
+      route: '/workspace/w1',
+      path: '/workspace/:workspaceId',
+    });
+    await screen.findByText('Nothing in this workspace yet');
+    expect(screen.queryByRole('button', { name: 'New chat here' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /chat here/i })).toHaveLength(1);
+  });
+
+  it('delete says what goes and what stays, and that it cannot be undone', async () => {
+    vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue(ws as never);
+    vi.spyOn(chatsApi, 'list').mockResolvedValue([] as never);
+    renderWithProviders(<WorkspacePage />, {
+      route: '/workspace/w1',
+      path: '/workspace/:workspaceId',
+    });
+    await choose('Delete workspace');
+    const dialog = await screen.findByRole('dialog', { name: 'Delete this workspace?' });
+    expect(dialog).toHaveTextContent('with its files');
+    expect(dialog).toHaveTextContent('Its chats stay');
+    expect(dialog).toHaveTextContent('cannot be undone');
   });
 
   it('shows the empty state when the workspace has no chats', async () => {
@@ -69,7 +120,7 @@ describe('WorkspacePage', () => {
       path: '/workspace/:workspaceId',
     });
     expect(await screen.findByRole('alert')).toHaveTextContent('This workspace no longer exists.');
-    expect(screen.getByRole('link', { name: 'Go to Home' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go home' })).toBeTruthy();
   });
 
   it('shows the shape of the page while the workspaces load', () => {
@@ -106,7 +157,7 @@ describe('WorkspacePage', () => {
       route: '/workspace/w1',
       path: '/workspace/:workspaceId',
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Rename workspace' }));
+    await choose('Rename');
     fireEvent.change(await screen.findByLabelText('Workspace name'), {
       target: { value: '  Papers  ' },
     });
@@ -127,7 +178,7 @@ describe('WorkspacePage', () => {
       route: '/workspace/w1',
       path: '/workspace/:workspaceId',
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Rename workspace' }));
+    await choose('Rename');
     fireEvent.change(await screen.findByLabelText('Workspace name'), { target: { value: '   ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(req).not.toHaveBeenCalled();
@@ -141,7 +192,7 @@ describe('WorkspacePage', () => {
       route: '/workspace/w1',
       path: '/workspace/:workspaceId',
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Rename workspace' }));
+    await choose('Rename');
     fireEvent.change(await screen.findByLabelText('Workspace name'), { target: { value: 'X' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
@@ -158,7 +209,7 @@ describe('WorkspacePage', () => {
       route: '/workspace/w1',
       path: '/workspace/:workspaceId',
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete workspace' }));
+    await choose('Delete workspace');
     fireEvent.click(
       within(screen.getByRole('dialog', { name: 'Delete this workspace?' })).getByRole('button', {
         name: 'Delete workspace',
@@ -189,7 +240,7 @@ describe('WorkspacePage', () => {
       route: '/workspace/w1',
       path: '/workspace/:workspaceId',
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Rename workspace' }));
+    await choose('Rename');
     const field = (await screen.findByLabelText('Workspace name')) as HTMLInputElement;
     expect(field.className).toContain('ui-input');
     expect(field.value).toBe('Research');
@@ -210,7 +261,7 @@ describe('WorkspacePage', () => {
       path: '/workspace/:workspaceId',
     });
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete workspace' }));
+    await choose('Delete workspace');
     fireEvent.click(
       within(screen.getByRole('dialog', { name: 'Delete this workspace?' })).getByRole('button', {
         name: 'Delete workspace',
@@ -241,7 +292,7 @@ describe('WorkspacePage', () => {
     await waitFor(() => expect(setIcon).toHaveBeenCalledWith('w1', 'rocket'));
   });
 
-  it('chat cards say when the chat was last used and lead to it', async () => {
+  it('chat rows say when the chat was last used and lead to it', async () => {
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue(ws as never);
     vi.spyOn(chatsApi, 'list').mockResolvedValue([
       { ...chats[0], timestamp: Math.floor(new Date(2020, 0, 5, 9, 30).getTime() / 1000) },
@@ -251,9 +302,10 @@ describe('WorkspacePage', () => {
       route: '/workspace/w1',
       path: '/workspace/:workspaceId',
     });
-    const card = await screen.findByRole('link', { name: /Paper draft/ });
-    expect(card.getAttribute('href')).toBe('/chat/c1');
-    expect(card).toHaveTextContent('5 Jan 2020');
+    const row = await screen.findByRole('button', { name: /Paper draft/ });
+    expect(row).toHaveTextContent('5 Jan 2020');
+    fireEvent.click(row);
+    expect(await screen.findByTestId('elsewhere')).toBeTruthy();
   });
 
   describe('files section', () => {

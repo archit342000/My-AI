@@ -304,6 +304,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.fb-row__wait {
+  flex: none;
+}
+/* Said to a screen reader, drawn to nobody: the light carries it for the eye. */
+.fb-row__wait-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .fb-row__count {
   flex: none;
   color: var(--muted);
@@ -387,8 +399,18 @@
   flex: none;
   margin: 0;
 }
+/* The go-ahead bar sits at the foot of the file: the light and its sentence, then the two buttons. */
 .fb-plan {
-  flex-wrap: wrap;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--edge);
+}
+.fb-plan__buttons {
+  display: flex;
+  gap: var(--space-2);
 }
 .fb-suggest {
   display: flex;
@@ -475,9 +497,20 @@
   flex-direction: column;
   max-height: 42%;
   overflow: hidden;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-ctl);
+  border-top: 1px solid var(--edge);
   background: var(--glass-strong);
+}
+.fb-out__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.fb-out__time {
+  color: var(--muted);
+}
+.fb-out__label {
+  margin: 0;
+  padding: 0 14px 2px;
 }
 .fb-out__head {
   display: flex;

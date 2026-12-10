@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Button,
+  DeadEnd,
   IconButton,
   isPhoneWidth,
   pushModal,
@@ -69,10 +71,16 @@ export function RootLayout() {
   }, [dialogOpen]);
   const sidebarCollapsed = useUiStore((s) => s.sidebarCollapsed);
   const sessionExpired = useUserStore((s) => s.sessionExpired);
+  const reloadButton = (
+    <Button variant="primary" onClick={() => window.location.reload()}>
+      Reload
+    </Button>
+  );
   // On phones the sidebar is a drawer: Escape closes it (through the modal stack, so it stays
   // the top-most layer) and the scrim or the top bar button closes it.
   useEffect(() => {
-    if (sidebarCollapsed || !isPhoneWidth()) return undefined;
+    // Nothing to trap or close once the session has ended: the drawer is gone with the navigation.
+    if (sidebarCollapsed || sessionExpired || !isPhoneWidth()) return undefined;
     const drawer = document.getElementById('sidebar');
     const releaseTrap = drawer ? trapFocus(drawer) : undefined;
     const releaseModal = pushModal(() => useUiStore.getState().setSidebarCollapsed(true));
@@ -80,63 +88,60 @@ export function RootLayout() {
       releaseModal();
       releaseTrap?.();
     };
-  }, [sidebarCollapsed]);
+  }, [sidebarCollapsed, sessionExpired]);
 
   return (
     <>
-      {sessionExpired ? (
-        <div className="session-banner" role="alert">
-          <span>Your session has expired.</span>
-          <button
-            type="button"
-            className="ui-button ui-button--secondary ui-button--sm"
-            onClick={() => window.location.reload()}
-          >
-            Reload
-          </button>
-        </div>
-      ) : null}
       <Sphere />
-      <div id="app-root">
-        {sidebarCollapsed ? null : (
-          <button
-            type="button"
-            className="sidebar-scrim"
-            aria-label="Close the panel"
-            onClick={() => useUiStore.getState().setSidebarCollapsed(true)}
-          />
-        )}
-        <Sidebar />
-        <main>
-          <header className="main-head">
-            <OnOpenSphere className="main-head__row">
-              <IconButton
-                className="mobile-topbar"
-                icon="menu"
-                label={sidebarCollapsed ? 'Open the panel' : 'Close the panel'}
-                tooltip={false}
-                aria-expanded={!sidebarCollapsed}
-                hidden={!sidebarCollapsed}
-                onClick={() => useUiStore.getState().toggleSidebar()}
-              />
-              <div className="main-title" ref={setTitleSlot} />
-              <div className="main-head__right">
-                <HeaderStatus />
-                <FilesButton />
-              </div>
-            </OnOpenSphere>
-          </header>
-          <TickRule className="main-rule" />
-          <TemporaryNote />
-          <PageTitleSlot.Provider value={titleSlot}>
-            <Outlet />
-          </PageTitleSlot.Provider>
-          {/* One composer for the landing page and chats, so a route change never remounts it. */}
-          {path === '/' || path.startsWith('/chat/') ? <Composer /> : null}
-          {/* Settings lie over the page: what is underneath stays as it was (a chat keeps its own values). */}
-          {settingsOpen ? <SettingsPage /> : null}
-        </main>
-      </div>
+      {sessionExpired ? (
+        // Nothing in the navigation can be used any more, so only the way on is shown.
+        <div id="app-root" className="session-ended">
+          <DeadEnd drawing="offline" title="Your session has expired." actions={reloadButton}>
+            Reload to sign in again. Nothing you typed has been sent.
+          </DeadEnd>
+        </div>
+      ) : (
+        <div id="app-root">
+          {sidebarCollapsed ? null : (
+            <button
+              type="button"
+              className="sidebar-scrim"
+              aria-label="Close the panel"
+              onClick={() => useUiStore.getState().setSidebarCollapsed(true)}
+            />
+          )}
+          <Sidebar />
+          <main>
+            <header className="main-head">
+              <OnOpenSphere className="main-head__row">
+                <IconButton
+                  className="mobile-topbar"
+                  icon="menu"
+                  label={sidebarCollapsed ? 'Open the panel' : 'Close the panel'}
+                  tooltip={false}
+                  aria-expanded={!sidebarCollapsed}
+                  hidden={!sidebarCollapsed}
+                  onClick={() => useUiStore.getState().toggleSidebar()}
+                />
+                <div className="main-title" ref={setTitleSlot} />
+                <div className="main-head__right">
+                  <HeaderStatus />
+                  <FilesButton />
+                </div>
+              </OnOpenSphere>
+            </header>
+            <TickRule className="main-rule" />
+            <TemporaryNote />
+            <PageTitleSlot.Provider value={titleSlot}>
+              <Outlet />
+            </PageTitleSlot.Provider>
+            {/* One composer for the landing page and chats, so a route change never remounts it. */}
+            {path === '/' || path.startsWith('/chat/') ? <Composer /> : null}
+            {/* Settings lie over the page: what is underneath stays as it was (a chat keeps its own values). */}
+            {settingsOpen ? <SettingsPage /> : null}
+          </main>
+        </div>
+      )}
       <DialogHost />
       <ToastViewport />
     </>

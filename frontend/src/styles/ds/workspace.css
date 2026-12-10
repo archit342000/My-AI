@@ -84,7 +84,7 @@
   flex: 1;
 }
 
-/* ── Chats as cards ── */
+/* ── Chats: library rows; the loading placeholder keeps the card shape ── */
 
 .workspace-chat-grid {
   display: grid;
@@ -112,19 +112,6 @@
 .workspace-chat-card:hover {
   box-shadow: var(--shadow-lift);
   transform: translateY(-3px);
-}
-.workspace-chat-card__title {
-  display: -webkit-box;
-  overflow: hidden;
-  font-family: var(--display);
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
 }
 .workspace-empty {
   padding: var(--space-5) 0;

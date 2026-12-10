@@ -1,14 +1,22 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
+import { HomeLink } from '../../app/DeadEnds';
 import { PageTitle } from '../../app/PageTitle';
 import { ApiError } from '../../api/client';
 import { Icon } from '../../components/icons/Icon';
 import {
   Button,
+  DeadEnd,
   EmptyState,
+  FilterChip,
+  FilterChips,
+  IconButton,
   Input,
   Notice,
+  Row,
+  Rows,
+  SearchBox,
   SegmentedControl,
   Select,
 } from '@archit342000/console-react';
@@ -48,6 +56,42 @@ const TONE_CLASS: Record<LogTone, string | undefined> = {
   bad: 'bad',
 };
 
+/** The word beside a level light, so the light never carries the meaning alone. */
+const TONE_WORD: Record<LogTone, string> = {
+  neutral: 'Info',
+  ok: 'OK',
+  warn: 'Warning',
+  bad: 'Failed',
+};
+
+/** A level as a light and a word. */
+function Level({ tone, level }: { tone: LogTone; level: LogLevel | null }) {
+  return (
+    <span className="logs-level-cell">
+      <span className={`led ${TONE_CLASS[tone] ?? ''}`} aria-hidden="true" />
+      {level ? LEVEL_NAME[level] : TONE_WORD[tone]}
+    </span>
+  );
+}
+
+/** The whole entry, cut when it is huge, and a way to the chat it belongs to. */
+function EntryBody({ text, chatId }: { text: string; chatId: string | null }) {
+  return (
+    <>
+      <pre className="logs-json" tabIndex={0}>
+        {text.length > MAX_CHARS
+          ? `${text.slice(0, MAX_CHARS)}\n… (${Math.round(text.length / 1024)} KB in all)`
+          : text}
+      </pre>
+      {chatId ? (
+        <Link className="ui-button ui-button--link" to={`/chat/${encodeURIComponent(chatId)}`}>
+          Open the chat
+        </Link>
+      ) : null}
+    </>
+  );
+}
+
 /** Logs: network calls, events, app log lines and database rows. Admin only. */
 export function LogsPage() {
   const isAdmin = useIsAdmin();
@@ -55,12 +99,9 @@ export function LogsPage() {
   return isAdmin ? (
     <LogsContent />
   ) : (
-    <EmptyState
-      className="logs-denied"
-      drawing="gone"
-      title="Not available"
-      description="The logs are only available to the administrator."
-    />
+    <DeadEnd drawing="gone" title="Not available" actions={<HomeLink />}>
+      The logs are only available to the administrator.
+    </DeadEnd>
   );
 }
 
@@ -103,6 +144,25 @@ function LogsContent() {
     });
   }, [entries, filter, levels, stream]);
   const rows = useMemo(() => rowKeys(visible), [visible]);
+  const entryRows = rows.map(({ entry, key }) => {
+    const summary = logSummary(entry);
+    const isOpen = open.has(key);
+    return {
+      key,
+      summary,
+      level: levelOf(entry),
+      isOpen,
+      date: toDate(summary.when),
+      // Only an open entry shows its text, so only an open entry is turned into text.
+      text: !isOpen
+        ? ''
+        : typeof entry === 'string'
+          ? entry
+          : (JSON.stringify(entry, null, 2) ?? ''),
+      toggleLabel:
+        `${isOpen ? 'Hide' : 'Show'} the entry: ${summary.what} ${summary.detail}`.trim(),
+    };
+  });
 
   function toggle<T>(set: Set<T>, value: T): Set<T> {
     const next = new Set(set);
@@ -126,12 +186,11 @@ function LogsContent() {
           }}
           options={STREAMS}
         />
-        <Input
-          type="search"
-          aria-label="Filter entries"
-          placeholder="Filter entries"
+        <SearchBox
+          label="Filter entries"
+          placeholder="A word, a path, a status"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onChange={setFilter}
           className="logs-filter"
         />
         <Select
@@ -175,19 +234,17 @@ function LogsContent() {
       ) : null}
 
       {stream === 'app' ? (
-        <div className="logs-levels" role="group" aria-label="Show only these levels">
+        <FilterChips label="Show only these levels" className="logs-levels">
           {LOG_LEVELS.map((level) => (
-            <button
+            <FilterChip
               key={level}
-              type="button"
-              className="ui-chip logs-level"
-              aria-pressed={levels.has(level)}
-              onClick={() => setLevels((s) => toggle(s, level))}
+              selected={levels.has(level)}
+              onPress={() => setLevels((s) => toggle(s, level))}
             >
               {LEVEL_NAME[level]}
-            </button>
+            </FilterChip>
           ))}
-        </div>
+        </FilterChips>
       ) : null}
 
       {awaitingChatId ? (
@@ -198,7 +255,9 @@ function LogsContent() {
       ) : data.isError ? (
         <Notice tone="bad" actionLabel="Try again" onAction={() => void data.refetch()}>
           The log could not be loaded.{' '}
-          {data.error instanceof ApiError ? data.error.message : 'Check your connection and try again.'}
+          {data.error instanceof ApiError
+            ? data.error.message
+            : 'Check your connection and try again.'}
         </Notice>
       ) : data.isPending ? (
         <div className="loglist" role="status" aria-label="Loading the log">
@@ -217,51 +276,95 @@ function LogsContent() {
           }
         />
       ) : (
-        <ol className="loglist">
-          {rows.map(({ entry, key }) => {
-            const summary = logSummary(entry);
-            const isOpen = open.has(key);
-            const text = typeof entry === 'string' ? entry : (JSON.stringify(entry, null, 2) ?? '');
-            const date = toDate(summary.when);
-            return (
-              <li key={key} className={isOpen ? 'log-row log-row--open' : 'log-row'}>
-                <button
-                  type="button"
-                  className="log-row__head"
-                  aria-expanded={isOpen}
-                  onClick={() => setOpen((s) => toggle(s, key))}
-                >
-                  <Icon name="chevron-right" size={14} className="log-row__chevron" />
-                  <span className={`led ${TONE_CLASS[summary.tone] ?? ''}`} aria-hidden="true" />
-                  {date ? (
-                    <time className="dat keep" title={fullDateTime(summary.when)}>
-                      {clockTime(date)}
-                    </time>
-                  ) : null}
-                  <span className="log-row__what">{summary.what}</span>
-                  <span className="log-row__detail">{summary.detail}</span>
-                </button>
-                {isOpen ? (
-                  <div className="log-row__body">
-                    <pre className="logs-json" tabIndex={0}>
-                      {text.length > MAX_CHARS
-                        ? `${text.slice(0, MAX_CHARS)}\n… (${Math.round(text.length / 1024)} KB in all)`
-                        : text}
-                    </pre>
-                    {summary.chatId ? (
-                      <Link
-                        className="ui-button ui-button--link"
-                        to={`/chat/${encodeURIComponent(summary.chatId)}`}
-                      >
-                        Open the chat
-                      </Link>
+        <>
+          <div className="ui-table-box logs-table" data-testid="logs-table">
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th scope="col">When</th>
+                  <th scope="col">Level</th>
+                  <th scope="col">From</th>
+                  <th scope="col">What happened</th>
+                  <th scope="col">
+                    <span className="logs-vh">Open</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {entryRows.map(({ key, summary, level, isOpen, date, text, toggleLabel }) => (
+                  <Fragment key={key}>
+                    <tr>
+                      <td>
+                        {date ? (
+                          <time className="dat keep" title={fullDateTime(summary.when)}>
+                            {clockTime(date)}
+                          </time>
+                        ) : null}
+                      </td>
+                      <td>
+                        <Level tone={summary.tone} level={level} />
+                      </td>
+                      <td className="logs-from">{summary.what}</td>
+                      <td className="logs-what">{summary.detail}</td>
+                      <td className="logs-end">
+                        <IconButton
+                          icon="chevron-right"
+                          size="sm"
+                          label={toggleLabel}
+                          tooltip={false}
+                          aria-expanded={isOpen}
+                          className="logs-toggle"
+                          onClick={() => setOpen((o) => toggle(o, key))}
+                        />
+                      </td>
+                    </tr>
+                    {isOpen ? (
+                      <tr>
+                        <td colSpan={5} className="logs-body">
+                          <EntryBody text={text} chatId={summary.chatId} />
+                        </td>
+                      </tr>
                     ) : null}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Rows look="ruled" label="Entries" className="logs-rows">
+            {entryRows.map(({ key, summary, level, isOpen, date, text, toggleLabel }) => (
+              <Fragment key={key}>
+                <Row
+                  start={
+                    <span className={`led ${TONE_CLASS[summary.tone] ?? ''}`} aria-hidden="true" />
+                  }
+                  title={summary.detail || summary.what}
+                  sub={
+                    <>
+                      {date ? clockTime(date) : null} · {summary.what} ·{' '}
+                      {level ? LEVEL_NAME[level] : TONE_WORD[summary.tone]}
+                    </>
+                  }
+                  end={
+                    <IconButton
+                      icon="chevron-right"
+                      size="sm"
+                      label={toggleLabel}
+                      tooltip={false}
+                      aria-expanded={isOpen}
+                      className="logs-toggle"
+                      onClick={() => setOpen((o) => toggle(o, key))}
+                    />
+                  }
+                />
+                {isOpen ? (
+                  <div className="logs-body" role="listitem">
+                    <EntryBody text={text} chatId={summary.chatId} />
                   </div>
                 ) : null}
-              </li>
-            );
-          })}
-        </ol>
+              </Fragment>
+            ))}
+          </Rows>
+        </>
       )}
 
       {!awaitingChatId && !data.isError && !data.isPending && entries.length > 0 ? (

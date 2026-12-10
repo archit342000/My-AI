@@ -9,7 +9,7 @@ export function HomeLink({ primary = true }: { primary?: boolean }) {
       to="/"
       className={primary ? 'ui-button ui-button--primary' : 'ui-button ui-button--secondary'}
     >
-      Go to Home
+      Go home
     </Link>
   );
 }

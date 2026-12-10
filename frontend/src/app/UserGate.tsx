@@ -40,7 +40,7 @@ export function UserGate({ children }: { children: ReactNode }) {
       <>
         <Sphere />
         <DeadEnd
-          drawing={expired ? 'gone' : 'broke'}
+          drawing={expired ? 'offline' : 'broke'}
           title={expired ? 'Your session has ended.' : "Couldn't load your account."}
           details={expired || !(error instanceof Error) ? undefined : error.message}
           actions={

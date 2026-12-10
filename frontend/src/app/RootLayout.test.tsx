@@ -228,13 +228,17 @@ describe('RootLayout', () => {
     });
   });
 
-  it('shows a reload banner once the session has expired, and not before', () => {
+  it('shows the session-expired dead end without the navigation once the session has expired, and not before', () => {
     vi.spyOn(chatsApi, 'list').mockResolvedValue([]);
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue([]);
     renderWithProviders(<RootLayout />);
     expect(screen.queryByText('Your session has expired.')).toBeNull();
+    expect(document.getElementById('sidebar')).not.toBeNull();
     act(() => useUserStore.getState().setSessionExpired(true));
     expect(screen.getByText('Your session has expired.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+    expect(document.getElementById('sidebar')).toBeNull();
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByRole('main')).toBeNull();
   });
 });

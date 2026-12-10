@@ -19,9 +19,6 @@
 .logs-page > * {
   flex: none;
 }
-.logs-denied {
-  margin: auto;
-}
 
 /* ── Which log, the filter, how many, refresh ── */
 
@@ -49,20 +46,8 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.logs-level {
-  cursor: pointer;
-  font: inherit;
-  font-size: 14px;
-  transition: background-color var(--t-base) var(--ease-spring);
-}
-.logs-level[aria-pressed='true'] {
-  border-color: transparent;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-weight: 500;
-}
 
-/* ── Entries: one line each, folding open in place ── */
+/* ── Entries: a table on the computer, ruled rows on the phone ── */
 
 .loglist {
   display: flex;
@@ -72,73 +57,60 @@
   overflow: hidden;
   border: 1px solid var(--edge);
   border-radius: var(--r-ctl);
-  background: color-mix(in srgb, var(--glass-strong) 55%, transparent);
   list-style: none;
 }
 .log-row + .log-row {
   border-top: 1px solid var(--edge);
 }
-/* An opened entry reads as one block: one tint behind its line and its detail. */
-.log-row--open {
-  background: var(--well);
+/* A wide table scrolls in its own box, never the page (rule book 7.8). */
+.logs-table > .ui-table {
+  min-width: 64rem;
 }
-.log-row__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 46px;
-  padding: 0 var(--space-3);
-  border: 0;
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  font-size: 14px;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--t-base) var(--ease-spring);
+.logs-rows {
+  display: none;
 }
-.log-row:not(.log-row--open) > .log-row__head:hover {
-  background: var(--well);
-}
-.log-row__chevron {
-  flex: none;
-  color: var(--muted);
-  transition: transform var(--t-base) var(--ease-spring);
-}
-.log-row__head[aria-expanded='true'] > .log-row__chevron {
-  transform: rotate(90deg);
-}
-.log-row__head > .led,
-.log-row__head > .dat {
-  flex: none;
-}
-.log-row__what {
-  flex: none;
-  max-width: 40%;
+.logs-vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.logs-level-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+.logs-from {
   font-family: var(--mono);
   font-size: 13px;
-  font-weight: 500;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.log-row__detail {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 12.5px;
-  text-overflow: ellipsis;
+.logs-what {
+  overflow-wrap: anywhere;
+}
+.logs-end {
+  text-align: right;
   white-space: nowrap;
 }
-.log-row__body {
+.logs-toggle[aria-expanded='true'] {
+  transform: rotate(90deg);
+}
+.logs-body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);
-  padding: var(--space-1) 14px 14px 36px;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  background: var(--well);
+}
+td.logs-body {
+  display: table-cell;
+}
+td.logs-body > * + * {
+  margin-top: var(--space-2);
 }
 .logs-json {
   align-self: stretch;
@@ -194,21 +166,15 @@
     flex: 1;
     min-height: var(--touch);
   }
-  .log-row__head {
-    flex-wrap: wrap;
-    row-gap: 0;
-    padding: var(--space-2) var(--space-3);
+  /* The search box's field is the library's own size; on a phone it is a touch target. */
+  .logs-filter .ui-searchbox__input {
+    min-height: var(--touch);
   }
-  .log-row__what {
-    flex: 1;
-    max-width: none;
+  .logs-table {
+    display: none;
   }
-  .log-row__detail {
-    flex-basis: 100%;
-    padding-left: var(--space-5);
-  }
-  .log-row__body {
-    padding-left: var(--space-3);
+  .logs-rows {
+    display: flex;
   }
 }
 @media (prefers-reduced-motion: reduce) {
