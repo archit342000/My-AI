@@ -155,8 +155,10 @@ confirmation) stops a turn that is generating, deletes the caller's chats, disca
 GitHub token is write-only: sent once, never read back, shown only as "Configured" or "Not configured". Memory has a text search, a tag
 filter and a sort; skills have a text search (client-side, `lib/list-filter.ts`).
 Signed-in devices (`sections/DevicesSection.tsx`, section id `devices`) lists the caller's phones ("Signed in <date>", last used) with Sign out (after a confirmation); a phone signs in
-on the phone itself, so the page has no add action and holds no secret (`docs/standards/security.md`). A forked chat's header links to its
-original (`features/chat/ForkOrigin.tsx`): `GET /api/chats/<id>` returns `forked_from_id`, the original's chat id, because `forked_from` is a sync uuid.
+on the phone itself, so the page has no add action and holds no secret (`docs/standards/security.md`). A forked chat starts with a notice
+(`features/chat/ForkOrigin.tsx`, passed to `MessageList` as `lead`, so it scrolls with the conversation) and a button to the original:
+`GET /api/chats/<id>` returns `forked_from_id`, the original's chat id (null once it is deleted, then no button), because `forked_from` is a
+sync uuid.
 Providers (admin) adds and edits providers, enables or disables them and their models, sets or removes a key, tests, refreshes models and edits each model's window and capabilities; a key is
 write-only: held only in the form's state and sent in the key request. Every write to an existing provider goes through `useProviderWrite`, which holds the provider until the
 list is read again. The model picker (`lib/model-options.ts`) groups by provider with window and capabilities; Load and Unload are llama.cpp only.

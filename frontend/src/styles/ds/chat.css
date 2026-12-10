@@ -620,6 +620,14 @@ main > .chat-error {
     min-width: 40px;
     min-height: 40px;
   }
+  /* The fork notice: the button goes under the words so the sentence keeps its width. */
+  .fork-notice {
+    flex-wrap: wrap;
+  }
+  .fork-notice .ui-button {
+    flex: 1 0 100%;
+    min-height: var(--touch);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .message-row,

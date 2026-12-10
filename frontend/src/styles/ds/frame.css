@@ -554,25 +554,3 @@ input.chat-title-input {
 #sidebar.sidebar-expanded {
   min-width: var(--rail);
 }
-
-/* Beside a sibling the row is only as wide as the title, so the title may not be capped to the row's width. */
-.chat-title-header:has(.fork-origin) .chat-title-display {
-  max-width: none;
-}
-/* Where a forked chat came from, beside its title: a link, or plain text when the original is gone. */
-.fork-origin {
-  min-width: 0;
-  margin-left: var(--space-3);
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--text-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-a.fork-origin {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-a.fork-origin:hover {
-  color: var(--fg);
-}

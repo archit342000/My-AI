@@ -17,16 +17,7 @@ import { useChatDetail } from './useChatQueries';
 import { useChatSettings } from './useChatSettings';
 
 /** Header pill with click-to-rename (legacy `#chat-title-display`). */
-function ChatTitle({
-  chatId,
-  title,
-  after,
-}: {
-  chatId: string;
-  title: string;
-  /** Shown beside the title (where a fork came from). */
-  after?: React.ReactNode;
-}) {
+function ChatTitle({ chatId, title }: { chatId: string; title: string }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(title);
@@ -99,7 +90,6 @@ function ChatTitle({
           </div>
         )}
       </div>
-      {after}
     </div>
   );
 }
@@ -166,17 +156,14 @@ export function ChatPage() {
   return (
     <>
       <PageTitle>
-        <ChatTitle
-          chatId={data.id}
-          title={data.title || 'Untitled chat'}
-          after={<ForkOrigin forkedFrom={data.forked_from} forkedFromId={data.forked_from_id} />}
-        />
+        <ChatTitle chatId={data.id} title={data.title || 'Untitled chat'} />
       </PageTitle>
       <MessageList
         turns={turns}
         chatId={data.id}
         onChanged={() => void refetch()}
         resumeNeeded={Boolean(data.resume_needed)}
+        lead={<ForkOrigin forkedFrom={data.forked_from} forkedFromId={data.forked_from_id} />}
       />
       {artifactsOpen ? <ArtifactDrawer scope={{ chatId: data.id }} /> : null}
     </>

@@ -37,13 +37,14 @@ const paragraphs = Array.from({ length: 40 }, (_, i) => `Paragraph ${i} of a lon
 );
 
 /** A saved chat with a long reply, answered by the page itself so no model is needed. */
-async function longChat(page: Page) {
+async function longChat(page: Page, over: Record<string, unknown> = {}) {
   await page.route(/\/api\/chats\/phone1$/, (route) =>
     route.fulfill({
       json: {
         id: 'phone1',
         title: 'A long chat',
         is_running: false,
+        ...over,
         messages: [
           {
             id: '1',
@@ -75,6 +76,23 @@ test('the assistant bubble uses the column width', async ({ page }) => {
   const bubble = await rect(page.locator('.bot-message .message-content-wrapper'));
   expect(bubble.x).toBeLessThanOrEqual(30);
   expect(390 - bubble.right).toBeLessThanOrEqual(30);
+});
+
+test('a fork notice keeps its light and sentence on one row, with the button under them at full touch size', async ({
+  page,
+}) => {
+  await longChat(page, { forked_from: 'uuid-orig', forked_from_id: 'orig-1' });
+  const light = await rect(page.locator('.fork-notice .ui-notice__light'));
+  const text = await rect(page.locator('.fork-notice .ui-notice__text'));
+  const button = await rect(page.getByRole('button', { name: 'Open the original' }));
+  // The light is beside the sentence (left of it, within its height), not stranded above it.
+  expect(light.right).toBeLessThanOrEqual(text.x + 1);
+  expect(light.y).toBeGreaterThanOrEqual(text.y - 1);
+  expect(light.bottom).toBeLessThanOrEqual(text.bottom + 1);
+  expect(button.y).toBeGreaterThanOrEqual(text.bottom - 1);
+  expect(button.height).toBeGreaterThanOrEqual(48);
+  expect(button.right).toBeLessThanOrEqual(390);
+  expect(await overflow(page)).toBe(0);
 });
 
 test('the header is a band of its own: its buttons are full touch size and messages scroll beneath it, not behind it', async ({

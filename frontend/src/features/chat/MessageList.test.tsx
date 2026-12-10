@@ -43,6 +43,23 @@ describe('MessageList', () => {
     expect(screen.getAllByText('M')).toHaveLength(2);
   });
 
+  it('draws the lead first, before the turns, and nothing when there is none', () => {
+    const turns = toTurns([...msgs] as never);
+    const { unmount } = renderWithProviders(
+      <MessageList
+        turns={turns}
+        chatId="c1"
+        onChanged={() => undefined}
+        lead={<div data-testid="lead">Lead</div>}
+      />,
+    );
+    const list = document.getElementById('messages');
+    expect(list?.firstElementChild).toBe(screen.getByTestId('lead'));
+    unmount();
+    renderWithProviders(<MessageList turns={turns} chatId="c1" onChanged={() => undefined} />);
+    expect(screen.queryByTestId('lead')).toBeNull();
+  });
+
   it('shows the live assistant turn while streaming for this chat only', () => {
     useStreamStore.setState({
       chatId: 'c1',
