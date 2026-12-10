@@ -17,6 +17,8 @@ import { whenLabel } from '../../../lib/format-time';
 import { SettingsSection } from '../forms';
 import { useDevices, useRevokeDevice } from '../useDevices';
 
+const LEAD = 'Phones signed in with your account. Sign one out to stop it syncing at once.';
+
 /** Signed-in devices: the phones signed in with the account. Sign one out so it stops syncing at once. */
 export function DevicesSection() {
   const devices = useDevices();
@@ -26,6 +28,8 @@ export function DevicesSection() {
   const signOutButtons = useRef(new Map<string, HTMLButtonElement | null>());
   const focusAfterKeep = useRef<string | null>(null);
   const list = devices.data ?? [];
+  // Loaded and nothing in it: the empty state stands alone, without the lead line above it.
+  const emptyList = devices.data !== undefined && list.length === 0;
   // A device that is gone, or already signed out by another session, is not asked about.
   const asked = list.find((d) => d.id === asking && !d.revoked_at);
 
@@ -59,12 +63,8 @@ export function DevicesSection() {
   }
 
   return (
-    <SettingsSection
-      id="devices"
-      title="Signed-in devices"
-      lead="Phones signed in with your account. Sign one out to stop it syncing at once."
-    >
-      <div className="dev">
+    <SettingsSection id="devices" title="Signed-in devices" lead={emptyList ? undefined : LEAD}>
+      <div className={emptyList ? 'dev dev--empty' : 'dev'}>
         {devices.isPending ? (
           <SkeletonLines widths={['70%', '45%']} />
         ) : devices.isError && devices.data === undefined ? (
@@ -111,8 +111,8 @@ export function DevicesSection() {
                           variant="secondary"
                           size="sm"
                           aria-label={`Sign out ${d.name}`}
-                          disabled={asked !== undefined}
-                          reason="Finish the open question first."
+                          disabled={revoke.isPending}
+                          reason="A sign-out is running."
                           onClick={() => setAsking(d.id)}
                         >
                           Sign out

@@ -89,6 +89,8 @@ describe('DevicesSection', () => {
     );
     expect(screen.queryByRole('button')).toBeNull();
     expect(container.textContent).not.toContain('To add a phone');
+    // The drawing has the empty state alone, with no lead sentence above it.
+    expect(container.textContent).not.toContain('Phones signed in with your account');
   });
 
   it('rows show the icon, name and short times; the last line says how a phone is added; no add wording', async () => {
@@ -147,16 +149,34 @@ describe('DevicesSection', () => {
     expect(document.activeElement).toBe(signOutButton('Pixel 9'));
   });
 
-  it('only one row asks at a time: the other Sign out buttons are off while one asks', async () => {
+  it('only one row asks at a time: pressing another row moves the question and focuses its Keep', async () => {
     vi.spyOn(devicesApi, 'list').mockResolvedValue([live, used]);
     renderWithProviders(<DevicesSection />);
     await ask('Pixel 9');
+    // The other row's button is not dimmed while a question is open.
     const other = signOutButton('Old phone') as HTMLButtonElement;
-    expect(other.disabled).toBe(true);
-    // The reason it is off is said, not only shown.
-    expect(other.getAttribute('aria-description')).toBe('Finish the open question first.');
+    expect(other.disabled).toBe(false);
     fireEvent.click(other);
     expect(screen.getAllByRole('group')).toHaveLength(1);
+    const moved = screen.getByRole('group', { name: /Sign out Old phone\?/ });
+    expect(screen.getByRole('button', { name: 'Sign out Pixel 9' })).toBeTruthy();
+    expect(document.activeElement).toBe(within(moved).getByRole('button', { name: 'Keep' }));
+  });
+
+  it('while a sign-out runs the other rows cannot take the question away', async () => {
+    vi.spyOn(devicesApi, 'list').mockResolvedValue([live, used]);
+    let finish: (r: { success: boolean }) => void = () => {};
+    vi.spyOn(devicesApi, 'revoke').mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    renderWithProviders(<DevicesSection />);
+    const question = await ask('Pixel 9');
+    fireEvent.click(within(question).getByRole('button', { name: 'Sign out' }));
+    await waitFor(() =>
+      expect((signOutButton('Old phone') as HTMLButtonElement).disabled).toBe(true),
+    );
+    fireEvent.click(signOutButton('Old phone'));
+    expect(screen.getByRole('group', { name: /Sign out Pixel 9\?/ })).toBeTruthy();
+    await act(async () => finish({ success: true }));
+    await waitFor(() => expect(screen.queryByRole('group')).toBeNull());
   });
 
   it('an asked device that is no longer in the list leaves nothing off', async () => {

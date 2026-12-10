@@ -63,12 +63,13 @@ test('signed-in devices: the list shows each phone, there is no add action, and 
   await expect(page.locator('svg[role="img"], .qr')).toHaveCount(0);
 
   await settings.getByRole('button', { name: 'Sign out Pixel 9' }).click();
-  // The row has become the question: no pop-up, Keep has the focus, and the other row cannot ask.
+  // The row has become the question: no pop-up, Keep has the focus, and the other row is not
+  // dimmed.
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const question = settings.getByRole('group', { name: /Sign out Pixel 9\?/ });
   await expect(question).toContainText('It stops syncing at once.');
   await expect(question.getByRole('button', { name: 'Keep' })).toBeFocused();
-  await expect(settings.getByRole('button', { name: 'Sign out Galaxy Tab S9' })).toBeDisabled();
+  await expect(settings.getByRole('button', { name: 'Sign out Galaxy Tab S9' })).toBeEnabled();
 
   await question.getByRole('button', { name: 'Keep' }).click();
   await expect(question).toHaveCount(0);
@@ -138,6 +139,8 @@ test.describe('on a phone', () => {
     const signOut = settings.getByRole('button', { name: /^Sign out N/ });
     await expect(signOut).toBeVisible();
     const box = must(await signOut.boundingBox(), 'button box');
+    // The full-size button of the hand-off (padding 18px each side), not the small one.
+    expect(box.width).toBeGreaterThanOrEqual(90);
     // The layout height, not the drawn one: the page may still be settling into place.
     expect(await signOut.evaluate((el) => (el as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(
       48,
