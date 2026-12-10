@@ -625,8 +625,9 @@
     min-height: 52px;
     padding-inline: var(--pad);
   }
-  /* The part's first line is its top bar's name, and a part carries no lead sentence of its own. */
-  .set-part .set-lead {
+  /* The part's first line is its top bar's name, and a part carries no lead sentence of its own,
+     except where the hand-off draws one (the signed-in devices). */
+  .set-part .set-lead:not(.set-lead--kept) {
     display: none;
   }
   .set-row {

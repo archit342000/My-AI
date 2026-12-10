@@ -63,7 +63,9 @@ export function DevicesSection() {
   }
 
   return (
-    <SettingsSection id="devices" title="Signed-in devices" lead={emptyList ? undefined : LEAD}>
+    <SettingsSection id="devices" title="Signed-in devices" lead={emptyList ? undefined : LEAD}
+      keepLead
+    >
       <div className={emptyList ? 'dev dev--empty' : 'dev'}>
         {devices.isPending ? (
           <SkeletonLines widths={['70%', '45%']} />
