@@ -24,7 +24,8 @@ from backend.logging.logger import error_detail, log_event
 from backend.providers import anthropic_errors, anthropic_target, model_fetch, openai_compat, registry, routing
 
 ACCEPTED = "{name} accepted the request."
-ADDRESS_LOOKS_WRONG = "{name}: the provider address looks wrong. Ask an admin to check it."
+# This page is the administrator's, so the sentence says what to do (the chat path says "Ask an admin").
+ADDRESS_LOOKS_WRONG = "The address looks wrong. Check it and try again."
 UNAVAILABLE = "{name} is unavailable right now. Try again later."
 UNREADABLE = "{name} sent a response that could not be read."
 TOO_MANY = "{name} returned too many models."
@@ -56,7 +57,7 @@ def _list_error(provider: dict, key: Optional[str], status: int, body: Any) -> P
     else:
         error = openai_compat.error_for(name, "", status, body, key)
     if status == 404 or "unknown model" in error.message:
-        return ProviderError(ADDRESS_LOOKS_WRONG.format(name=name), detail=error.detail)
+        return ProviderError(ADDRESS_LOOKS_WRONG, detail=error.detail)
     return error
 
 
@@ -70,7 +71,7 @@ def _request(provider: dict, key: Optional[str], query: Optional[dict]) -> tuple
 async def _prepare(provider: dict) -> Optional[str]:
     """The SSRF check, then the stored key (read off the event loop); a refusal is a readable `ProviderError`."""
     await routing.check_address(provider)
-    return await asyncio.to_thread(routing.read_provider_key, provider, provider["kind"] == "anthropic")
+    return await asyncio.to_thread(routing.read_provider_key, provider, provider["kind"] == "anthropic", admin=True)
 
 
 class _TooLarge(Exception):

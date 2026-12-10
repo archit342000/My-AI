@@ -37,7 +37,7 @@
 *   Storage layout and the lost-secret recovery: `docs/data.md`.
 
 ## Test and refresh (`probe.py`)
-*   **Test:** one list call proves address, key and protocol (`anthropic`: `limit=1`). A failed test or refresh is `200` with `ok: false` and a fixed sentence; a 404 means a wrong address (the unknown-model sentence is never used for a list call). An `openai` base address includes the version path (`https://api.openai.com/v1`); an `anthropic` one is the host.
+*   **Test:** one list call proves address, key and protocol (`anthropic`: `limit=1`). A failed test or refresh is `200` with `ok: false` and a fixed sentence; a 404 means a wrong address (the unknown-model sentence is never used for a list call). Two sentences are worded for the administrator's page, because a test or refresh result carries no code: "The address looks wrong. Check it and try again." and, from `routing.read_provider_key(..., admin=True)`, "The key is missing or cannot be read. Set it again." The chat path keeps its "Ask an admin" sentences. An `openai` base address includes the version path (`https://api.openai.com/v1`); an `anthropic` one is the host.
 *   **Refresh merge:** new ids are added disabled (unless `enable_new`) with the reported window (else null) and flags (`tools` true, `vision` and `thinking` false when not reported); an existing id gets a window only if stored null; capabilities and `enabled` are never touched; ids the provider stopped listing are reported as `missing`, never removed; an id whose routing id would collide is skipped.
 *   **Limits (`backend/config.py`):** `PROVIDER_PROBE_TIMEOUT_SECONDS`, `PROVIDER_PROBE_DEADLINE_SECONDS`, `PROVIDER_PROBE_MAX_BYTES`, `PROVIDER_REFRESH_MAX_PAGES`, `PROVIDER_REFRESH_MAX_MODELS`.
 
