@@ -66,8 +66,8 @@ A React build missing from `dist/` returns 503 with the build command.
   saved value when a request omits it, so reopening the chat brings it back.
 - **Current user:** `app/UserGate.tsx` loads `GET /api/me` before anything user-dependent renders (no retry on 401), records
   the user in `state/user-store.ts`, calls `initUserStorage` and `settings-store.hydrate()` (the only place that reads
-  storage), then renders the app. A 401 shows "Your session has expired." with a Reload button (full page from the gate,
-  banner from `RootLayout` for a later request); a 403 shows a toast and still throws `ApiError`.
+  storage), then renders the app. A 401 shows "Your session has ended." with a Sign in again button (from the gate); a later 401 makes `RootLayout` show the "Your session has expired." dead end with a Reload button in place of the navigation and the page (the sphere, dialogs and toasts stay); a 403 shows a toast and still throws `ApiError`.
+- **Logs and workspace pages:** which log is a segmented control, the app log's levels are filter chips, and the entries are a table on the computer (`ui-table` in its own scroll box, so a wide table scrolls sideways there and never the page) and ruled rows on the phone (both are in the page; `logs.css` shows one). A level is a light and a word. An entry opens with its disclosure button. A user who is not the administrator gets the "Not available" dead end. The workspace page's More menu holds Rename, Change icon and Delete workspace (delete says its files go, its chats stay and that it cannot be undone); its header has New chat here only while the workspace has chats, and an empty workspace has the empty state's one action.
 - **Admin gating:** the UI hides what the server refuses for a user (`useIsAdmin()`): the Logs link and page, the System link, the
   admin-only parts of Settings (model loading, providers, agents, runner, git agent: GitHub token and allowed git commands), the Git agent toggle
   (a user's `gitMode` stays off) and the browser portal button. This is convenience only; the server enforces it.
@@ -188,11 +188,13 @@ those places, so the open file, undo history, scroll positions and width survive
 pause (`useAutoSave`); switching file or closing saves first and stays put if that fails, so there is no "discard changes?" prompt. File
 actions: Rename, Move (a place picker), Download, Copy, New file or folder, Delete (the server only removes an empty folder; a file read
 from disk cannot be renamed or moved). Version history is a two-pane window: pick a version, see it or its difference from the current one,
-restore after a confirmation. Run and version history need a chat: for a file opened in a workspace they are shown switched off, with the reason.
+restore after a confirmation (Restore is the main button; the versions are the library's `Rows`). A file the research agent has put up for a go-ahead carries an amber light in the list; its go-ahead bar sits at the foot of the file (a light, one sentence, Approve as the one main button, Suggest changes beside it). Run output sits under the editor: a light and a word (Running, Passed, Errors, Timed out), how long the run took and the output in mono. The run service answers with text only, so Errors is an answer that starts with `Error:` (or a failed request) and Timed out one of those that says it timed out. Run and version history need a chat: for a file opened in a workspace they are shown switched off, with the reason.
 
 ## Known gaps
 
 - Per-agent renderers (research, browsing) do not exist; sub-agent steps show as a labelled group of entries.
 - The code-execution WebSocket (live runs) is not wired; history is read-only.
 - File search matches names, and text only in files opened so far (the server has no content search).
+- Workspace page: Files are the shared file browser in a box, not separate rows as the hand-off draws them, and a chat is a row you press (no middle-click open in a new tab). Logs has no library table piece (it uses `ui-table`).
+- Run output reads Timed out from the text of an error (the run service sends text only). Go home is a main button as drawn; rule book 7.13 allows a quiet one. The amber light in the Files list follows the file's type, the go-ahead bar the live question, so after a reload the light can show until the list is read again.
 - The previous vanilla UI in `static/` (served at `/legacy/`) keeps its old look until it is removed (`docs/release.md`).
