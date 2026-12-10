@@ -648,10 +648,15 @@
     min-height: var(--touch);
   }
 }
-/* A screen of its own inside a part (the speed test): everything else in the part steps aside. */
+/* A screen of its own inside a part (the speed test): everything else in the part steps aside. These
+   rules need no media query: the frame sets `set-part--sub` only while a phone's sub-screen is registered. */
 .set-part--sub
   .set-section:has(> [data-subscreen]:not([hidden]))
   > :not([data-subscreen], .set-section__title) {
+  display: none;
+}
+/* A list's form is a screen of its own: what else the part holds (Memory's Danger zone) steps aside. */
+.set-part--sub .set-section:has(.crud-form) > :not(.crud, .set-section__title) {
   display: none;
 }
 /* On a phone the form is a page of its own, not a card over the list. */

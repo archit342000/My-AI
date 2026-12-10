@@ -273,6 +273,21 @@ describe('SettingsPage on a phone', () => {
     expect(screen.queryByRole('button', { name: 'Back' })).toBeTruthy();
   });
 
+  it('a form is a screen of its own: its name in the top bar, Back and Escape close it, not the part', async () => {
+    renderAt('/?settings=personas');
+    fireEvent.click(await screen.findByRole('button', { name: 'New persona' }));
+    expect(within(page()).getByRole('heading', { level: 1, name: 'New persona' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(within(page()).getByRole('heading', { level: 1, name: 'Personas' })).toBeTruthy();
+    expect(address()).toBe('/?settings=personas');
+    fireEvent.click(screen.getByRole('button', { name: 'New persona' }));
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() =>
+      expect(within(page()).getByRole('heading', { level: 1, name: 'Personas' })).toBeTruthy(),
+    );
+    expect(address()).toBe('/?settings=personas');
+  });
+
   it('the top bar is the drawn one: an icon-only Back, the name beside it, no dotted rule', () => {
     renderAt('/?settings=memory');
     const back = screen.getByRole('button', { name: 'Back' });

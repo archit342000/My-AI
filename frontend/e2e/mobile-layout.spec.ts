@@ -343,6 +343,24 @@ test('on a phone a persona form and the speed test are screens of their own, wit
   await settings.getByRole('button', { name: 'Back' }).click();
   await expect(settings.getByRole('heading', { level: 1, name: 'Personas' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'New persona' })).toBeVisible();
+  await page.route('**/api/tools/preferences', (route) =>
+    route.fulfill({
+      json: {
+        preferences: [{ id: 'p1', content: 'Use metric units', tag: 'units', timestamp: 1 }],
+      },
+    }),
+  );
+  await page.goto('/?settings=memory');
+  await settled(settings);
+  await page
+    .getByRole('button', { name: /^Edit / })
+    .first()
+    .click();
+  await expect(settings.getByRole('heading', { level: 1, name: 'Edit memory' })).toBeVisible();
+  // The part's Danger zone does not sit under a form.
+  await expect(page.getByRole('button', { name: 'Reset memory' })).toBeHidden();
+  await settings.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('button', { name: 'Reset memory' })).toBeVisible();
   await page.goto('/?settings=models');
   await settled(settings);
   await page.getByRole('button', { name: /^Speed test/ }).click();
