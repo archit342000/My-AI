@@ -3,24 +3,33 @@ import {
   PHONE_QUERY,
   Popover,
   Sheet,
-  TickRule,
   Toggle,
   useMediaQuery,
 } from '@archit342000/console-react';
 import { useRef, useState } from 'react';
-import { Icon } from '../../components/icons/Icon';
+import { Icon, type IconName } from '../../components/icons/Icon';
 import { useSettingsStore } from '../../state/settings-store';
 import { availableModes } from './modes';
 import { useModalStore } from '../../state/modal-store';
 import { useIsAdmin } from '../../state/user-store';
+import type { ToolMode } from './modes';
+
+/** The picture before each switch's name. */
+const MODE_ICONS: Record<ToolMode['key'], IconName> = {
+  browsingMode: 'globe',
+  researchMode: 'search',
+  fileSystemMode: 'folder',
+  gitMode: 'nodes',
+  codeExecutionMode: 'scroll-text',
+};
 
 /**
- * Wrench button next to the composer: mode toggles plus browser and code-run dialogs. On a computer
+ * Tools button (sliders) next to the composer: mode toggles plus browser and code-run dialogs. On a computer
  * the panel is a solid Popover above the box; on a phone it is the library's Sheet, rising from the
  * bottom over a veil (rule book Part 6). Both close on Escape and Back; the focus goes back to the
  * wrench.
  */
-export function ToolsMenu() {
+export function ToolsMenu({ onOpenHelp }: { onOpenHelp: () => void }) {
   const [open, setOpen] = useState(false);
   const phone = useMediaQuery(PHONE_QUERY);
   const anchorRef = useRef<HTMLButtonElement>(null);
@@ -39,16 +48,21 @@ export function ToolsMenu() {
 
   const panel = (
     <div className="tools-panel">
+      {phone ? <span className="sec tools-panel__title">AI tools</span> : null}
       {modeList.map((mode) => (
         <Toggle
           key={mode.key}
           checked={modes[mode.key]}
           onChange={(value) => setMode(mode.key, value)}
-          label={mode.name}
-          description={mode.description}
+          label={
+            <span className="tools-panel__name" title={mode.description}>
+              <Icon name={MODE_ICONS[mode.key]} size={18} />
+              {mode.name}
+            </span>
+          }
         />
       ))}
-      <TickRule className="tools-panel__divider" />
+      <hr className="tools-panel__divider" />
       {isAdmin ? (
         <Button
           variant="ghost"
@@ -57,6 +71,7 @@ export function ToolsMenu() {
             show('portal');
           }}
         >
+          <Icon name="expand" size={18} />
           Open browser portal
         </Button>
       ) : null}
@@ -67,7 +82,18 @@ export function ToolsMenu() {
           show('code-history');
         }}
       >
+        <Icon name="clock" size={18} />
         Code execution history
+      </Button>
+      <Button
+        variant="ghost"
+        onClick={() => {
+          setOpen(false);
+          onOpenHelp();
+        }}
+      >
+        <Icon name="info" size={18} />
+        Commands and skills
       </Button>
     </div>
   );
@@ -85,7 +111,7 @@ export function ToolsMenu() {
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        <Icon name="tool" size={19} />
+        <Icon name="sliders" size={19} />
       </button>
       {phone ? (
         <Sheet open={open} onClose={() => close('escape')} label="AI tools" role="dialog">
@@ -99,7 +125,7 @@ export function ToolsMenu() {
           onClose={close}
           role="dialog"
           label="AI tools"
-          width={320}
+          width={300}
         >
           {panel}
         </Popover>

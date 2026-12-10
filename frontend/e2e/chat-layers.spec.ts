@@ -90,7 +90,9 @@ test('the chat menu is the same from the header and from the list; Delete is las
   await page.getByRole('button', { name: 'More for this chat' }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   const dialog = page.getByRole('dialog', { name: 'Delete this chat?' });
-  await expect(dialog).toContainText('"A chat to delete" will be deleted. This cannot be undone.');
+  await expect(dialog).toContainText(
+    '“A chat to delete” will be deleted, with its messages and files. This cannot be undone.',
+  );
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   expect(deletes).toEqual([]);
@@ -121,7 +123,9 @@ test('a forked chat with a long title gives way before its menu button does', as
   if (!title || !button || !text) throw new Error('the header is not on screen');
   // Nothing runs past the row, and the words end before the button begins.
   expect(text.x + text.width).toBeLessThanOrEqual(button.x + 1);
-  expect(button.x + button.width).toBeLessThanOrEqual(title.x + title.width + 1);
+  // The button stays whole inside the header, at its right end.
+  expect(button.x + button.width).toBeLessThanOrEqual(390);
+  expect(title.x + title.width).toBeLessThanOrEqual(button.x + button.width);
 });
 
 test('on a phone the layers rise as sheets, Back closes the newest first, and every row is 48 tall', async ({

@@ -54,11 +54,11 @@ describe('RootLayout', () => {
     expect(useUiStore.getState().artifactsOpen).toBe(true);
   });
 
-  it('the files button is shown but disabled on Home, enabled on a chat and absent on the logs page', () => {
+  it('the files button is absent on Home on a computer (a phone has it, switched off), enabled on a chat and absent on the logs page', () => {
     vi.spyOn(chatsApi, 'list').mockResolvedValue([]);
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue([]);
     const home = renderWithProviders(<RootLayout />);
-    expect(screen.getByRole('button', { name: 'Files' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Files' })).toBeNull();
     home.unmount();
     const chat = renderWithProviders(<RootLayout />, { route: '/chat/c1', path: '/chat/:chatId' });
     expect(screen.getByRole('button', { name: 'Files' })).toBeEnabled();

@@ -12,7 +12,12 @@ const basic = readFileSync(
 
 /** Opens the settings page at System, from the navigation panel. */
 async function openSystemSettings(page: Page) {
-  await page.getByRole('button', { name: 'System', exact: true }).click();
+  // As drawn, the panel has no System row: it is the last part of Settings.
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('button', { name: 'System', exact: true })
+    .click();
   await expect(page.getByRole('region', { name: 'Settings' })).toBeVisible();
 }
 

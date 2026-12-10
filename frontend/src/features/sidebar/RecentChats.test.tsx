@@ -38,7 +38,7 @@ describe('SidebarChats workspace rows', () => {
     const row = await screen.findByText(longName);
     expect(row.className).toBe('folder-name');
     const header = container.querySelector('.folder-header') as HTMLElement;
-    expect(header.querySelector('.folder-icon')).toBeTruthy();
+    expect(header.querySelector('svg')).toBeTruthy();
     expect(header.querySelector('.folder-count')?.textContent).toBe('1');
     expect(header.getAttribute('style')).toBeNull();
   });
@@ -90,10 +90,11 @@ describe('SidebarChats day groups, times and the row menu', () => {
     const todayGroup = await screen.findByRole('group', { name: 'Today' });
     const earlier = screen.getByRole('group', { name: 'Earlier' });
     expect(todayGroup).toHaveTextContent('Written today');
-    expect(todayGroup).toHaveTextContent('09:05');
+    // As drawn, a row is a chat icon and its name: no time at its end.
+    expect(todayGroup).not.toHaveTextContent('09:05');
     expect(earlier).toHaveTextContent('Written before');
     expect(earlier).toHaveTextContent('No date');
-    expect(earlier).toHaveTextContent(/3 [A-Z][a-z]{2}/);
+    expect(earlier).not.toHaveTextContent(/3 [A-Z][a-z]{2}/);
   });
 
   it('leaves out a heading that has no chats', async () => {
@@ -111,7 +112,7 @@ describe('SidebarChats day groups, times and the row menu', () => {
     renderWithProviders(withMenu);
     fireEvent.click(await screen.findByRole('button', { name: 'More for Written today' }));
     expect(
-      await screen.findByRole('menuitem', { name: /Move to a workspace/ }),
+      await screen.findByRole('menuitem', { name: 'Move to a new workspace' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument();

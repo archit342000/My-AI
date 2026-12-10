@@ -6,9 +6,20 @@ import { useModalStore } from '../../state/modal-store';
 import { ToolsMenu } from './ToolsMenu';
 
 function openMenu() {
-  renderWithProviders(<ToolsMenu />);
+  renderWithProviders(<ToolsMenu onOpenHelp={() => undefined} />);
   fireEvent.click(screen.getByRole('button', { name: 'AI tools' }));
 }
+
+describe('ToolsMenu Commands and skills', () => {
+  it('has the row, which closes the menu and opens the commands window', () => {
+    const onOpenHelp = vi.fn();
+    renderWithProviders(<ToolsMenu onOpenHelp={onOpenHelp} />);
+    fireEvent.click(screen.getByRole('button', { name: 'AI tools' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Commands and skills' }));
+    expect(onOpenHelp).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog', { name: 'AI tools' })).toBeNull();
+  });
+});
 
 describe('ToolsMenu by role', () => {
   it('a user has no Git Agent toggle and no browser portal button, but keeps the other tools', () => {
@@ -49,7 +60,7 @@ describe('ToolsMenu placement', () => {
     openMenu();
     const panel = screen.getByRole('dialog', { name: 'AI tools' });
     expect(panel.style.bottom).toBe(`${window.innerHeight - 740 + 8}px`);
-    expect(panel.style.width).toBe('320px');
+    expect(panel.style.width).toBe('300px');
     expect(document.querySelector('.ui-sheet')).toBeNull();
   });
 

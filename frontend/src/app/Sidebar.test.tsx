@@ -58,12 +58,12 @@ describe('Sidebar', () => {
     expect(useUiStore.getState().sidebarCollapsed).toBe(true);
   });
 
-  it('Settings and System open the settings page over the page that is open, at their part', () => {
+  it('Settings opens the settings page over the page that is open (System is a part of it)', () => {
     renderWithProviders(withProbe, { route: '/chat/c1', path: '/*' });
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(screen.getByTestId('search').textContent).toBe('/chat/c1?settings=chat');
-    fireEvent.click(screen.getByRole('button', { name: 'System' }));
-    expect(screen.getByTestId('search').textContent).toBe('/chat/c1?settings=system');
+    // As drawn, the panel has no System row and no account line.
+    expect(screen.queryByRole('button', { name: 'System' })).toBeNull();
   });
 
   it('New chat navigates to the home route', () => {
@@ -82,16 +82,14 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'Logs' }).getAttribute('aria-current')).toBe('page');
   });
 
-  it('the temporary-chat button has the off look inside a saved chat and not elsewhere', () => {
-    const chat = renderWithProviders(withProbe, { route: '/chat/c1', path: '/*' });
-    expect(screen.getByRole('button', { name: 'Temporary chat' }).className).toContain(
-      'temp-chat-btn--off',
-    );
-    chat.unmount();
+  it('the New chat row is the place you are on at Home, and the Temporary chat row once one is on', () => {
     renderWithProviders(withProbe, { route: '/', path: '/*' });
-    expect(screen.getByRole('button', { name: 'Temporary chat' }).className).not.toContain(
-      'temp-chat-btn--off',
+    expect(screen.getByRole('button', { name: 'New chat' }).getAttribute('aria-current')).toBe(
+      'page',
     );
+    expect(
+      screen.getByRole('button', { name: 'Temporary chat' }).getAttribute('aria-current'),
+    ).toBe(null);
   });
 
   it('New chat throws away the files staged for the unsent new chat, and gives the next one a fresh id', async () => {
@@ -152,11 +150,10 @@ describe('Sidebar by role', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('shows who is signed in, with the role on hover', () => {
+  it('shows no account line: who is signed in is part of Settings, System', () => {
     signInAs(USER);
     renderWithProviders(<Sidebar />);
-    const who = screen.getByText('user@test.io');
-    expect(who.getAttribute('title')).toContain('user');
+    expect(screen.queryByText('user@test.io')).toBeNull();
   });
 
   it('a user has no Logs link, in the full or the collapsed sidebar', () => {
@@ -169,11 +166,10 @@ describe('Sidebar by role', () => {
     expect(screen.queryByRole('link', { name: 'Logs' })).toBeNull();
   });
 
-  it('the admin has the Logs link and sees their email', () => {
+  it('the admin has the Logs link', () => {
     signInAs(ADMIN);
     renderWithProviders(<Sidebar />);
     expect(screen.getByRole('link', { name: 'Logs' })).toBeInTheDocument();
-    expect(screen.getByText('admin@test.io')).toBeInTheDocument();
   });
 
   it('pressing the app mark sends a ripple through the sphere', () => {
@@ -193,7 +189,7 @@ describe('Sidebar by role', () => {
       'aria-expanded',
       'false',
     );
-    for (const name of ['New chat', 'Temporary chat', 'New workspace', 'Settings', 'System']) {
+    for (const name of ['New chat', 'Temporary chat', 'New workspace', 'Settings']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
     expect(screen.queryByText('admin@test.io')).toBeNull();

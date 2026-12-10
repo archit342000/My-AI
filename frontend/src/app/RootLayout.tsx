@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   IconButton,
   isPhoneWidth,
+  PHONE_QUERY,
+  useMediaQuery,
   Sphere,
   TickRule,
   ToastViewport,
@@ -19,7 +21,7 @@ import { useDraftCleanup } from '../features/composer/useDraftCleanup';
 import { FilesButton } from './FilesButton';
 import { HeaderStatus } from './HeaderStatus';
 import { OnOpenSphere } from './OnOpenSphere';
-import { PageTitleSlot } from './page-header-context';
+import { PageActionsSlot, PageTitleSlot } from './page-header-context';
 import { Sidebar } from './Sidebar';
 import { ChatMenuProvider } from '../features/sidebar/ChatMenuProvider';
 import { DialogHost } from '../features/settings/DialogHost';
@@ -36,6 +38,8 @@ export function RootLayout() {
   usePlatformClass();
   // The place in the header where the open page puts its title.
   const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
+  const phone = useMediaQuery(PHONE_QUERY);
   const queryClient = useQueryClient();
   // Unsent files are deleted when the page closes, whichever route is open.
   useDraftCleanup();
@@ -66,6 +70,11 @@ export function RootLayout() {
     if (dialogOpen && isPhoneWidth()) useUiStore.getState().setSidebarCollapsed(true);
   }, [dialogOpen]);
   const sidebarCollapsed = useUiStore((s) => s.sidebarCollapsed);
+  const temporaryChatId = useUiStore((s) => s.temporaryChatId);
+  // On the greeting the status light stands above the words; everywhere else it is in the header (a phone's
+  // chat top bar has none: the thought box and the message box say what is going on).
+  const onGreeting = path === '/' && temporaryChatId === null;
+  const lightInHeader = !onGreeting && !(phone && path.startsWith('/chat/'));
   const sessionExpired = useUserStore((s) => s.sessionExpired);
   // The phone's drawer gives focus back to what opened it, but that is this menu button, which is
   // hidden while the drawer is open. So once the drawer has closed, focus goes to the button,
@@ -113,14 +122,17 @@ export function RootLayout() {
               />
               <div className="main-title" ref={setTitleSlot} />
               <div className="main-head__right">
-                <HeaderStatus />
+                {lightInHeader ? <HeaderStatus /> : null}
                 <FilesButton />
+                <div className="main-head__actions" ref={setActionsSlot} />
               </div>
             </OnOpenSphere>
           </header>
           <TickRule className="main-rule" />
           <PageTitleSlot.Provider value={titleSlot}>
-            <Outlet />
+            <PageActionsSlot.Provider value={actionsSlot}>
+              <Outlet />
+            </PageActionsSlot.Provider>
           </PageTitleSlot.Provider>
           {/* One composer for the landing page and chats, so a route change never remounts it. */}
           {path === '/' || path.startsWith('/chat/') ? <Composer /> : null}

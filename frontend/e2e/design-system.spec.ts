@@ -124,7 +124,12 @@ for (const theme of THEMES) {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(sideways).toBeLessThanOrEqual(0);
-        await expectDotsGiveWay(page, screen.path === '/', screen.words);
+        // A phone's chat top bar has no status light (the thought box and the message box say what is going on).
+        const words = (screen.words ?? []).filter(
+          (word) =>
+            !(size.name === 'phone' && screen.path.startsWith('/chat/') && word === 'Ready'),
+        );
+        await expectDotsGiveWay(page, screen.path === '/', words);
         expect(errors).toEqual([]);
       });
     }

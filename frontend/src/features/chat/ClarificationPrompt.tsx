@@ -6,6 +6,7 @@ import {
   ConfirmDialog,
   RadioCards,
   showToast,
+  StatusLight,
   Textarea,
 } from '@archit342000/console-react';
 import type { ClarificationRequest } from '../../lib/clarification';
@@ -24,20 +25,15 @@ export function ClarificationPrompt({
   chatId: string;
   request: ClarificationRequest;
 }) {
-  const [choice, setChoice] = useState('');
+  // The first option is picked to begin with (as drawn); with no options the answer is the free one.
+  const [choice, setChoice] = useState(request.options.length > 0 ? '0' : CUSTOM);
   const [custom, setCustom] = useState('');
   const [sending, setSending] = useState(false);
   const [answeredId, setAnsweredId] = useState<string | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   if (answeredId === request.id) return null;
 
-  // Nothing is chosen until the user picks (an empty choice must not read as option 0).
-  const answer =
-    choice === ''
-      ? ''
-      : choice === CUSTOM
-        ? custom.trim()
-        : (request.options[Number(choice)] ?? '');
+  const answer = choice === CUSTOM ? custom.trim() : (request.options[Number(choice)] ?? '');
 
   async function confirm() {
     if (!answer) return;
@@ -58,32 +54,35 @@ export function ClarificationPrompt({
   return (
     <section className="clarify" role="group" aria-live="polite" aria-labelledby="clarify-head">
       <h2 id="clarify-head" className="clarify__head">
-        The assistant has a question
+        <StatusLight label="The assistant has a question" tone="warn" />
       </h2>
       <div className="clarify__question">
         <Markdown text={request.question} className="message-content raw-text-content" />
       </div>
-      <RadioCards
-        label="Answer"
-        value={choice}
-        onChange={setChoice}
-        options={[
-          ...request.options.map((option, index) => ({ value: String(index), title: option })),
-          { value: CUSTOM, title: 'Custom response…' },
-        ]}
-      />
-      {choice === CUSTOM ? (
-        <Textarea
-          className="clarify__custom"
-          autoGrow
-          autoFocus
-          rows={2}
-          aria-label="Your answer"
-          placeholder="Type your answer"
-          value={custom}
-          onChange={(e) => setCustom(e.target.value)}
+      {request.options.length > 0 ? (
+        <RadioCards
+          label="Answer"
+          value={choice === CUSTOM ? '' : choice}
+          onChange={setChoice}
+          options={request.options.map((option, index) => ({
+            value: String(index),
+            title: option,
+          }))}
         />
       ) : null}
+      <Textarea
+        className="clarify__custom"
+        autoGrow
+        rows={1}
+        aria-label="Custom response"
+        placeholder="Custom response…"
+        value={custom}
+        onFocus={() => setChoice(CUSTOM)}
+        onChange={(e) => {
+          setCustom(e.target.value);
+          setChoice(CUSTOM);
+        }}
+      />
       <div className="clarify__actions">
         <Button variant="ghost" onClick={() => setConfirmingCancel(true)}>
           Cancel

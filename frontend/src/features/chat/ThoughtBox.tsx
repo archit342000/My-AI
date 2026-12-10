@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import { Button, ThoughtProcess } from '@archit342000/console-react';
 import { useThoughtStore } from '../../state/thought-store';
 import { toolCount, type TimelineItem } from '../../lib/thought-timeline';
 import { durationLabel } from '../../lib/format-time';
+import { useElapsed } from '../../hooks/useElapsed';
 import { TimelineEntry } from './TimelineEntry';
 import { ThoughtFullView } from './ThoughtFullView';
 
@@ -17,25 +17,35 @@ export function ThoughtBox({
   turnKey,
   items,
   active,
+  waiting = false,
   status,
   tookSeconds,
 }: {
   turnKey: string;
   items: TimelineItem[];
   active: boolean;
+  /** The reply is waiting for the person's answer: nothing is being worked on, so the head is not busy. */
+  waiting?: boolean;
   status: string | null;
   /** How long the saved reply took, in seconds; none for a live one. */
   tookSeconds?: number | null;
 }) {
   const expanded = useThoughtStore((s) => Boolean(s.expanded[turnKey]));
   const toggle = useThoughtStore((s) => s.toggle);
-  const [fullView, setFullView] = useState(false);
-  const took = !active && typeof tookSeconds === 'number' ? durationLabel(tookSeconds) : undefined;
+  // The small window's open flag lives in the store too: the live row is replaced by the saved one when the turn ends.
+  const fullView = useThoughtStore((s) => Boolean(s.full[turnKey]));
+  const setFull = useThoughtStore((s) => s.setFull);
+  const elapsed = useElapsed(active);
+  const took = active
+    ? durationLabel(elapsed)
+    : typeof tookSeconds === 'number'
+      ? durationLabel(tookSeconds)
+      : undefined;
   return (
     <>
       <ThoughtProcess
-        busy={active}
-        activity={status ?? undefined}
+        busy={active && !waiting}
+        activity={active && !waiting ? (status ?? undefined) : undefined}
         toolsUsed={toolCount(items)}
         took={took}
         open={expanded}
@@ -48,7 +58,7 @@ export function ThoughtBox({
                 variant="ghost"
                 size="sm"
                 className="thought-full-view-btn"
-                onClick={() => setFullView(true)}
+                onClick={() => setFull(turnKey, true)}
               >
                 Open bigger
               </Button>
@@ -59,7 +69,13 @@ export function ThoughtBox({
           ))}
         </div>
       </ThoughtProcess>
-      <ThoughtFullView open={fullView} onClose={() => setFullView(false)} items={items} />
+      <ThoughtFullView
+        open={fullView}
+        onClose={() => setFull(turnKey, false)}
+        items={items}
+        active={active}
+        tookSeconds={tookSeconds}
+      />
     </>
   );
 }

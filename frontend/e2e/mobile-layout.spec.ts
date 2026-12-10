@@ -141,22 +141,27 @@ test('the drawer shows all three actions, is solid, and closes when the settings
     expect(b.x).toBeGreaterThanOrEqual(box.x);
     expect(b.right).toBeLessThanOrEqual(box.right);
   }
-  // Solid is a `--pop` fill with nothing blurred behind it (rule book 3.3); the library's drawer is
-  // exactly that.
+  // Solid is a `--pop` fill laid on the page colour with nothing blurred behind it (rule book 3.3).
   const fill = await drawer.evaluate((el) => {
     const probe = document.createElement('i');
-    probe.style.background = 'var(--pop)';
     document.body.append(probe);
-    const pop = getComputedStyle(probe).backgroundColor;
+    probe.style.background = 'var(--bg)';
+    const page = getComputedStyle(probe).backgroundColor;
     probe.remove();
     const style = getComputedStyle(el);
-    return { pop, background: style.backgroundColor, blur: style.backdropFilter };
+    return {
+      page,
+      image: style.backgroundImage,
+      background: style.backgroundColor,
+      blur: style.backdropFilter,
+    };
   });
-  expect(fill.background).toBe(fill.pop);
+  expect(fill.image).toContain('linear-gradient');
+  expect(fill.background).toBe(fill.page);
   expect(['none', '']).toContain(fill.blur);
   // The menu button steps aside while the drawer is open.
   await expect(page.locator('.mobile-topbar')).toBeHidden();
-  await page.locator('#system-settings-trigger').click();
+  await page.locator('#settings-trigger').click();
   await expect(page.getByRole('region', { name: 'Settings' })).toBeVisible();
   await expect(drawer).toBeHidden();
 });
@@ -222,9 +227,9 @@ test('the files button is switched off on the home page and absent on the logs p
 });
 
 test('a brief message appears above the message box, not on it', async ({ page }) => {
-  // A send the server refuses shows an error message.
+  // A send the server refuses (over the turn limit) says so in a brief message.
   await page.route('**/v1/chat/completions', (route) =>
-    route.fulfill({ status: 500, json: { error: 'The model is unavailable' } }),
+    route.fulfill({ status: 429, json: { error: 'Too many requests; try again shortly.' } }),
   );
   await page.goto('/');
   await page.getByLabel('Message', { exact: true }).fill('hello');
@@ -245,7 +250,7 @@ test('the settings page fills the screen, a pop-up rises from the bottom as a sh
   await page.goto('/logs');
   expect(await overflow(page)).toBe(0);
   await page.goto('/');
-  for (const trigger of ['#system-settings-trigger', '#settings-trigger']) {
+  for (const trigger of ['#settings-trigger']) {
     await page.locator('.mobile-topbar').click();
     await page.locator(trigger).click();
     const settings = page.getByRole('region', { name: 'Settings' });

@@ -17,6 +17,9 @@ import { useChatList, useWorkspaceList } from '../chat/useChatQueries';
 import { stopIfStreaming } from '../chat/send-turn';
 import { ChatMenuCtx, type Target } from './chat-menu-context';
 
+/** The least width of the chat menu; the header's button places the menu by it. */
+export const CHAT_MENU_WIDTH = 248;
+
 type Pending = { op: 'rename' | 'delete' | 'icon' | 'move-new'; target: Target } | null;
 
 /**
@@ -89,15 +92,15 @@ export function ChatMenuProvider({ children }: { children: ReactNode }) {
             ),
         });
       }
-      if (submenu.length) submenu.push({ type: 'separator', id: 'move-sep-new' });
-      submenu.push({
-        id: 'move-new',
-        type: 'item',
-        label: 'New workspace',
-        icon: 'plus',
-        onSelect: () => setPending({ op: 'move-new', target }),
-      });
-      // The order of the design's reference: rename, move, and the destructive one last.
+      const moveToWorkspace: MenuEntry = {
+        type: 'submenu',
+        id: 'move',
+        label: 'Move to a workspace',
+        icon: 'folder',
+        searchable: (workspaces.data ?? []).length > 8,
+        items: submenu,
+      };
+      // The order of the design's reference: rename, move, a rule, and the destructive one last.
       return [
         {
           id: 'rename',
@@ -105,14 +108,14 @@ export function ChatMenuProvider({ children }: { children: ReactNode }) {
           icon: 'edit',
           onSelect: () => setPending({ op: 'rename', target }),
         },
+        ...(submenu.length ? [moveToWorkspace] : []),
         {
-          type: 'submenu',
-          id: 'move',
-          label: 'Move to a workspace',
-          icon: 'folder',
-          searchable: (workspaces.data ?? []).length > 8,
-          items: submenu,
+          id: 'move-new',
+          label: 'Move to a new workspace',
+          icon: 'plus',
+          onSelect: () => setPending({ op: 'move-new', target }),
         },
+        { type: 'separator', id: 'sep-danger' },
         {
           id: 'delete',
           label: 'Delete',
@@ -218,7 +221,7 @@ export function ChatMenuProvider({ children }: { children: ReactNode }) {
         label={menu ? targetName(menu.target) : 'Chat actions'}
         point={menu ? { x: menu.x, y: menu.y } : null}
         items={menu ? menuItems(menu.target) : []}
-        minWidth={248}
+        minWidth={CHAT_MENU_WIDTH}
         onClose={() => setMenu(null)}
       />
       <PromptDialog
@@ -278,8 +281,8 @@ export function ChatMenuProvider({ children }: { children: ReactNode }) {
         }
         message={
           pending?.target.kind === 'workspace'
-            ? `"${pending ? targetName(pending.target) : ''}" will be deleted. Its chats are kept and move out of the workspace.`
-            : `"${pending ? targetName(pending.target) : ''}" will be deleted. This cannot be undone.`
+            ? `“${pending ? targetName(pending.target) : ''}” will be deleted. Its chats are kept and move out of the workspace.`
+            : `“${pending ? targetName(pending.target) : ''}” will be deleted, with its messages and files. This cannot be undone.`
         }
         confirmLabel={pending?.target.kind === 'workspace' ? 'Delete workspace' : 'Delete chat'}
         danger

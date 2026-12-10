@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { ThoughtBox } from './ThoughtBox';
 import { useThoughtStore } from '../../state/thought-store';
 import type { TimelineItem } from '../../lib/thought-timeline';
@@ -66,14 +66,19 @@ describe('ThoughtBox', () => {
     ).toBe('true');
   });
 
-  it('"Open bigger" in the open box opens a window with every entry open, and Escape closes it', () => {
+  it('"Open bigger" in the open box opens a small window: the steps ticked in order, the answer last, a note; Close and Escape shut it', () => {
     render(box());
     expect(screen.queryByRole('button', { name: 'Open bigger' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Thought process/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Open bigger' }));
     const dialog = screen.getByRole('dialog');
-    expect(dialog.textContent).toContain('Plan the search');
-    expect(dialog.textContent).toContain('hits');
+    expect(dialog.textContent).toContain('Web search: x');
+    expect(dialog.textContent).toContain('Write it up');
+    expect(dialog.textContent).toContain('Answer');
+    // The window's own Close button (the last one); the header has a cross as well.
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open bigger' }));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });

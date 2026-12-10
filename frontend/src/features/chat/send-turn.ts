@@ -223,7 +223,7 @@ async function consume(
       // Keep the partial reply under an inline error with Retry (F-14).
       store.interrupt({ chatId, live, kind: 'error', message });
       if (!(err instanceof StreamError)) console.error(err);
-      showToast(message, 'error');
+      // No toast: the notice in the conversation says it, with Try again.
     }
   } finally {
     if (fileChanges > 0) void queryClient.invalidateQueries({ queryKey: artifactsKey({ chatId }) });

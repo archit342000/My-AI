@@ -24,6 +24,9 @@
 
 /* ── Browser window: the remote screen is a picture of another computer, dark day and night ── */
 
+.portal-status {
+  flex: none;
+}
 .portal-screen {
   display: flex;
   flex: 1;
@@ -31,6 +34,11 @@
   overflow: hidden;
   border: 1px solid var(--edge);
   border-radius: var(--r-ctl);
+  background: var(--well);
+  color: var(--fg);
+}
+/* The remote screen is a picture of another computer: it keeps its own dark surround day and night. */
+.portal-screen--live {
   background: var(--code-bg);
   color: var(--code-fg);
 }
@@ -52,88 +60,60 @@
   padding: var(--space-5);
   text-align: center;
 }
+.portal-wait > svg,
+.portal-fail > svg {
+  color: var(--muted);
+}
 .portal-fail__why {
   max-width: 24rem;
-  color: var(--code-comment);
+  color: var(--muted);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-.portal-fail > .ui-button {
-  border-color: color-mix(in srgb, var(--code-fg) 30%, transparent);
-  background: transparent;
-  color: var(--code-fg);
-}
-.portal-fail > .ui-button:hover {
-  background: color-mix(in srgb, var(--code-fg) 10%, transparent);
-}
 
-/* ── Code run history: runs fold open like log entries ── */
+/* ── Code run history: each run a flat card, everything in view ── */
 
 .code-runs {
-  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
-.code-run + .code-run {
-  border-top: 1px solid var(--edge);
-}
-.code-run--open {
-  background: var(--well);
+.code-run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-ctl);
+  background: var(--glass-strong);
 }
 .code-run__head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
-  width: 100%;
-  min-height: 46px;
-  padding: 0 var(--space-3);
-  border: 0;
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  font-size: 14px;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--t-base) var(--ease-spring);
 }
-.code-run:not(.code-run--open) > .code-run__head:hover {
-  background: var(--well);
-}
-.code-run__chevron {
-  flex: none;
-  color: var(--muted);
-  transition: transform var(--t-base) var(--ease-spring);
-}
-.code-run__head[aria-expanded='true'] > .code-run__chevron {
-  transform: rotate(90deg);
-}
-.code-run__head > .led,
-.code-run__outcome {
-  flex: none;
-}
-.code-run__when {
-  flex: none;
-  color: var(--muted);
-}
-.code-run__language {
-  flex: none;
+.code-run__line {
+  min-width: 0;
+  overflow: hidden;
   font-family: var(--mono);
   font-size: 13px;
   font-weight: 500;
-}
-.code-run__line {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.code-run__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-1) 14px 14px 36px;
+.code-run__head > :last-child {
+  flex: none;
+}
+.code-run__language {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.code-run__code > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: var(--text-small);
 }
 .code-run__group {
   min-width: 0;
@@ -152,7 +132,7 @@
   max-height: 20rem;
   margin: 0;
   overflow: auto;
-  padding: var(--space-3) 14px;
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--r-sm);
   background: color-mix(in srgb, var(--bg) 70%, transparent);
   font-size: 12.5px;
@@ -340,9 +320,6 @@
   .portal-screen {
     flex: none;
     aspect-ratio: 16 / 11;
-  }
-  .code-run__body {
-    padding-left: var(--space-3);
   }
   .code-run__line {
     display: none;

@@ -1,9 +1,11 @@
 import { GonePage } from '../../app/DeadEnds';
+import { PageActions } from '../../app/PageActions';
 import { PageTitle } from '../../app/PageTitle';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
+import type { ChatSummary } from '../../api/types';
 import { chatsApi, queryKeys } from '../../api/chats';
 import { Notice, showToast, Skeleton } from '@archit342000/console-react';
 import { toTurns } from '../../lib/chat-model';
@@ -109,13 +111,10 @@ function ChatTitle({
 function ChatSkeleton() {
   return (
     <div className="chat-loading" role="status" aria-label="Loading the chat" aria-busy="true">
-      <Skeleton className="chat-loading__asked" width="56%" height="48px" />
+      <Skeleton className="chat-loading__asked" width="34%" height="40px" />
       {['30%', '92%', '97%', '84%', '58%'].map((w) => (
         <Skeleton key={w} width={w} />
       ))}
-      <Skeleton width="100%" height="120px" />
-      <Skeleton width="88%" />
-      <Skeleton width="64%" />
     </div>
   );
 }
@@ -126,6 +125,11 @@ export function ChatPage() {
   const { data, error, isPending, refetch } = useChatDetail(chatId);
   useChatSettings(chatId);
   const queryClient = useQueryClient();
+  // While the chat loads, its name is already known from the list: the header says it at once. The list is
+  // read from the cache and not watched, so opening a chat never asks the server for the list again.
+  const listed = queryClient
+    .getQueryData<ChatSummary[]>(queryKeys.chats)
+    ?.find((c) => c.id === chatId);
   const streaming = useStreamStore((s) => s.chatId);
   const artifactsOpen = useUiStore((s) => s.artifactsOpen);
 
@@ -151,7 +155,14 @@ export function ChatPage() {
   const gone = error instanceof ApiError && error.status === 404;
   const starting = gone && streaming === chatId;
   const notFound = gone && !starting;
-  if (!data && (isPending || !error || starting)) return <ChatSkeleton />;
+  if (!data && (isPending || !error || starting)) {
+    return (
+      <>
+        {listed?.title ? <PageTitle>{listed.title}</PageTitle> : null}
+        <ChatSkeleton />
+      </>
+    );
+  }
   if (notFound) return <GonePage what="chat" />;
   if (!data) {
     return (
@@ -173,9 +184,11 @@ export function ChatPage() {
             title={data.title || 'Untitled chat'}
             after={<ForkOrigin forkedFrom={data.forked_from} forkedFromId={data.forked_from_id} />}
           />
-          <ChatMenuButton chat={data} />
         </div>
       </PageTitle>
+      <PageActions>
+        <ChatMenuButton chat={data} />
+      </PageActions>
       <MessageList
         turns={turns}
         chatId={data.id}

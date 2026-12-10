@@ -1,17 +1,16 @@
-import { useRef, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router';
+import { useRef, useState, type Ref } from 'react';
+import { NavLink } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { chatsApi, queryKeys } from '../../api/chats';
-import { showToast, SkeletonLines } from '@archit342000/console-react';
+import { IconButton, showToast, SkeletonLines } from '@archit342000/console-react';
 import { useLongPress } from './useLongPress';
 import { useOpenChatMenu } from './useOpenChatMenu';
 import { useUiStore } from '../../state/ui-store';
 import { Icon } from '../../components/icons/Icon';
 import { workspaceEmoji, workspaceIconName } from '../../lib/workspace-icon';
-import { isWorkspaceExpanded, setWorkspaceExpanded } from '../../lib/workspace-prefs';
 import type { ChatSummary, Workspace } from '../../api/types';
 import { useChatList, useWorkspaceList } from '../chat/useChatQueries';
-import { dayGroup, whenLabel } from '../../lib/format-time';
+import { dayGroup } from '../../lib/format-time';
 
 /** The chat list is grouped by day (rule book 5.3). */
 const DAY_GROUPS = [
@@ -19,8 +18,18 @@ const DAY_GROUPS = [
   { key: 'earlier', label: 'Earlier' },
 ] as const;
 
-/** Sidebar lists: workspaces with their chats, then recent chats outside any workspace. */
-export function SidebarChats() {
+/**
+ * Sidebar lists (rule book 5.3, one flat list): the workspaces with how many chats each holds, then
+ * the chats outside any workspace by day. A workspace opens its own page, where its chats are.
+ * "New workspace" sits at the end of the Workspaces label.
+ */
+export function SidebarChats({
+  newWorkspaceRef,
+  onNewWorkspace,
+}: {
+  newWorkspaceRef?: Ref<HTMLButtonElement>;
+  onNewWorkspace?: () => void;
+}) {
   const chats = useChatList();
   const workspaces = useWorkspaceList();
   const temporaryChatId = useUiStore((s) => s.temporaryChatId);
@@ -29,22 +38,30 @@ export function SidebarChats() {
 
   return (
     <>
-      {workspaces.data && workspaces.data.length > 0 ? (
-        <div id="folders-sidebar-section" className="sidebar-section">
-          <div className="sidebar-section-label sec">
-            <span className="sidebar-text">Workspaces</span>
-          </div>
-          <div id="folder-list" className="folder-list">
-            {workspaces.data.map((ws) => (
-              <WorkspaceFolder
-                key={ws.id}
-                workspace={ws}
-                chats={all.filter((c) => c.workspace_id === ws.id)}
-              />
-            ))}
-          </div>
+      <div id="folders-sidebar-section" className="sidebar-section">
+        <div className="sidebar-section-label sec sidebar-section-label--add">
+          <span className="sidebar-text">Workspaces</span>
+          {onNewWorkspace ? (
+            <IconButton
+              id="new-folder-btn"
+              ref={newWorkspaceRef}
+              icon="plus"
+              size="sm"
+              label="New workspace"
+              onClick={onNewWorkspace}
+            />
+          ) : null}
         </div>
-      ) : null}
+        <div id="folder-list" className="folder-list">
+          {(workspaces.data ?? []).map((ws) => (
+            <WorkspaceFolder
+              key={ws.id}
+              workspace={ws}
+              count={all.filter((c) => c.workspace_id === ws.id).length}
+            />
+          ))}
+        </div>
+      </div>
 
       <div id="recent-chats-sidebar-section" className="sidebar-section">
         <div id="chat-history-list" className="chat-history-scroll">
@@ -91,28 +108,20 @@ export function SidebarChats() {
   );
 }
 
-/** The workspace's own icon when it names a known one, else the generic grid. */
-function WorkspaceFolder({ workspace, chats }: { workspace: Workspace; chats: ChatSummary[] }) {
+/** A workspace: its own icon (else the generic grid), its name and how many chats it holds. */
+function WorkspaceFolder({ workspace, count }: { workspace: Workspace; count: number }) {
   const openMenu = useOpenChatMenu();
   const queryClient = useQueryClient();
   const [dragOver, setDragOver] = useState(false);
-  const navigate = useNavigate();
-  const header = useRef<HTMLDivElement>(null);
+  const header = useRef<HTMLAnchorElement>(null);
   const press = useLongPress((x, y) =>
     openMenu({ kind: 'workspace', workspace }, x, y, header.current),
   );
-  const [expanded, setExpanded] = useState(() => isWorkspaceExpanded(workspace.name));
   const iconName = workspaceIconName(workspace.icon);
-
-  function toggle() {
-    const next = !expanded;
-    setExpanded(next);
-    setWorkspaceExpanded(workspace.name, next);
-  }
 
   return (
     <div
-      className={`folder-item${expanded ? ' expanded' : ''}`}
+      className="folder-item"
       data-workspace-id={workspace.id}
       onDragOver={(e) => {
         e.preventDefault();
@@ -140,51 +149,26 @@ function WorkspaceFolder({ workspace, chats }: { workspace: Workspace; chats: Ch
           );
       }}
     >
-      <div
+      <NavLink
         ref={header}
-        className={`folder-header${dragOver ? ' drag-over' : ''}`}
+        to={`/workspace/${workspace.id}`}
+        className={({ isActive }) =>
+          `nav-item folder-header${isActive ? ' active' : ''}${dragOver ? ' drag-over' : ''}`
+        }
         {...press}
-        onClick={() => navigate(`/workspace/${workspace.id}`)}
         onContextMenu={(e) => {
           e.preventDefault();
           openMenu({ kind: 'workspace', workspace }, e.clientX, e.clientY, e.currentTarget);
         }}
-        role="button"
-        tabIndex={0}
-        aria-expanded={expanded}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            navigate(`/workspace/${workspace.id}`);
-          }
-        }}
       >
-        <span
-          className="folder-chevron-wrapper"
-          onClick={(e) => {
-            e.stopPropagation();
-            toggle();
-          }}
-        >
-          <Icon name="chevron-right" size={14} className="folder-chevron" />
-        </span>
-        <div className="folder-title">
-          {workspaceEmoji(workspace.icon) ? (
-            <span className="folder-emoji">{workspaceEmoji(workspace.icon)}</span>
-          ) : (
-            <Icon name={iconName} size={18} className="folder-icon" />
-          )}
-          <span className="folder-name">{workspace.name}</span>
-        </div>
-        <span className="folder-count">{chats.length}</span>
-      </div>
-      {expanded ? (
-        <div className="folder-content">
-          {chats.map((c) => (
-            <ChatLink key={c.id} chat={c} />
-          ))}
-        </div>
-      ) : null}
+        {workspaceEmoji(workspace.icon) ? (
+          <span className="folder-emoji">{workspaceEmoji(workspace.icon)}</span>
+        ) : (
+          <Icon name={iconName} size={18} />
+        )}
+        <span className="folder-name">{workspace.name}</span>
+        <span className="folder-count">{count}</span>
+      </NavLink>
     </div>
   );
 }
@@ -194,7 +178,6 @@ function ChatLink({ chat }: { chat: ChatSummary }) {
   const row = useRef<HTMLDivElement>(null);
   const press = useLongPress((x, y) => openMenu({ kind: 'chat', chat }, x, y, row.current));
   const title = chat.title || 'Untitled chat';
-  const when = whenLabel(chat.timestamp);
   return (
     <div className="chat-row" ref={row}>
       <NavLink
@@ -206,12 +189,10 @@ function ChatLink({ chat }: { chat: ChatSummary }) {
           e.preventDefault();
           openMenu({ kind: 'chat', chat }, e.clientX, e.clientY, row.current);
         }}
-        className={({ isActive }) => `chat-list-item${isActive ? ' active' : ''}`}
+        className={({ isActive }) => `nav-item chat-list-item${isActive ? ' active' : ''}`}
       >
-        <div className="chat-list-item-title">
-          <span className="chat-list-item-text">{title}</span>
-        </div>
-        {when ? <span className="chat-list-item-when dat keep">{when}</span> : null}
+        <Icon name="message-square" size={18} />
+        <span className="chat-list-item-text">{title}</span>
       </NavLink>
       <button
         type="button"

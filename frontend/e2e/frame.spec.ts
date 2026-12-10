@@ -28,15 +28,16 @@ async function box(locator: Locator) {
 const THEMES = ['light', 'dark'] as const;
 
 for (const theme of THEMES) {
-  test(`the two controls that are off in a chat keep a solid look, ${theme}`, async ({ page }) => {
+  test(`the Files button, off while the chat has no files, keeps a solid look, ${theme}`, async ({
+    page,
+  }) => {
     await page.addInitScript((mode) => localStorage.setItem('my_ai_theme_mode', mode), theme);
     await mockChat(page);
     await page.goto('/chat/frame1');
-    const temporary = page.getByRole('button', { name: 'Temporary chat' });
     const files = page.getByRole('button', { name: 'Files', exact: true });
     await expect(files).toHaveClass(/top-right-btn--empty/);
-    await expect(temporary).toHaveClass(/temp-chat-btn--off/);
-    for (const control of [temporary, files]) {
+    {
+      const control = files;
       // The control may still be easing into its look (its colours transition): wait for it to settle.
       await expect
         .poll(() =>
@@ -82,7 +83,7 @@ test('the navigation panel, the rail and the header measure as rule book 5.3 and
   await page.locator('#sidebar-toggle').click();
   await expect(page.locator('#sidebar.sidebar-collapsed')).toHaveCount(1);
   await expect.poll(async () => Math.round((await panel.boundingBox())?.width ?? 0)).toBe(70);
-  for (const name of ['Settings', 'System']) {
+  for (const name of ['New chat', 'Temporary chat', 'Settings']) {
     await page.getByRole('button', { name, exact: true }).first().focus();
     await expect(page.getByRole('tooltip').filter({ hasText: name })).toBeVisible();
   }

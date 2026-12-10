@@ -1,11 +1,10 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { NavLink, useMatch, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { chatsApi, queryKeys } from '../api/chats';
 import { discardTemporaryChat, startTemporaryChat } from '../features/chat/temporary-chat';
 import { discardNewChatDraft } from '../features/composer/draft-cleanup';
 import {
-  Button,
   cx,
   Drawer,
   IconButton,
@@ -21,7 +20,7 @@ import { useSidebarResize } from './useSidebarResize';
 import { readSidebarCollapsed, useUiStore } from '../state/ui-store';
 import { SidebarChats } from '../features/sidebar/RecentChats';
 import { useOpenSettings } from '../features/settings/settings-nav';
-import { useIsAdmin, useUserStore } from '../state/user-store';
+import { useIsAdmin } from '../state/user-store';
 
 /** The app's mark: two dotted rings, the dot sphere in small. Pressing it sends a ripple through the sphere. */
 function AppMark() {
@@ -72,13 +71,10 @@ export function Sidebar() {
   const openSettings = useOpenSettings();
   const temporaryChatId = useUiStore((s) => s.temporaryChatId);
   const isAdmin = useIsAdmin();
-  const user = useUserStore((s) => s.user);
   const aside = useRef<HTMLElement>(null);
   const newWorkspaceRef = useRef<HTMLButtonElement>(null);
+  const onHome = useMatch({ path: '/', end: true }) !== null;
   const { resizing, handleProps } = useSidebarResize(aside, phone);
-  // A temporary chat starts on the home page: inside a saved chat the button has the solid off
-  // look.
-  const inChat = useMatch('/chat/:chatId') !== null;
 
   function toggleTemporary() {
     closeDrawer();
@@ -140,45 +136,56 @@ export function Sidebar() {
       </div>
 
       <div className="sidebar-actions">
-        {collapsed ? (
-          <IconButton id="new-chat-btn" icon="plus" label="New chat" onClick={newChat} />
-        ) : (
-          <Button
-            id="new-chat-btn"
-            variant="quiet"
-            className="sidebar-action-btn"
-            onClick={newChat}
-          >
-            <Icon name="plus" size={16} strokeWidth={2.2} />
-            <span className="sidebar-text">New chat</span>
-          </Button>
-        )}
-        <IconButton
+        <NavRow
+          id="new-chat-btn"
+          icon="plus"
+          label="New chat"
+          collapsed={collapsed}
+          current={onHome && !temporaryChatId}
+          onClick={newChat}
+        />
+        <NavRow
           id="temp-chat-btn"
           icon="temp-chat"
           label="Temporary chat"
-          aria-pressed={Boolean(temporaryChatId)}
-          className={cx(inChat && 'temp-chat-btn--off')}
+          collapsed={collapsed}
+          pressed={Boolean(temporaryChatId)}
+          current={Boolean(temporaryChatId)}
           onClick={toggleTemporary}
         />
-        <IconButton
-          id="new-folder-btn"
-          ref={newWorkspaceRef}
-          icon="new-workspace"
-          label="New workspace"
-          onClick={() => {
-            closeDrawer();
-            setCreating(true);
-          }}
-        />
+        {/* The rail has no list, so its one way to a new workspace is here. */}
+        {collapsed ? (
+          <NavRow
+            id="new-folder-btn"
+            ref={newWorkspaceRef}
+            icon="new-workspace"
+            label="New workspace"
+            collapsed
+            onClick={() => {
+              closeDrawer();
+              setCreating(true);
+            }}
+          />
+        ) : null}
       </div>
 
       <div className="sidebar-content">
-        <SidebarChats />
+        <SidebarChats
+          newWorkspaceRef={newWorkspaceRef}
+          onNewWorkspace={
+            collapsed
+              ? undefined
+              : () => {
+                  closeDrawer();
+                  setCreating(true);
+                }
+          }
+        />
       </div>
 
       <div className="sidebar-footer">
-        <FootItem
+        {isAdmin ? <NavRow icon="list" label="Logs" collapsed={collapsed} to="/logs" /> : null}
+        <NavRow
           id="settings-trigger"
           icon="sliders"
           label="Settings"
@@ -188,25 +195,6 @@ export function Sidebar() {
             openSettings('chat');
           }}
         />
-        <FootItem
-          id="system-settings-trigger"
-          icon="chip"
-          label="System"
-          collapsed={collapsed}
-          onClick={() => {
-            closeDrawer();
-            openSettings('system');
-          }}
-        />
-        {isAdmin ? <FootItem icon="list" label="Logs" collapsed={collapsed} to="/logs" /> : null}
-        {user && !collapsed ? (
-          <div
-            className="sidebar-user sidebar-text"
-            title={`Signed in as ${user.email} (${user.role})`}
-          >
-            {user.email}
-          </div>
-        ) : null}
       </div>
     </>
   );
@@ -250,20 +238,31 @@ export function Sidebar() {
   );
 }
 
-/** One of the entries at the foot of the panel: a link, or a button. In the rail it shows its name as a tip. */
-function FootItem({
+/**
+ * One row of the panel (rule book 5.3): New chat, Temporary chat, Logs, Settings. A link, or a button.
+ * The row you are on takes the blue tint. In the rail it shows its name as a tip.
+ */
+function NavRow({
   id,
+  ref,
   icon,
   label,
   collapsed,
   to,
+  current,
+  pressed,
+  className,
   onClick,
 }: {
   id?: string;
-  icon: 'sliders' | 'chip' | 'list';
+  ref?: Ref<HTMLButtonElement>;
+  icon: 'plus' | 'temp-chat' | 'new-workspace' | 'sliders' | 'list';
   label: string;
   collapsed: boolean;
   to?: string;
+  current?: boolean;
+  pressed?: boolean;
+  className?: string;
   onClick?: () => void;
 }) {
   const content = (
@@ -277,12 +276,21 @@ function FootItem({
       to={to}
       id={id}
       aria-label={label}
-      className={({ isActive }) => cx('nav-item', isActive && 'active')}
+      className={({ isActive }) => cx('nav-item', isActive && 'active', className)}
     >
       {content}
     </NavLink>
   ) : (
-    <button type="button" id={id} className="nav-item" aria-label={label} onClick={onClick}>
+    <button
+      type="button"
+      id={id}
+      ref={ref}
+      className={cx('nav-item', current && 'active', className)}
+      aria-label={label}
+      aria-pressed={pressed}
+      aria-current={current ? 'page' : undefined}
+      onClick={onClick}
+    >
       {content}
     </button>
   );

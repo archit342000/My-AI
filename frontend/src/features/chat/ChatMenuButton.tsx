@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { IconButton } from '@archit342000/console-react';
 import type { ChatSummary } from '../../api/types';
+import { CHAT_MENU_WIDTH } from '../sidebar/ChatMenuProvider';
 import { useOpenChatMenu } from '../sidebar/useOpenChatMenu';
 
 /**
@@ -19,7 +20,9 @@ export function ChatMenuButton({ chat }: { chat: ChatSummary }) {
       onClick={() => {
         const box = button.current?.getBoundingClientRect();
         if (!box) return;
-        openMenu({ kind: 'chat', chat }, box.left, box.bottom + 4, button.current);
+        // The menu's right edge sits under the button, as drawn (it is the menu's minimum width wide).
+        const x = Math.max(8, box.right - CHAT_MENU_WIDTH);
+        openMenu({ kind: 'chat', chat }, x, box.bottom + 4, button.current);
       }}
     />
   );

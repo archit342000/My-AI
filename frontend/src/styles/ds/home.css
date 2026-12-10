@@ -29,7 +29,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   text-align: center;
   animation: greetFade var(--t-greet) var(--ease-liquid) both;
 }
@@ -50,14 +50,46 @@
 .greeting .ui-greeting {
   animation: none;
 }
+/* As drawn: the greeting is a line of words, not a poster. The status light stands above it. */
+.greeting .ui-greeting {
+  font-size: 44px;
+}
 .greeting-sub {
   margin: 0;
-  font-family: var(--display);
-  font-size: clamp(1.3rem, 3.6vw, 2.1rem);
+  font-size: 18px;
   font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
+  line-height: 1.4;
   color: var(--fg);
+}
+.greeting .main-status {
+  min-height: 0;
+  padding: 0;
+}
+/*
+ * On a computer the greeting stands in the middle of the screen and the message box right under it. The box is
+ * placed from the middle of the page, so the greeting's own block keeps filling the page and its size never
+ * depends on the box (the sphere measures bare words again only when their block changes size).
+ */
+@media (min-width: 600px) {
+  main:has(#welcome-hero) #chat-input-area {
+    position: absolute;
+    top: calc(50% + 34px + 76px);
+    right: 0;
+    left: 0;
+    width: min(640px, calc(100% - var(--pad) * 2));
+    margin: 0 auto;
+    padding: 0;
+  }
+}
+/* Send is solid blue while the box is empty (rule book 14.2); it is off only when sending cannot happen. */
+.input-container:not(.input-container--send-off) .ui-composer__send:disabled {
+  background: var(--accent);
+  color: var(--accent-fg);
+  cursor: default;
+}
+/* The notice sits above the box with room between them. */
+#chat-input-area > .ui-notice {
+  margin-bottom: var(--space-1);
 }
 
 /* ── The message box ── */
@@ -201,31 +233,36 @@
   color: var(--ok);
 }
 
-/* Slash commands: a list that opens above the box as you type "/". */
+/* Slash commands: a solid list docked on the box as you type "/": ruled rows, the first one marked. */
 .slash-menu {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 6px;
+  padding: 0;
   overflow-y: auto;
+  border-radius: var(--r-ctl);
+  box-shadow: none;
 }
 .slash-option {
   display: flex;
   align-items: center;
   gap: 14px;
   min-height: var(--touch);
-  padding: 0 var(--space-3);
-  border-radius: var(--r-sm);
+  padding: 0 var(--space-4);
+  border-top: 1px solid var(--edge);
   cursor: pointer;
+}
+.slash-option:first-child {
+  border-top: 0;
 }
 .slash-option--active {
   background: var(--accent-soft);
+  color: var(--accent-text);
 }
 .slash-option__name {
   flex: none;
+  min-width: 96px;
   font-family: var(--mono);
   font-size: var(--text-code);
-  font-weight: 500;
 }
 .slash-option__desc {
   flex: 1;
@@ -234,6 +271,9 @@
   color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.slash-option--active .slash-option__desc {
+  color: var(--accent-text);
 }
 .slash-option__tag {
   flex: none;
@@ -244,19 +284,48 @@
   font-size: var(--text-small);
 }
 
-/* The Tools menu: a switch per tool, then the two tool windows. */
+/* The Tools menu (rule book 14.2): the switches with their pictures, a plain rule, then the windows. */
 .tools-panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
+  gap: 2px;
+  padding: var(--space-2);
+}
+.tools-panel__title {
+  display: block;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+}
+.tools-panel .ui-toggle {
+  min-height: 40px;
+  padding: 0 var(--space-2);
+}
+.tools-panel__name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.tools-panel__name svg,
+.tools-panel > .ui-button svg {
+  flex: none;
+  color: var(--muted);
 }
 .tools-panel__divider {
-  margin: var(--space-1) 0;
+  height: 1px;
+  margin: var(--space-1) var(--space-2);
+  border: 0;
+  background: var(--edge);
 }
 .tools-panel > .ui-button {
   justify-content: flex-start;
+  gap: var(--space-3);
+  min-height: 40px;
   padding: 0 var(--space-2);
+}
+@media (max-width: 599px) {
+  .tools-panel .ui-toggle,
+  .tools-panel > .ui-button {
+    min-height: var(--touch);
+  }
 }
 
 @media (max-width: 599px) {
@@ -268,23 +337,32 @@
   }
 }
 
-/* A temporary chat: a notice above the message box, and a dashed edge round the panel. */
+/* A temporary chat: a notice above the message box. */
 .temp-chat-banner {
   flex: none;
 }
-@media (min-width: 600px) {
-  :root main:has(.temp-chat-banner) {
-    border: 1px dashed var(--edge-strong);
-  }
-}
 
-/* Commands and skills: the library's ruled rows, the command in mono. */
-.help-list__row .ui-row__title {
-  color: var(--accent-text);
+/* Commands and skills: the one line first, then ruled rows with the command in mono. */
+.help-list__command {
+  min-width: 96px;
   font-family: var(--mono);
+  font-size: var(--text-code);
 }
 .help-list__note {
-  margin: var(--space-3) 0 0;
+  margin: 0 0 var(--space-3);
   color: var(--muted);
   font-size: var(--text-small);
+}
+
+/*
+ * On the open screen (Home) the box, its chips and the notice are solid (rule book 3.3): the library fills
+ * them with a see-through tint that lets the dots show, so the page colour is laid under it.
+ */
+:root[data-dim='open'] #chat-input-area :is(.ui-composer, .ui-notice) {
+  background: linear-gradient(var(--pop), var(--pop)), var(--bg);
+}
+:root[data-dim='open'] #chat-input-area .ui-composer .ui-chip {
+  background:
+    linear-gradient(var(--accent-soft), var(--accent-soft)), linear-gradient(var(--pop), var(--pop)),
+    var(--bg);
 }

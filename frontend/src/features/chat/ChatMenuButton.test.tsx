@@ -54,7 +54,9 @@ describe('the chat menu from the header and from the list', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More for this chat' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     const dialog = await screen.findByRole('dialog', { name: 'Delete this chat?' });
-    expect(dialog.textContent).toContain('"Written today" will be deleted. This cannot be undone.');
+    expect(dialog.textContent).toContain(
+      '“Written today” will be deleted, with its messages and files. This cannot be undone.',
+    );
     expect(remove).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Delete chat' }));
     await vi.waitFor(() => expect(remove).toHaveBeenCalledWith('c1'));

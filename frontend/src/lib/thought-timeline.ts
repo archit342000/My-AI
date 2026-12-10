@@ -4,6 +4,7 @@
  */
 import type { Step } from './chat-model';
 import { agentLabel } from './labels';
+import { CLARIFICATION_TOOL } from './clarification';
 
 export type TimelineItem =
   | { kind: 'reasoning'; key: string; text: string }
@@ -52,11 +53,14 @@ export function timelineOf(steps: Step[]): TimelineItem[] {
   return out;
 }
 
-/** The live status line: the latest activity, an event or a tool still running, else nothing. */
+/** The live status line: the latest activity, an event or a tool still running ("Run code: npm test"), else nothing. */
 export function statusOf(steps: Step[], toolLabel: (name: string) => string): string | null {
   for (const s of [...steps].reverse()) {
     if (s.kind === 'event' && s.text) return s.text;
-    if (s.kind === 'tool' && s.result === null) return toolLabel(s.name);
+    if (s.kind === 'tool' && s.result === null) {
+      const detail = toolDetail(s.args);
+      return detail ? `${toolLabel(s.name)}: ${detail}` : toolLabel(s.name);
+    }
   }
   return null;
 }
@@ -64,7 +68,15 @@ export function statusOf(steps: Step[], toolLabel: (name: string) => string): st
 /** How many tool calls a timeline holds, counting those inside sub-agent groups. */
 export function toolCount(items: TimelineItem[]): number {
   return items.reduce(
-    (n, item) => n + (item.kind === 'tool' ? 1 : item.kind === 'group' ? toolCount(item.items) : 0),
+    (n, item) =>
+      n +
+      (item.kind === 'tool'
+        ? item.name === CLARIFICATION_TOOL
+          ? 0
+          : 1
+        : item.kind === 'group'
+          ? toolCount(item.items)
+          : 0),
     0,
   );
 }

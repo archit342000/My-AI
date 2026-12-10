@@ -1026,11 +1026,10 @@ describe('a stopped or failed turn while the server is still busy', () => {
       <MessageList turns={unanswered} chatId="c1" onChanged={() => undefined} />,
     );
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain('The model went away');
+    // What happened in bold, then that the partial reply is not saved, in the notice itself.
+    expect(alert.querySelector('b')?.textContent).toBe('The model went away');
+    expect(alert.textContent).toContain('This partial reply is not saved.');
     expect(container.querySelector('.partial-reply')?.textContent).toContain('Half of an answer');
-    expect(container.querySelector('.partial-note')?.textContent).toBe(
-      'This partial reply is not saved.',
-    );
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(resume).toHaveBeenCalledTimes(1);

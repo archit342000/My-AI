@@ -433,12 +433,15 @@
 .clarify__head {
   margin: 0;
   font-size: var(--text-small);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--muted);
+  font-weight: 400;
 }
 .clarify__question {
   min-width: 0;
+  font-weight: 500;
+}
+/* Two options sit side by side where there is room; a phone stacks them. */
+.clarify .ui-radio-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
 }
 .clarify__custom {
   width: 100%;
@@ -449,7 +452,7 @@
   background: var(--glass-strong);
   color: var(--fg);
   font: inherit;
-  resize: vertical;
+  resize: none;
 }
 .clarify__custom:focus-visible {
   border-color: var(--accent);
@@ -509,4 +512,34 @@
   .message-row {
     animation: none;
   }
+}
+
+/* Text for a screen reader only: who wrote a reply and when (nothing is drawn above a reply). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The thought process in its small window: the steps, then a short note. */
+.thought-full-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.thought-full-view__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }

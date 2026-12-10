@@ -205,6 +205,7 @@ function BotBody({
   active,
   turnKey,
   tookSeconds,
+  waiting = false,
   children,
   footer,
 }: {
@@ -215,6 +216,8 @@ function BotBody({
   steps: Step[];
   /** True for as long as the turn streams. */
   active: boolean;
+  /** The turn waits for the person's answer to a question. */
+  waiting?: boolean;
   turnKey: string;
   children: ReactNode;
   footer?: ReactNode;
@@ -228,20 +231,22 @@ function BotBody({
   return (
     <>
       {hasLabel && model ? (
-        <div className="bot-message-footer">
+        // As drawn, no label is shown above a reply; who wrote it and when stays for a screen reader.
+        <span className="visually-hidden bot-message-footer">
           <span className="bot-model-label dat">{displayName(model)}</span>
           {when ? (
             <time className="bot-time dat" dateTime={when.toISOString()}>
               {whenLabel(time)}
             </time>
           ) : null}
-        </div>
+        </span>
       ) : null}
       {hasBox ? (
         <ThoughtBox
           turnKey={turnKey}
           items={items}
           active={active}
+          waiting={waiting}
           status={active ? statusOf(steps, friendlyToolName) : null}
           tookSeconds={tookSeconds}
         />
@@ -302,7 +307,13 @@ function LiveAssistant({ live, turnKey }: { live: LiveTurn; turnKey: string }) {
   const content = turnText(live.steps);
   return (
     <div className="message-row bot-message bot streaming thinking" data-live="true">
-      <BotBody model={live.model} steps={live.steps} active turnKey={turnKey}>
+      <BotBody
+        model={live.model}
+        steps={live.steps}
+        active
+        waiting={Boolean(live.pendingRequest)}
+        turnKey={turnKey}
+      >
         {live.redactNotice ? (
           <div className="validation-fixing" role="status">
             <span className="ui-spinner" aria-hidden="true" /> Fixing the reply
@@ -334,16 +345,15 @@ function InterruptedAssistant({
   // stopped reply keeps its light and its button, which waits until the store is idle.
   const notice =
     interrupted.kind === 'error' ? (
-      <>
-        {content ? <p className="partial-note">This partial reply is not saved.</p> : null}
-        <Notice
-          tone="bad"
-          actionLabel={busy ? undefined : 'Try again'}
-          onAction={busy ? undefined : onRetry}
-        >
-          {interrupted.message || "The answer couldn't be finished."}
-        </Notice>
-      </>
+      <Notice
+        tone="bad"
+        actionLabel={busy ? undefined : 'Try again'}
+        onAction={busy ? undefined : onRetry}
+      >
+        <b>{interrupted.message || "The answer couldn't be finished."}</b>
+        {looksLikeConnection(interrupted.message) ? ' Check that it is running.' : ''}
+        {content ? ' This partial reply is not saved.' : ''}
+      </Notice>
     ) : (
       <div className="turn-notice" role="status">
         <StatusLight label="Stopped" tone="warn" />
@@ -367,6 +377,13 @@ function InterruptedAssistant({
         ) : null}
       </BotBody>
     </div>
+  );
+}
+
+/** An error that says the model could not be reached: the notice then says what to do about it. */
+function looksLikeConnection(message: string | null): boolean {
+  return Boolean(
+    message && /reach|connect|network|refused|unavailable|timed out|offline/i.test(message),
   );
 }
 
@@ -473,6 +490,8 @@ export function MessageList({
 
   return (
     <div id="messages" ref={ref} className="messages-list">
+      {/* The banner is the first thing in the reading column, above what was asked. */}
+      {showBanner ? <ResumeBanner chatId={chatId} /> : null}
       {turns.map((turn, i) =>
         hidden(turn, i) ? null : turn.kind === 'user' ? (
           <UserTurn
@@ -496,7 +515,7 @@ export function MessageList({
           />
         ),
       )}
-      {turns.length === 0 && !pending && !streaming ? (
+      {turns.length === 0 && !pending && !streaming && !interrupted ? (
         <EmptyState
           className="chat-empty"
           title="Nothing here yet"
@@ -516,7 +535,6 @@ export function MessageList({
           busy={storeBusy}
         />
       ) : null}
-      {showBanner ? <ResumeBanner chatId={chatId} /> : null}
       {streaming && !follow.pinned ? (
         <button
           type="button"

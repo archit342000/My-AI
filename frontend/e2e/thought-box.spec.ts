@@ -92,8 +92,9 @@ test('a box opened while the turn streams stays open on the saved reply, and the
   const fullView = saved.locator('.thought-full-view-btn');
   await fullView.click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.locator('.activity-type')).toHaveCount(1);
-  await expect(dialog.locator('.timeline-reasoning')).toHaveCount(2);
+  // The small window: the steps ticked in order (the tool, then the answer) and a note.
+  await expect(dialog.locator('.ui-steps li')).toHaveCount(2);
+  await expect(dialog.locator('.thought-full-view__note')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(fullView).toBeFocused();

@@ -25,6 +25,7 @@ export function ResumeBanner({ chatId }: { chatId: string }) {
 
   return (
     <Notice
+      tone="warn"
       actionLabel="Resume"
       onAction={() => void resumeTurn(queryClient, chatId)}
       dismissLabel="Dismiss"

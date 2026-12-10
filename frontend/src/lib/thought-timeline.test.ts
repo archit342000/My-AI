@@ -100,6 +100,17 @@ describe('statusOf', () => {
     expect(statusOf([event('Searching'), tool('t', null)], label)).toBe('Label t');
     expect(statusOf([tool('t', null), event('Searching')], label)).toBe('Searching');
   });
+  it('adds what a running tool was asked, as drawn ("Run code: npm test")', () => {
+    const asked: Step = {
+      kind: 'tool',
+      id: 'c',
+      name: 'run_code',
+      args: '{"code":"npm test"}',
+      result: null,
+      agent: null,
+    };
+    expect(statusOf([asked], label)).toBe('Label run_code: npm test');
+  });
   it('falls back to a running tool, then to nothing', () => {
     expect(statusOf([tool('a', 'x'), tool('b', null)], label)).toBe('Label b');
     expect(statusOf([tool('a', 'x'), reasoning('r')], label)).toBeNull();
@@ -149,5 +160,15 @@ describe('toolFailed', () => {
     expect(toolFailed('3 files, 0 errors')).toBe(false);
     expect(toolFailed('')).toBe(false);
     expect(toolFailed(null)).toBe(false);
+  });
+});
+
+describe('toolCount and a question to the person', () => {
+  it('does not count request_clarification as a tool of the reply', () => {
+    const items: TimelineItem[] = [
+      { kind: 'tool', key: '0', name: 'read_file', args: '{}', result: 'ok' },
+      { kind: 'tool', key: '1', name: 'request_clarification', args: '{}', result: null },
+    ];
+    expect(toolCount(items)).toBe(1);
   });
 });

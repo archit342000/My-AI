@@ -109,25 +109,15 @@
 .sidebar-actions {
   display: flex;
   flex: none;
-  gap: 6px;
-}
-.sidebar-action-btn {
-  flex: 1;
-  justify-content: flex-start;
-  min-width: 0;
-  padding: 0 14px;
-}
-/* Not available here (a temporary chat starts from Home): the solid off look, still pressable. */
-.ui-icon-button.temp-chat-btn--off:not([aria-pressed='true']) {
-  background: var(--well);
-  color: var(--muted);
+  flex-direction: column;
+  gap: 2px;
 }
 
 .sidebar-content {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 18px;
+  gap: 6px;
   min-height: 0;
   overflow-y: auto;
 }
@@ -140,20 +130,28 @@
   gap: 2px;
 }
 .chat-history-scroll {
-  gap: 18px;
+  gap: 6px;
 }
+/* A group name: Workspaces, Today, Earlier. The workspaces' one carries "New workspace" at its end. */
 .sidebar-section-label {
-  padding: 0 var(--space-2) var(--space-2);
+  padding: 14px var(--space-3) 6px;
+}
+.sidebar-section-label--add {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 6px 0;
+  padding-right: 0;
 }
 
-/* A row in the panel: Settings, System, Logs. */
+/* A row in the panel (rule book 5.3): New chat, Temporary chat, a workspace, a chat, Logs, Settings. */
 .nav-item {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: var(--touch);
-  padding: 0 10px;
+  min-height: var(--menu-item);
+  padding: 0 var(--space-3);
   border: 0;
   border-radius: var(--r-sm);
   background: transparent;
@@ -171,67 +169,32 @@
   flex: none;
   color: var(--muted);
 }
-.nav-item.active {
-  background: var(--glass-strong);
+/* The place you are in takes the blue tint. */
+.nav-item.active,
+.nav-item[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
   font-weight: 500;
 }
-.nav-item.active svg {
+.nav-item.active svg,
+.nav-item[aria-current='page'] svg {
   color: var(--accent-text);
 }
 
-/* A workspace: its row, and its chats folded under it. */
+/* A workspace: a row with its icon, its name and how many chats it holds. */
 .folder-item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-}
-.folder-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--touch);
-  padding: 0 10px 0 var(--space-1);
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  transition: background-color var(--t-base) var(--ease-spring);
-}
-.folder-header:hover,
-.folder-header.drag-over {
-  background: var(--well);
 }
 .folder-header.drag-over {
   box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-.folder-chevron-wrapper {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 36px;
-  color: var(--muted);
-}
-.folder-chevron {
-  transition: transform var(--t-base) var(--ease-spring);
-}
-.folder-item.expanded .folder-chevron {
-  transform: rotate(90deg);
-}
-.folder-title {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.folder-icon {
-  flex: none;
-  color: var(--muted);
 }
 .folder-emoji {
   flex: none;
 }
 .folder-name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -243,51 +206,23 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.folder-content {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-left: var(--space-4);
-}
 
-/* A chat: its name, when it was last used, and its menu. */
+/* A chat: a row with a chat icon and its name, and its menu on hover (a long press on a phone). */
 .chat-row {
   position: relative;
   display: flex;
   align-items: center;
 }
 .chat-list-item {
-  display: flex;
   flex: 1;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
-  min-height: var(--touch);
-  padding: var(--space-2);
-  border-radius: var(--r-sm);
-  color: var(--fg);
-  text-decoration: none;
-  transition: background-color var(--t-base) var(--ease-spring);
-}
-.chat-list-item:hover {
-  background: var(--well);
-}
-.chat-list-item.active {
-  background: var(--glass-strong);
-  font-weight: 500;
-}
-.chat-list-item-title {
-  display: flex;
   min-width: 0;
 }
 .chat-list-item-text {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.chat-list-item-when {
-  flex: none;
 }
 .chat-row__more {
   position: absolute;
@@ -301,21 +236,13 @@
 .chat-row:focus-within .chat-row__more {
   opacity: 1;
 }
-.chat-row:hover .chat-list-item-when,
-.chat-row:focus-within .chat-list-item-when {
-  visibility: hidden;
-}
 
 .sidebar-footer {
   display: flex;
   flex: none;
   flex-direction: column;
+  gap: 2px;
   margin-top: auto;
-}
-.sidebar-user {
-  padding: var(--space-2) 10px 0;
-  font-size: var(--text-small);
-  color: var(--muted);
 }
 
 /* Collapsed: a slim rail of icons, each with a name tag on hover. */
@@ -334,6 +261,10 @@
 .sidebar-collapsed .nav-item {
   justify-content: center;
   padding: 0;
+}
+.sidebar-collapsed .sidebar-actions,
+.sidebar-collapsed .sidebar-footer {
+  align-items: center;
 }
 .sidebar-collapsed .sidebar-footer .ui-tooltip-anchor {
   display: flex;
@@ -411,6 +342,13 @@ main {
   min-height: var(--touch);
   padding: 0 var(--space-3);
 }
+.main-head__actions {
+  display: flex;
+  align-items: center;
+}
+.main-head__actions:empty {
+  display: none;
+}
 .main-rule {
   margin: 0 var(--pad);
 }
@@ -419,7 +357,8 @@ main {
   visibility: hidden;
 }
 /* A chat with no files: the solid off look, still pressable. */
-.ui-icon-button.top-right-btn--empty:not([aria-pressed='true']) {
+.ui-icon-button.top-right-btn--empty:not([aria-pressed='true']),
+.ui-button.top-right-btn--empty:not([aria-pressed='true']) {
   background: var(--well);
   color: var(--muted);
 }
@@ -544,13 +483,20 @@ input.chat-title-input {
     min-height: 52px;
     padding: env(safe-area-inset-top) 6px 0;
   }
+  /* The title keeps room for itself: the menu, Files and More are icons here. */
+  .main-head,
+  .main-head__row {
+    gap: var(--space-1);
+  }
+  .main-title {
+    font-size: 18px;
+  }
+  .chat-title-display {
+    margin-left: 0;
+    padding: 0 var(--space-1);
+  }
+  /* A chat's menu is a long press here, and the header has the same menu. */
   .chat-row__more {
-    opacity: 1;
-  }
-  .chat-list-item {
-    padding-right: var(--touch);
-  }
-  .chat-list-item-when {
     display: none;
   }
 }

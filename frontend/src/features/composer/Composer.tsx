@@ -383,7 +383,8 @@ export function Composer() {
       ) : null}
       {!online ? (
         <Notice tone="warn" className="offline-notice">
-          No connection. Everything here is saved; sending is paused until you are back online.
+          <b>No connection.</b> Everything here is saved; sending is paused until you are back
+          online.
         </Notice>
       ) : null}
       <HelpDialog
@@ -397,7 +398,11 @@ export function Composer() {
       {!hasModel ? <Notice>Choose a model in Settings first</Notice> : null}
 
       <div
-        className={cx('input-container', dragging && 'input-container--drop')}
+        className={cx(
+          'input-container',
+          dragging && 'input-container--drop',
+          (sendBlocked || streaming) && 'input-container--send-off',
+        )}
         ref={inputContainer}
       >
         {dragging ? (
@@ -474,7 +479,7 @@ export function Composer() {
               >
                 <Icon name="attach" size={19} />
               </button>
-              <ToolsMenu />
+              <ToolsMenu onOpenHelp={() => setHelpOpen(true)} />
               <ActiveTools />
               {attachments.map((a) => (
                 <AttachmentChip

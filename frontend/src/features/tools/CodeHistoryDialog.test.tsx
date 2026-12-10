@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from '../../test/render';
 import { CodeHistoryDialog } from './CodeHistoryDialog';
 import { codeExecApi, type CodeRun } from '../../api/filesystem';
@@ -50,7 +50,7 @@ describe('CodeHistoryDialog', () => {
     expect(history).not.toHaveBeenCalledWith('other');
   });
 
-  it('shows each run as a card with its code and output in separate blocks', async () => {
+  it('shows each run as a flat card with its output in view, in the hand-off words', async () => {
     vi.spyOn(codeExecApi, 'history').mockResolvedValue([
       run(),
       run({ id: 'r2', code: 'raise SystemExit(1)', stdout: null, stderr: 'boom', exit_code: 1 }),
@@ -59,15 +59,9 @@ describe('CodeHistoryDialog', () => {
       route: '/chat/c1',
       path: '/chat/:chatId',
     });
-    await screen.findByRole('group', { name: 'Code' });
-    expect(screen.getByText('2 runs')).toBeTruthy();
+    await screen.findAllByRole('group', { name: 'Output' });
     const cards = document.querySelectorAll('.code-run');
     expect(cards).toHaveLength(2);
-    // The newest run is open; the others open when pressed.
-    fireEvent.click(cards[1]?.querySelector('button') as HTMLElement);
-    expect(cards[0]?.querySelector('[role="group"][aria-label="Code"] pre')?.textContent).toBe(
-      'print(1 + 1)',
-    );
     expect(cards[0]?.querySelector('[role="group"][aria-label="Output"] pre')?.textContent).toBe(
       '2\n',
     );
@@ -75,7 +69,10 @@ describe('CodeHistoryDialog', () => {
     expect(cards[1]?.querySelector('[role="group"][aria-label="Errors"] pre')?.textContent).toBe(
       'boom',
     );
-    expect(cards[1]?.textContent).toContain('Failed (exit 1)');
+    expect(cards[1]?.textContent).toContain('Errors');
+    // A plain Close, no count in the header.
+    expect(screen.getAllByRole('button', { name: 'Close' }).length).toBeGreaterThan(0);
+    expect(screen.queryByText('2 runs')).toBeNull();
   });
 
   it('marks a run that timed out', async () => {
@@ -97,7 +94,7 @@ describe('CodeHistoryDialog', () => {
     expect(waiting.querySelectorAll('.skel')).toHaveLength(4);
   });
 
-  it('labels a run with no exit code and no timeout as Failed, and copes with missing time fields', async () => {
+  it('labels a run with no exit code and no timeout as Errors, and copes with missing time fields', async () => {
     vi.spyOn(codeExecApi, 'history').mockResolvedValue([
       run({
         exit_code: null,
@@ -111,9 +108,8 @@ describe('CodeHistoryDialog', () => {
       route: '/chat/c1',
       path: '/chat/:chatId',
     });
-    expect(await screen.findByText('Failed')).toBeTruthy();
+    expect(await screen.findByText('Errors')).toBeTruthy();
     expect(document.querySelector('.code-run__meta')).toBeNull();
-    expect(screen.getByText('1 run')).toBeTruthy();
   });
 
   it('shows an error state when the runs cannot be loaded', async () => {
