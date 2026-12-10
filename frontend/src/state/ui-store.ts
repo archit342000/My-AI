@@ -1,4 +1,4 @@
-import { PHONE_MAX_WIDTH } from '@archit342000/console-react';
+import { PHONE_MAX_WIDTH, TABLET_MAX_WIDTH } from '@archit342000/console-react';
 import { create } from 'zustand';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
@@ -60,10 +60,19 @@ function readSidebarWidth(): number {
   return Number.isFinite(stored) && stored > 0 ? clampSidebarWidth(stored) : SIDEBAR_DEFAULT_WIDTH;
 }
 
-/** The drawer always starts closed on a phone; elsewhere the remembered state wins. */
-function readSidebarCollapsed(): boolean {
-  if (isPhone()) return true;
-  return typeof localStorage !== 'undefined' && localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+/**
+ * Whether the panel starts collapsed. The drawer always starts closed on a phone; elsewhere the
+ * remembered choice wins, and with nothing remembered a tablet starts as the rail and a computer
+ * as the panel.
+ */
+export function readSidebarCollapsed(phone: boolean = isPhone()): boolean {
+  if (phone) return true;
+  const stored =
+    typeof localStorage === 'undefined' ? null : localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
+  if (stored === '1') return true;
+  if (stored === '0') return false;
+  // Nothing chosen yet: a tablet is a slim rail beside one column (rule book 5.1).
+  return typeof window !== 'undefined' && window.innerWidth <= TABLET_MAX_WIDTH;
 }
 
 function rememberCollapsed(collapsed: boolean) {

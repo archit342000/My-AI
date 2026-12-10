@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, useMatch, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { chatsApi, queryKeys } from '../api/chats';
@@ -7,15 +7,18 @@ import { discardNewChatDraft } from '../features/composer/draft-cleanup';
 import {
   Button,
   cx,
+  Drawer,
   IconButton,
+  PHONE_QUERY,
   PromptDialog,
   showToast,
   Tooltip,
+  useMediaQuery,
 } from '@archit342000/console-react';
 import { Icon } from '../components/icons/Icon';
 import { rippleSphere } from '@archit342000/console-sphere';
 import { useSidebarResize } from './useSidebarResize';
-import { useUiStore } from '../state/ui-store';
+import { readSidebarCollapsed, useUiStore } from '../state/ui-store';
 import { SidebarChats } from '../features/sidebar/RecentChats';
 import { useOpenSettings } from '../features/settings/settings-nav';
 import { useIsAdmin, useUserStore } from '../state/user-store';
@@ -42,10 +45,27 @@ function AppMark() {
 /**
  * The navigation panel (rule book 5.3): the app mark, the three start actions, workspaces and
  * chats, and Settings, System and Logs at the foot. Collapsed, it is a rail of icons with name tags.
- * On a phone it is a drawer.
+ * On a phone the same content is the library's `Drawer`, closed until opened.
  */
 export function Sidebar() {
-  const collapsed = useUiStore((s) => s.sidebarCollapsed);
+  const collapsedFlag = useUiStore((s) => s.sidebarCollapsed);
+  const phone = useMediaQuery(PHONE_QUERY);
+  // On a phone the content is a drawer, never the rail.
+  const collapsed = collapsedFlag && !phone;
+  // Narrowing a window to phone width must not open the drawer by itself (an open panel is not a
+  // choice to open the drawer), and leaving phone width gives back what the person chose for the
+  // panel (a phone never writes it). A layout effect, so the first frame after a resize never
+  // shows the drawer open or the wrong panel.
+  const wasPhone = useRef(phone);
+  useLayoutEffect(() => {
+    if (phone) useUiStore.getState().setSidebarCollapsed(true);
+    else if (wasPhone.current)
+      useUiStore.setState({ sidebarCollapsed: readSidebarCollapsed(false) });
+    wasPhone.current = phone;
+  }, [phone]);
+  const closeDrawer = () => {
+    if (phone) useUiStore.getState().setSidebarCollapsed(true);
+  };
   const toggle = useUiStore((s) => s.toggleSidebar);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -55,11 +75,13 @@ export function Sidebar() {
   const user = useUserStore((s) => s.user);
   const aside = useRef<HTMLElement>(null);
   const newWorkspaceRef = useRef<HTMLButtonElement>(null);
-  const { resizing, handleProps } = useSidebarResize(aside);
-  // A temporary chat starts on the home page: inside a saved chat the button is dimmed.
+  const { resizing, handleProps } = useSidebarResize(aside, phone);
+  // A temporary chat starts on the home page: inside a saved chat the button has the solid off
+  // look.
   const inChat = useMatch('/chat/:chatId') !== null;
 
   function toggleTemporary() {
+    closeDrawer();
     // Navigate first: the temporary chat is started on the landing page (see shouldDiscardTemporaryChat).
     if (temporaryChatId) {
       void discardTemporaryChat(queryClient);
@@ -72,6 +94,7 @@ export function Sidebar() {
   const [creating, setCreating] = useState(false);
 
   function newChat() {
+    closeDrawer();
     void discardTemporaryChat(queryClient);
     void discardNewChatDraft(queryClient);
     useUiStore.getState().setNewChatWorkspaceId(null);
@@ -93,15 +116,8 @@ export function Sidebar() {
     }
   }
 
-  return (
-    <aside
-      id="sidebar"
-      ref={aside}
-      aria-label="Chats"
-      className={cx(collapsed ? 'sidebar-collapsed' : 'sidebar-expanded', resizing && 'resizing')}
-    >
-      <div className="resize-handle" id="sidebar-resizer" {...handleProps} />
-
+  const body = (
+    <>
       <div className="sidebar-header">
         <button
           type="button"
@@ -112,13 +128,15 @@ export function Sidebar() {
           <AppMark />
           <span className="sidebar-text">My AI</span>
         </button>
-        <IconButton
-          id="sidebar-toggle"
-          icon="panel"
-          label={collapsed ? 'Expand the panel' : 'Collapse the panel'}
-          aria-expanded={!collapsed}
-          onClick={toggle}
-        />
+        {phone ? null : (
+          <IconButton
+            id="sidebar-toggle"
+            icon="panel"
+            label={collapsed ? 'Expand the panel' : 'Collapse the panel'}
+            aria-expanded={!collapsed}
+            onClick={toggle}
+          />
+        )}
       </div>
 
       <div className="sidebar-actions">
@@ -140,7 +158,7 @@ export function Sidebar() {
           icon="temp-chat"
           label="Temporary chat"
           aria-pressed={Boolean(temporaryChatId)}
-          className={cx(inChat && 'temp-chat-btn--dim')}
+          className={cx(inChat && 'temp-chat-btn--off')}
           onClick={toggleTemporary}
         />
         <IconButton
@@ -148,22 +166,16 @@ export function Sidebar() {
           ref={newWorkspaceRef}
           icon="new-workspace"
           label="New workspace"
-          onClick={() => setCreating(true)}
+          onClick={() => {
+            closeDrawer();
+            setCreating(true);
+          }}
         />
       </div>
 
       <div className="sidebar-content">
         <SidebarChats />
       </div>
-      <PromptDialog
-        open={creating}
-        anchorRef={newWorkspaceRef}
-        title="New workspace"
-        message="Name"
-        confirmLabel="Create workspace"
-        onCancel={() => setCreating(false)}
-        onSubmit={(v) => void createWorkspace(v)}
-      />
 
       <div className="sidebar-footer">
         <FootItem
@@ -171,14 +183,20 @@ export function Sidebar() {
           icon="sliders"
           label="Settings"
           collapsed={collapsed}
-          onClick={() => openSettings('chat')}
+          onClick={() => {
+            closeDrawer();
+            openSettings('chat');
+          }}
         />
         <FootItem
           id="system-settings-trigger"
           icon="chip"
           label="System"
           collapsed={collapsed}
-          onClick={() => openSettings('system')}
+          onClick={() => {
+            closeDrawer();
+            openSettings('system');
+          }}
         />
         {isAdmin ? <FootItem icon="list" label="Logs" collapsed={collapsed} to="/logs" /> : null}
         {user && !collapsed ? (
@@ -190,7 +208,45 @@ export function Sidebar() {
           </div>
         ) : null}
       </div>
-    </aside>
+    </>
+  );
+
+  return (
+    <>
+      {phone ? (
+        <Drawer
+          open={!collapsedFlag}
+          onClose={() => useUiStore.getState().setSidebarCollapsed(true)}
+          label="Chats"
+          id="sidebar-drawer"
+        >
+          <div className="sidebar-drawer-body">{body}</div>
+        </Drawer>
+      ) : (
+        <aside
+          id="sidebar"
+          ref={aside}
+          aria-label="Chats"
+          className={cx(
+            collapsed ? 'sidebar-collapsed' : 'sidebar-expanded',
+            resizing && 'resizing',
+          )}
+        >
+          <div className="resize-handle" id="sidebar-resizer" {...handleProps} />
+          {body}
+        </aside>
+      )}
+      {/* Outside the panel and the drawer, so it stays when the drawer closes. */}
+      <PromptDialog
+        open={creating}
+        anchorRef={newWorkspaceRef}
+        title="New workspace"
+        message="Name"
+        confirmLabel="Create workspace"
+        onCancel={() => setCreating(false)}
+        onSubmit={(v) => void createWorkspace(v)}
+      />
+    </>
   );
 }
 

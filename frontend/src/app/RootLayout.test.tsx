@@ -168,7 +168,7 @@ describe('RootLayout', () => {
     });
   });
 
-  it('dims the files button while the open chat has no files, but keeps it enabled', async () => {
+  it('marks the files button while the open chat has no files, and keeps it enabled', async () => {
     vi.spyOn(chatsApi, 'list').mockResolvedValue([]);
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue([]);
     vi.spyOn(artifactsApi, 'list').mockResolvedValue([]);
@@ -178,7 +178,7 @@ describe('RootLayout', () => {
     expect(button).toBeEnabled();
   });
 
-  it('does not dim the files button for a chat with files, and un-dims it when a file appears', async () => {
+  it('marks the files button only while the chat has no files', async () => {
     vi.spyOn(chatsApi, 'list').mockResolvedValue([]);
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue([]);
     const list = vi.spyOn(artifactsApi, 'list').mockResolvedValue([]);

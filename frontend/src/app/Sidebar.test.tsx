@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useLocation } from 'react-router';
 import { renderWithProviders } from '../test/render';
 import { Sidebar } from './Sidebar';
@@ -82,15 +82,15 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'Logs' }).getAttribute('aria-current')).toBe('page');
   });
 
-  it('the temporary-chat button is dimmed inside a saved chat and not elsewhere', () => {
+  it('the temporary-chat button has the off look inside a saved chat and not elsewhere', () => {
     const chat = renderWithProviders(withProbe, { route: '/chat/c1', path: '/*' });
     expect(screen.getByRole('button', { name: 'Temporary chat' }).className).toContain(
-      'temp-chat-btn--dim',
+      'temp-chat-btn--off',
     );
     chat.unmount();
     renderWithProviders(withProbe, { route: '/', path: '/*' });
     expect(screen.getByRole('button', { name: 'Temporary chat' }).className).not.toContain(
-      'temp-chat-btn--dim',
+      'temp-chat-btn--off',
     );
   });
 
@@ -197,5 +197,123 @@ describe('Sidebar by role', () => {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
     expect(screen.queryByText('admin@test.io')).toBeNull();
+  });
+
+  describe('on a phone', () => {
+    const phoneMatches = (query: string) => ({
+      matches: query === '(max-width: 599px)',
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    });
+    beforeEach(() => {
+      vi.stubGlobal('matchMedia', phoneMatches);
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      localStorage.removeItem('my_ai_sidebar_collapsed');
+    });
+
+    it('the navigation is the library drawer: nothing while it is shut, a dialog named Chats when open', () => {
+      useUiStore.setState({ sidebarCollapsed: true });
+      const shut = renderWithProviders(<Sidebar />);
+      expect(screen.queryByRole('dialog', { name: 'Chats' })).toBeNull();
+      expect(shut.container.querySelector('#sidebar')).toBeNull();
+      shut.unmount();
+      renderWithProviders(<Sidebar />);
+      act(() => useUiStore.setState({ sidebarCollapsed: false })); // as the header menu button does
+      const drawer = screen.getByRole('dialog', { name: 'Chats' });
+      expect(drawer).toContainElement(screen.getByRole('button', { name: 'New chat' }));
+      // The rail's collapse button belongs to a tablet and a computer.
+      expect(screen.queryByRole('button', { name: 'Collapse the panel' })).toBeNull();
+    });
+
+    it('a panel the person left open on a computer is given back when the window leaves phone width', () => {
+      localStorage.setItem('my_ai_sidebar_collapsed', '0');
+      let phoneNow = true;
+      const listeners = new Set<() => void>();
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        get matches() {
+          return phoneNow && query === '(max-width: 599px)';
+        },
+        media: query,
+        addEventListener: (_: string, cb: () => void) => listeners.add(cb),
+        removeEventListener: (_: string, cb: () => void) => listeners.delete(cb),
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        dispatchEvent: () => false,
+        onchange: null,
+      }));
+      vi.stubGlobal('innerWidth', 390);
+      useUiStore.setState({ sidebarCollapsed: false });
+      renderWithProviders(<Sidebar />);
+      expect(useUiStore.getState().sidebarCollapsed).toBe(true); // a phone: closed
+      // and the stored choice is untouched
+      expect(localStorage.getItem('my_ai_sidebar_collapsed')).toBe('0');
+      vi.stubGlobal('innerWidth', 1440);
+      phoneNow = false;
+      act(() => listeners.forEach((cb) => cb()));
+      expect(useUiStore.getState().sidebarCollapsed).toBe(false); // back on a computer: as stored
+      localStorage.removeItem('my_ai_sidebar_collapsed');
+    });
+
+    it('narrowing a window with the panel open to phone width does not open the drawer', () => {
+      let phoneNow = false;
+      const listeners = new Set<() => void>();
+      vi.stubGlobal('innerWidth', 1440);
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        get matches() {
+          return phoneNow && query === '(max-width: 599px)';
+        },
+        media: query,
+        addEventListener: (_: string, cb: () => void) => listeners.add(cb),
+        removeEventListener: (_: string, cb: () => void) => listeners.delete(cb),
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        dispatchEvent: () => false,
+        onchange: null,
+      }));
+      useUiStore.setState({ sidebarCollapsed: false });
+      renderWithProviders(<Sidebar />);
+      expect(screen.queryByRole('dialog', { name: 'Chats' })).toBeNull(); // a computer: the panel
+      vi.stubGlobal('innerWidth', 390);
+      phoneNow = true;
+      act(() => listeners.forEach((cb) => cb()));
+      expect(useUiStore.getState().sidebarCollapsed).toBe(true);
+      expect(screen.queryByRole('dialog', { name: 'Chats' })).toBeNull(); // not opened by itself
+    });
+
+    it('a panel that was open on a computer does not open the drawer on a phone-width mount', () => {
+      useUiStore.setState({ sidebarCollapsed: false });
+      renderWithProviders(<Sidebar />);
+      expect(useUiStore.getState().sidebarCollapsed).toBe(true);
+      expect(screen.queryByRole('dialog', { name: 'Chats' })).toBeNull();
+    });
+
+    it('Escape closes the drawer, and so does choosing New chat', () => {
+      useUiStore.setState({ sidebarCollapsed: true });
+      renderWithProviders(withProbe, { route: '/chat/c1', path: '/*' });
+      act(() => useUiStore.setState({ sidebarCollapsed: false }));
+      act(() => {
+        fireEvent.keyDown(document, { key: 'Escape' });
+      });
+      expect(useUiStore.getState().sidebarCollapsed).toBe(true);
+      act(() => useUiStore.setState({ sidebarCollapsed: false }));
+      fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
+      expect(useUiStore.getState().sidebarCollapsed).toBe(true);
+    });
+
+    it('New workspace closes the drawer and its name prompt stays', () => {
+      useUiStore.setState({ sidebarCollapsed: true });
+      renderWithProviders(withProbe, { route: '/', path: '/*' });
+      act(() => useUiStore.setState({ sidebarCollapsed: false }));
+      fireEvent.click(screen.getByRole('button', { name: 'New workspace' }));
+      expect(useUiStore.getState().sidebarCollapsed).toBe(true);
+      expect(screen.getByRole('textbox')).toBeInTheDocument();
+    });
   });
 });

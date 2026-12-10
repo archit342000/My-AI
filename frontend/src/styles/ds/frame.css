@@ -117,8 +117,10 @@
   min-width: 0;
   padding: 0 14px;
 }
-.temp-chat-btn--dim {
-  opacity: 0.55;
+/* Not available here (a temporary chat starts from Home): the solid off look, still pressable. */
+.ui-icon-button.temp-chat-btn--off:not([aria-pressed='true']) {
+  background: var(--well);
+  color: var(--muted);
 }
 
 .sidebar-content {
@@ -291,7 +293,9 @@
   position: absolute;
   top: 4px;
   right: 4px;
+  /* A reveal on hover or focus: a movement, not a dimmed control. */
   opacity: 0;
+  transition: opacity var(--t-base) var(--ease-spring);
 }
 .chat-row:hover .chat-row__more,
 .chat-row:focus-within .chat-row__more {
@@ -414,13 +418,12 @@ main {
 :root[data-dim='open'] .main-title {
   visibility: hidden;
 }
-.top-right-btn--empty {
-  opacity: 0.55;
+/* A chat with no files: the solid off look, still pressable. */
+.ui-icon-button.top-right-btn--empty:not([aria-pressed='true']) {
+  background: var(--well);
+  color: var(--muted);
 }
 .mobile-topbar {
-  display: none;
-}
-.sidebar-scrim {
   display: none;
 }
 
@@ -492,48 +495,15 @@ input.chat-title-input {
   translate: -50% 0;
 }
 
-/* ── Phone: the panel becomes a drawer that slides in over the screen ── */
+/*
+ * ── Phone: the navigation is the library's Drawer (see Sidebar.tsx); the page takes the whole
+ * width ──
+ */
 
 @media (max-width: 599px) {
   #app-root {
     gap: 0;
     padding: 0;
-  }
-  #sidebar {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    z-index: var(--z-popup);
-    width: min(300px, 86%);
-    padding-top: max(var(--space-4), env(safe-area-inset-top));
-    padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
-    border-width: 0 1px 0 0;
-    border-radius: 0;
-    /* Opaque: the page beneath never shows through the drawer. */
-    background-color: var(--bg);
-    background-image: linear-gradient(var(--pop), var(--pop));
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  #sidebar.sidebar-collapsed {
-    width: min(300px, 86%);
-    transform: translateX(-110%);
-    visibility: hidden;
-  }
-  .sidebar-scrim {
-    position: fixed;
-    inset: 0;
-    z-index: calc(var(--z-popup) - 1);
-    display: block;
-    padding: 0;
-    border: 0;
-    background: var(--scrim);
-    animation: fade var(--t-base) ease-out;
-  }
-  .resize-handle,
-  #sidebar-toggle {
-    display: none;
   }
   .mobile-topbar {
     display: inline-flex;
@@ -587,4 +557,16 @@ a.fork-origin {
 }
 a.fork-origin:hover {
   color: var(--fg);
+}
+
+/*
+ * The navigation inside the library's Drawer: the same content as the panel, in the drawer's own
+ * column.
+ */
+.sidebar-drawer-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
 }

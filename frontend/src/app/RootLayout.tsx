@@ -2,11 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import {
   IconButton,
   isPhoneWidth,
-  pushModal,
   Sphere,
   TickRule,
   ToastViewport,
-  trapFocus,
 } from '@archit342000/console-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { discardTemporaryChat, shouldDiscardTemporaryChat } from '../features/chat/temporary-chat';
@@ -23,6 +21,7 @@ import { HeaderStatus } from './HeaderStatus';
 import { OnOpenSphere } from './OnOpenSphere';
 import { PageTitleSlot } from './page-header-context';
 import { Sidebar } from './Sidebar';
+import { ChatMenuProvider } from '../features/sidebar/ChatMenuProvider';
 import { DialogHost } from '../features/settings/DialogHost';
 import { useHomeBeneath } from '../hooks/useHomeBeneath';
 import { SettingsPage } from '../features/settings/SettingsPage';
@@ -69,21 +68,22 @@ export function RootLayout() {
   }, [dialogOpen]);
   const sidebarCollapsed = useUiStore((s) => s.sidebarCollapsed);
   const sessionExpired = useUserStore((s) => s.sessionExpired);
-  // On phones the sidebar is a drawer: Escape closes it (through the modal stack, so it stays
-  // the top-most layer) and the scrim or the top bar button closes it.
+  // The phone's drawer gives focus back to what opened it, but that is this menu button, which is
+  // hidden while the drawer is open. So once the drawer has closed, focus goes to the button,
+  // unless it already moved on to something the close opened (a dialog, a menu).
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const drawerWasOpen = useRef(false);
   useEffect(() => {
-    if (sidebarCollapsed || !isPhoneWidth()) return undefined;
-    const drawer = document.getElementById('sidebar');
-    const releaseTrap = drawer ? trapFocus(drawer) : undefined;
-    const releaseModal = pushModal(() => useUiStore.getState().setSidebarCollapsed(true));
-    return () => {
-      releaseModal();
-      releaseTrap?.();
-    };
+    const open = !sidebarCollapsed;
+    if (drawerWasOpen.current && !open && isPhoneWidth()) {
+      const active = document.activeElement;
+      if (!active || active === document.body) menuButton.current?.focus();
+    }
+    drawerWasOpen.current = open;
   }, [sidebarCollapsed]);
 
   return (
-    <>
+    <ChatMenuProvider>
       {sessionExpired ? (
         <div className="session-banner" role="alert">
           <span>Your session has expired.</span>
@@ -98,19 +98,12 @@ export function RootLayout() {
       ) : null}
       <Sphere />
       <div id="app-root">
-        {sidebarCollapsed ? null : (
-          <button
-            type="button"
-            className="sidebar-scrim"
-            aria-label="Close the panel"
-            onClick={() => useUiStore.getState().setSidebarCollapsed(true)}
-          />
-        )}
         <Sidebar />
         <main>
           <header className="main-head">
             <OnOpenSphere className="main-head__row">
               <IconButton
+                ref={menuButton}
                 className="mobile-topbar"
                 icon="menu"
                 label={sidebarCollapsed ? 'Open the panel' : 'Close the panel'}
@@ -139,6 +132,6 @@ export function RootLayout() {
       </div>
       <DialogHost />
       <ToastViewport />
-    </>
+    </ChatMenuProvider>
   );
 }

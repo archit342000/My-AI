@@ -38,7 +38,7 @@ A React build missing from `dist/` returns 503 with the build command.
 
 - **Sidebar:** its width and collapsed state are device preferences (`my_ai_sidebar_width`, `my_ai_sidebar_collapsed`, kept by `ui-store`,
   global on purpose like the theme and `my_ai_artifact_width`, not per user). On a phone the drawer always starts closed and opening it is not
-  remembered. `useSidebarResize` drives the handle (drag and arrow keys) and keeps `--sidebar-width` at the sidebar's real width. Deliberate
+  remembered. On a tablet (600 to 1023) the panel starts as the slim rail until the person chooses (rule book 5.1); a stored choice wins on a tablet and a computer. `useSidebarResize` drives the handle (drag and arrow keys) and keeps `--sidebar-width` at the sidebar's real width. Deliberate
   differences from legacy: the signed-in email row in the footer (multi-user), a Logs link that is an in-app `NavLink`, and a files section on
   the workspace page that is always shown (one "Files" section; the `workspace/` level the server names as the list's `root` is hidden there, and every node keeps its full path).
 - **Staged files:** `state/attachment-store.ts` keeps the files staged for sending per chat (the open chat's id, the temporary chat's id,
@@ -86,7 +86,7 @@ A React build missing from `dist/` returns 503 with the build command.
   user bubbles and the edit box and shows its files as chips. The stored message keeps it.
 - A reply's model label shows the legacy display name (`General Text (<model>)`, built from `/api/models/config` by
   `lib/model-options.ts`; the raw id until the config is loaded). Action rows, the Stopped notice and inline errors render inside the
-  answer column. The files button is dimmed (still clickable) while the open chat has no files; links in answers use the accent
+  answer column. The files button has the solid off look (still clickable; never dimmed with opacity) while the open chat has no files; links in answers use the accent
   colour in both themes. These last two differ from the legacy UI on purpose.
 - **Layers:** `Modal` (small dialogs), `Window` (tool windows: browser, code run history, version history, thought process), `Sheet` and
   `Popover` (a menu is a sheet from the bottom on a phone). All handle Escape (top of the stack only), focus trap, focus restore and scroll
@@ -167,9 +167,8 @@ The thought box is a timeline: one box per assistant turn with its entries along
 ## Phones
 
 Phone rules (599px and below) live in `src/styles/ds/phone.css` and beside each screen's own rules, and are checked at 390px by
-`e2e/mobile-layout.spec.ts` (the `phone` Playwright project). The side panel becomes an opaque drawer that starts closed and closes when
-a layer opens; menus open as sheets from the bottom; windows, the files panel and the settings page take the whole screen with opaque
-backgrounds; every control is at least 48px. Toasts sit above the composer (`--composer-h`).
+`e2e/mobile-layout.spec.ts` (the `phone` Playwright project). The navigation panel is the library's `Drawer` (the same content, rendered by `Sidebar` into the drawer instead of the `<aside>`; solid, closed to begin with). Escape, Back and the veil close it, and it closes before anything it opens (a menu, a dialog, Settings): its focus trap would otherwise pull Tab back, and the menu and dialogs of the chat list live in `ChatMenuProvider` (mounted in `RootLayout`), not inside the drawer, so they stay when it closes. Menus open as sheets from the bottom; windows,
+the files panel and the settings page take the whole screen with opaque backgrounds; every control is at least 48px. Toasts sit above the composer (`--composer-h`).
 
 The viewport meta (`index.html`) is `interactive-widget=resizes-content` (the layout resizes with the on-screen keyboard
 where the browser supports it), `maximum-scale=1.0, user-scalable=no` and `viewport-fit=cover`. Where the keyboard only overlays the page

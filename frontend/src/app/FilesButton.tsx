@@ -5,8 +5,8 @@ import { useUiStore } from '../state/ui-store';
 
 /**
  * Opens and closes the Files panel beside a chat. Shown on pages with a message box; switched off
- * on the home page (no chat yet) and dimmed while the chat has no files. Closing loses nothing:
- * the panel saves what is unsaved as it goes away.
+ * on the home page (no chat yet) and in the solid off look (still pressable) while the chat has no
+ * files. Closing loses nothing: the panel saves what is unsaved as it goes away.
  */
 export function FilesButton() {
   const path = useLocation().pathname;
