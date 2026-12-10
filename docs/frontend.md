@@ -90,7 +90,7 @@ A React build missing from `dist/` returns 503 with the build command.
 - **Layers:** `Modal` (small dialogs), `Window` (tool windows: browser, code run history, version history, thought process), `Sheet` and
   `Popover` (a menu is a sheet from the bottom on a phone). All handle Escape (top of the stack only), focus trap, focus restore and scroll
   lock. On a phone, Back closes the newest layer first (the package's back-layer helper, one history step shared by every open layer; the settings page
-  is left out because it navigates with `replace`). Number inputs hide the native spinner. Log rows are expanded by a stable key (`rowKeys`);
+  is left out: a part opened from its list adds one step of its own, and a changed form holds a layer, see `docs/settings.md`). Number inputs hide the native spinner. Log rows are expanded by a stable key (`rowKeys`);
   identical id-less rows are told apart by their order from the end, so when the oldest falls off the row limit the rest shift (known limit).
 - **Awkward states:** loading shows `Skeleton` placeholders in the shape of what is coming; an empty list shows `EmptyState` (a dotted
   drawing, one line, one action); not found, gone, signed out, no access and a crash show `DeadEnd` screens from `app/DeadEnds.tsx`
@@ -146,20 +146,9 @@ Deleting a chat (or discarding a temporary one) stops its turn first (`stopIfStr
 to exit, so a slower exit still ends in the refusal toast with the reply and text kept. A stop request that never answers keeps the chat in "Stopping" until the browser gives up on it; a reload
 recovers. A chat whose stop was answered a moment ago (or that has a stopped row) is not reattached to, even if the refetch still says it is running. Each repeated attempt after a stop uses one of the user's turns per minute (the server counts a request refused as "in progress"), so a repeat that fails 5 times costs 5; and a turn another tab starts during that short window is attached when the chat next refetches.
 
-Settings is a full-screen page (`features/settings/SettingsPage.tsx`; the navigation and Files panels step aside while it is open), opened with `?settings=<part>` on whatever page is
-underneath, so the chat stays mounted and its own settings are not reset (`/settings[/:section]` redirects there). Parts: Chat, Models, Providers,
-Personas, Skills, Memory, Signed-in devices, Agents, System. A change saves by itself and the header's light says "Saved" (`lib/save-light.ts`); only list
-items (personas, skills, memory, agents) and the GitHub token have a Save button. Outside a chat the Chat part edits the store's `defaults`
-(`setDefaults`), so the next new chat starts from them; in an open chat it edits that chat's values. "Delete all chats" (any user, behind a
-confirmation) stops a turn that is generating, deletes the caller's chats, discards a temporary chat and returns to the empty home page. The
-GitHub token is write-only: sent once, never read back, shown only as "Configured" or "Not configured". Memory has a text search, a tag
-filter and a sort; skills have a text search (client-side, `lib/list-filter.ts`).
-Signed-in devices (`sections/DevicesSection.tsx`, section id `devices`) lists the caller's phones ("Signed in <date>", last used) with Sign out (after a confirmation); a phone signs in
-on the phone itself, so the page has no add action and holds no secret (`docs/standards/security.md`). A forked chat's header links to its
-original (`features/chat/ForkOrigin.tsx`): `GET /api/chats/<id>` returns `forked_from_id`, the original's chat id, because `forked_from` is a sync uuid.
-Providers (admin) adds and edits providers, enables or disables them and their models, sets or removes a key, tests, refreshes models and edits each model's window and capabilities; a key is
-write-only: held only in the form's state and sent in the key request. Every write to an existing provider goes through `useProviderWrite`, which holds the provider until the
-list is read again. The model picker (`lib/model-options.ts`) groups by provider with window and capabilities; Load and Unload are llama.cpp only.
+Settings is a full-screen page opened with `?settings=<part>` (or `?settings=list`, the phone's list of parts) over whatever page is underneath, so the chat stays mounted and its own
+settings are not reset. How the page is laid out, how a phone moves between the list and a part, what each part holds and how leaving a changed form asks first are in `docs/settings.md`.
+A forked chat's header links to its original (`features/chat/ForkOrigin.tsx`): `GET /api/chats/<id>` returns `forked_from_id`, the original's chat id, because `forked_from` is a sync uuid.
 
 The thought box is a timeline: one box per assistant turn with its entries along a line in the order they happened: thoughts as plain text, each tool call as one row that folds open (status light, plain name, what it was asked; inside, what was sent and what came back), event dividers, and a box per sub-agent run holding that agent's own entries. Built by `lib/thought-timeline.ts` from the turn's steps, drawn by `ThoughtBox`, `TimelineEntry` and `ThoughtFullView` ("Open bigger": a window with every entry open). The header says "Thinking…" with the newest event or running tool for as long as the turn streams, and "Thought process" after. Whether a box is open is kept in `state/thought-store.ts` by `chatId:ordinal` (the number of user turns up to the one it answers), so it stays open when the live reply is replaced by the saved one; deleting a turn forgets the chat's open boxes. A turn with nothing to show has no box. The retry notice is fixed text with a spinner; the server's message is not shown.
 

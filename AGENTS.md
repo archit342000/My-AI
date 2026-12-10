@@ -22,6 +22,7 @@ Guide for AI agents working on `My-AI`. Details live in `docs/`; this file only 
 | Coding rules | `docs/standards/coding.md` |
 | Python rules | `docs/standards/python.md` |
 | TypeScript and React rules | `docs/standards/frontend.md` |
+| The settings page, its phone layout, lists and leave guard | `docs/settings.md` |
 | Docker and compose rules | `docs/standards/docker.md` |
 | Security rules | `docs/standards/security.md` |
 | API, SSE and WebSocket contracts | `docs/standards/api.md` |

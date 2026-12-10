@@ -32,7 +32,7 @@ React 19 + TypeScript + Vite single-page app. Replaces the legacy UI in `static/
 - The look follows the Console at Rest design system (design repository `console-at-rest`); styles use only the shared values from `@archit342000/console-tokens`. Keep the existing `localStorage` keys so existing browsers keep working. Settings keys are per user through `nsKey()` (the admin keeps the existing names, others get `<key>:<userId>`; newer keys: `my_ai_modes`, and `userPreferences` inside `my_ai_chat_defaults`); admin-only controls are hidden with `useIsAdmin()`. See `docs/frontend.md`.
 - Server state goes through TanStack Query; UI state through Zustand.
 - Markdown HTML is always sanitised by DOMPurify before it reaches the DOM.
-- Every modal must close on Escape (use `Modal`, which handles the stack). Layers close newest first (`Modal`, `Window`, `Sheet`, `Popover`); the settings page closes on Escape once nothing is open on top of it.
+- Every modal must close on Escape (use `Modal`, which handles the stack). Layers close newest first (`Modal`, `Window`, `Sheet`, `Popover`); the settings page goes back one step on Escape (a part on a phone to its list, then out) once nothing is open on top of it. See `docs/settings.md`.
 
 ## Design system packages
 
