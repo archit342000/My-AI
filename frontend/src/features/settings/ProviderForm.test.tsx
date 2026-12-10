@@ -207,6 +207,8 @@ describe('ProviderForm', () => {
       const kind = screen.getByLabelText('Kind') as HTMLInputElement;
       expect(kind).toBeDisabled();
       expect(kind.value).toBe('OpenAI-compatible');
+      // A lock sits in the box, as drawn.
+      expect(kind.parentElement?.querySelector('svg')).not.toBeNull();
     });
 
     it('Remove key shows only with a key, and asks before it calls', async () => {

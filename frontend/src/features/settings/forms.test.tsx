@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { ActionRow, SettingRow, SettingsGroup, ToggleRow } from './forms';
+import { ActionRow, SettingRow, SettingsGroup, SubHead, ToggleRow } from './forms';
 
 describe('settings rows', () => {
   it('a group is one named list, and each setting is one of its items', () => {
@@ -65,5 +65,24 @@ describe('settings rows', () => {
     );
     expect(screen.getByRole('button', { name: 'Delete all' })).toBeTruthy();
     expect(screen.getByText('This cannot be undone.')).toBeTruthy();
+  });
+});
+
+describe('SubHead', () => {
+  it('is a label and its tick rule by default', () => {
+    const { container } = render(<SubHead>Sampling</SubHead>);
+    expect(screen.getByRole('heading', { level: 3, name: 'Sampling' })).toBeTruthy();
+    expect(container.querySelector('.ticks')).not.toBeNull();
+  });
+
+  it('with a figure or note at the right it has no rule, and rule={false} drops the rule', () => {
+    const { container } = render(
+      <>
+        <SubHead end="2 of 4 on">Models</SubHead>
+        <SubHead rule={false}>Plain</SubHead>
+      </>,
+    );
+    expect(screen.getByText('2 of 4 on')).toBeTruthy();
+    expect(container.querySelector('.ticks')).toBeNull();
   });
 });

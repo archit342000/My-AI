@@ -36,6 +36,10 @@ function setup(provider = makeProvider({ models: [gpt, mini] })) {
   return { list, ...view };
 }
 
+/** A notice's whole sentence, which is cut into a bold answer and the rest. */
+const whole = (text: string) => (_: string, el: Element | null) =>
+  el?.classList.contains('ui-notice__text') === true && el.textContent === text;
+
 describe('ProviderPage', () => {
   beforeEach(() => {
     useToastStore.setState({ toasts: [] });
@@ -62,13 +66,13 @@ describe('ProviderPage', () => {
     expect(screen.getByText('No models yet. Refresh the list to fetch them.')).toBeTruthy();
   });
 
-  it("the server's own provider has no Key, no address and no Refresh models", async () => {
+  it("the server's own provider has no Key, shows no address (says who sets it) and no Refresh models", async () => {
     setup(
       makeProvider({ id: 'p0', name: 'llamacpp', kind: 'llamacpp', base_url: '', has_key: false }),
     );
     expect(await screen.findByRole('button', { name: 'Test connection' })).toBeTruthy();
-    expect(screen.queryByText('Address')).toBeNull();
-    expect(screen.queryByText('Set by the server')).toBeNull();
+    expect(screen.getByText('Set by the server')).toBeTruthy();
+    expect(screen.queryByText('https://api.openai.com/v1')).toBeNull();
     expect(screen.queryByText('Key')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Refresh models' })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: 'Enable new models' })).toBeNull();
@@ -99,15 +103,19 @@ describe('ProviderPage', () => {
       })
       .mockResolvedValueOnce({ ok: true, message: 'openai accepted the request.', model_count: 6 });
     fireEvent.click(await screen.findByRole('button', { name: 'Test connection' }));
-    expect(await screen.findByText('openai accepted the request. 6 models found.')).toBeTruthy();
+    expect(
+      await screen.findByText(whole('openai accepted the request. 6 models found.')),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
     expect(
-      await screen.findByText('The address looks wrong. Check it and try again.'),
+      await screen.findByText(whole('The address looks wrong. Check it and try again.')),
     ).toBeTruthy();
     expect(screen.queryByText(/Retry/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(test).toHaveBeenCalledTimes(3));
-    expect(await screen.findByText('openai accepted the request. 6 models found.')).toBeTruthy();
+    expect(
+      await screen.findByText(whole('openai accepted the request. 6 models found.')),
+    ).toBeTruthy();
   });
 
   it('every other control is off while a test runs', async () => {
@@ -128,8 +136,15 @@ describe('ProviderPage', () => {
     list.mockResolvedValue([makeProvider({ models: [gpt, mini] })]);
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Enable new models' }));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh models' }));
-    expect(await screen.findByText('Added 1. 1 is no longer listed by the provider.')).toBeTruthy();
+    expect(
+      await screen.findByText(whole('Added 1. 1 is no longer listed by the provider.')),
+    ).toBeTruthy();
     expect(refresh).toHaveBeenCalledWith('p1', true);
+    // The answer is bold, the rest plain; the count sits in the Models heading.
+    expect(screen.getByText('Added 1.').tagName).toBe('STRONG');
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Models' }).parentElement,
+    ).toHaveTextContent(/\d of 2 on/);
     const tagged = screen.getByText('gpt-4o-mini').closest('.ui-fold') as HTMLElement;
     expect(within(tagged).getByText('New')).toBeTruthy();
     const other = screen.getByText('gpt-4o').closest('.ui-fold') as HTMLElement;
@@ -229,7 +244,9 @@ describe('ProviderPage', () => {
     expect(await screen.findByText('network down')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(test).toHaveBeenCalledTimes(2));
-    expect(await screen.findByText('openai accepted the request. 1 model found.')).toBeTruthy();
+    expect(
+      await screen.findByText(whole('openai accepted the request. 1 model found.')),
+    ).toBeTruthy();
   });
 
   it('the New tag goes when the page is left: back to the list and open again shows none', async () => {
@@ -269,12 +286,10 @@ describe('ProviderPage', () => {
 
   it('Try again does nothing while another change is being saved, so the refusal stays on screen', async () => {
     setup();
-    const refresh = vi
-      .spyOn(providersApi, 'refresh')
-      .mockResolvedValue({
-        ok: false,
-        message: 'openai is unavailable right now. Try again later.',
-      });
+    const refresh = vi.spyOn(providersApi, 'refresh').mockResolvedValue({
+      ok: false,
+      message: 'openai is unavailable right now. Try again later.',
+    });
     fireEvent.click(await screen.findByRole('button', { name: 'Refresh models' }));
     await screen.findByText(/unavailable right now/);
     vi.spyOn(providersApi, 'update').mockReturnValue(new Promise(() => undefined));

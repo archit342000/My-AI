@@ -21,10 +21,13 @@ export function providerKindLabel(kind: ProviderKind): string {
 }
 
 /** What the address field expects, by kind (the server's rules, said where they are typed). */
-export function addressHint(kind: ProviderKind): string {
+export function addressHint(kind: ProviderKind, editing = false): string {
   if (kind === 'anthropic') return 'The host only, https://api.anthropic.com';
   if (kind === 'openai') {
-    return 'Include the version path, for example https://api.openai.com/v1. A server on the local network cannot be added as OpenAI-compatible.';
+    // A new provider is told about the local-network rule; an open one has been through it already.
+    return editing
+      ? 'Include the version path, for example https://api.openai.com/v1.'
+      : 'Include the version path. A server on the local network cannot be added as OpenAI-compatible.';
   }
   return 'The address of the llama.cpp server.';
 }
@@ -109,10 +112,25 @@ export function providerModelFacts(
 }
 
 /** "3 of 5 models on", or "no models yet", for a provider's row. */
-export function modelsOnSummary(models: Array<Pick<ProviderModel, 'enabled'>>): string {
+export function modelsOnSummary(
+  models: Array<Pick<ProviderModel, 'enabled'>>,
+  /** The server's own provider: with every model on, only how many there are. */
+  own = false,
+): string {
   if (models.length === 0) return 'no models yet';
   const on = models.filter((m) => m.enabled).length;
+  if (own && on === models.length) return `${on} ${on === 1 ? 'model' : 'models'}`;
   return `${on} of ${models.length} ${models.length === 1 ? 'model' : 'models'} on`;
+}
+
+/**
+ * A result sentence cut after its first sentence: the answer (bold) and what follows it (plain). Text with
+ * no full stop stays whole and plain.
+ */
+export function firstSentence(text: string): { lead: string; rest: string } {
+  const end = text.search(/[.!?](\s|$)/);
+  if (end < 0) return { lead: '', rest: text };
+  return { lead: text.slice(0, end + 1), rest: text.slice(end + 1) };
 }
 
 /** The text of an error, or `fallback` when it carries none. */

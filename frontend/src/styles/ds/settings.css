@@ -394,6 +394,7 @@
 }
 .prov-trail {
   min-width: 0;
+  margin-bottom: var(--space-3);
 }
 .prov-fold {
   min-width: 0;
@@ -404,19 +405,42 @@
   justify-content: space-between;
   gap: var(--space-3);
 }
+/* Address and Key sit in the same box as the Enabled row, one under the other. */
+.set-group > .prov-box__facts {
+  padding: var(--space-1) 14px var(--space-3);
+  border-top: 0;
+}
 .prov-facts {
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--edge);
-  border-radius: var(--r-panel);
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 var(--space-4);
+}
+.prov-facts dt,
+.prov-facts dd {
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+}
+.prov-facts dd {
+  justify-content: flex-end;
+  justify-self: end;
+  font-weight: 400;
+  text-align: right;
+}
+.prov-page .set-group {
+  margin-bottom: 0;
+}
+.prov-page .set-sub {
+  margin: var(--space-2) 0 0;
+}
+.prov-none {
+  color: var(--muted);
 }
 .prov-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
-}
-.prov-count {
-  margin: 0;
 }
 .prov-folds {
   display: flex;
@@ -448,9 +472,50 @@
 .prov-fold__flags {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+}
+.prov-fold__flags > * + * {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--edge);
+}
+/* The form is plain on the page (no card), with the fields close together. */
+.prov-form {
+  gap: 0;
+}
+.prov-form .crud-form__foot,
+.prov-form .set-group {
+  margin-top: var(--space-3);
+}
+.prov-form .ui-field {
+  padding: 0;
+}
+.prov-form > .ui-field + .ui-field {
+  margin-top: var(--space-3);
+}
+.prov-form .ui-segmented {
+  align-self: flex-start;
+}
+.prov-locked {
+  position: relative;
+  display: block;
+}
+.prov-locked > .ui-input {
+  padding-right: 40px;
+}
+.prov-locked__icon {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.prov-fold .ui-fold__body {
+  border-top: 1px solid var(--edge);
+  padding-top: var(--space-3);
 }
 .prov-optional {
+  font-size: var(--text-small);
   color: var(--muted);
   font-weight: 400;
 }
@@ -459,8 +524,36 @@
   flex-direction: column;
   gap: var(--space-2);
 }
-.model-group__note {
-  margin: 0;
+/* A heading with a figure or a note at the right of the same line, and no rule. */
+.set-sub--plain {
+  justify-content: space-between;
+}
+.set-sub__end {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  text-align: right;
+}
+.set-sub__end .num {
+  font-family: var(--mono);
+}
+.model-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.model-search__box {
+  flex: 1;
+  min-width: 0;
+}
+.model-search > .ui-button {
+  flex: none;
+}
+.model-row__id.font-mono {
+  font-size: 12.5px;
+}
+.model-providers {
+  margin-top: var(--space-4);
 }
 .model-row__action {
   flex: none;
@@ -618,6 +711,14 @@
 /* ── Phone: a list of the parts, then one part at a time; a wide control goes under its name, full width ── */
 
 @media (max-width: 599px) {
+  /* A phone: the address is long, so it goes under its label instead of beside it. */
+  .prov-facts--stack > div:first-child > dd {
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-height: 0;
+    font-size: var(--text-small);
+    text-align: left;
+  }
   .setpage {
     position: fixed;
     z-index: calc(var(--z-float) + 6);

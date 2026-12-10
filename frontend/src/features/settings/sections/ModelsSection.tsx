@@ -14,7 +14,7 @@ import {
   useMediaQuery,
 } from '@archit342000/console-react';
 import { Icon } from '../../../components/icons/Icon';
-import { groupModels, isLlamaCppModel, modelDetail, sortModels } from '../../../lib/model-options';
+import { groupModels, isLlamaCppModel, modelDetail } from '../../../lib/model-options';
 import { SettingsSection, SubHead } from '../forms';
 import { SpeedTestPanel } from '../SpeedTestPanel';
 import { useOpenSettings } from '../settings-nav';
@@ -36,6 +36,7 @@ export function ModelsSection() {
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [speedOpen, setSpeedOpen] = useState(false);
   const models = useQuery({
     queryKey: settingsKeys.models,
     queryFn: modelsApi.list,
@@ -43,7 +44,8 @@ export function ModelsSection() {
     refetchInterval: loadingId ? POLL_LOADING_MS : POLL_MS,
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: settingsKeys.models });
-  const all = sortModels(models.data ?? []);
+  // The server's own order: a provider's group stays where the listing puts it (each group sorts its models).
+  const all = models.data ?? [];
   const needle = query.trim().toLowerCase();
   const shown = all.filter(
     (m) => m.id.toLowerCase().includes(needle) || m.provider?.name.toLowerCase().includes(needle),
@@ -100,13 +102,29 @@ export function ModelsSection() {
 
   return (
     <SettingsSection id="models" title="Models">
-      <SearchBox
-        value={query}
-        onChange={setQuery}
-        label="Search models or providers"
-        placeholder="Search models or providers"
-        clearLabel="Clear the search"
-      />
+      <div className="model-search">
+        <SearchBox
+          className="model-search__box"
+          value={query}
+          onChange={setQuery}
+          label="Search models or providers"
+          placeholder="Search models or providers"
+          clearLabel="Clear the search"
+        />
+        <Button
+          variant="secondary"
+          aria-expanded={speedOpen}
+          aria-controls="model-speed-test"
+          onClick={() => setSpeedOpen((open) => !open)}
+        >
+          <Icon name="zap" size={18} />
+          Speed test
+        </Button>
+      </div>
+      {/* Kept mounted when closed: unmounting would stop a test that is running. */}
+      <div id="model-speed-test" hidden={!speedOpen}>
+        <SpeedTestPanel models={(models.data ?? []).filter(isLlamaCppModel)} />
+      </div>
       {models.isPending ? (
         <p className="ui-hint crud-none" role="status">
           Loading the models
@@ -119,10 +137,12 @@ export function ModelsSection() {
       ) : null}
       {groupModels(shown).map((group) => (
         <div key={group.name} className="model-group">
-          <SubHead>{group.name}</SubHead>
-          {group.local ? (
-            <p className="ui-hint model-group__note">On this server · one loaded at a time</p>
-          ) : null}
+          <SubHead
+            rule={false}
+            end={group.local ? 'On this server · one loaded at a time' : undefined}
+          >
+            {group.name}
+          </SubHead>
           <Rows look="boxed" label={`Models of ${group.name}`}>
             {group.models.map((m) => {
               const status = m.status?.value;
@@ -131,8 +151,18 @@ export function ModelsSection() {
               return (
                 <Row
                   key={m.id}
-                  start={<Icon name={group.local ? 'chip' : 'nodes'} size={18} />}
-                  title={<span className="crud-clamp font-mono">{m.id}</span>}
+                  start={<Icon name={group.local ? 'cpu' : 'cloud'} size={18} />}
+                  title={
+                    <span
+                      className={
+                        group.local
+                          ? 'crud-clamp model-row__id'
+                          : 'crud-clamp model-row__id font-mono'
+                      }
+                    >
+                      {m.id}
+                    </span>
+                  }
                   sub={modelDetail(m)}
                   end={
                     <>
@@ -187,18 +217,15 @@ export function ModelsSection() {
           {query.trim() ? 'Nothing matches.' : 'No models found.'}
         </p>
       ) : null}
-      <Rows look="boxed" label="Where models come from">
+      <Rows look="boxed" label="Where models come from" className="model-providers">
         <Row
-          start={<Icon name="nodes" size={18} />}
+          start={<Icon name="cloud" size={18} />}
           title="Providers"
           sub="Where the models that are not on this server come from"
           end={<Icon name="chevron-right" size={16} />}
           onPress={() => openSettings('providers')}
         />
       </Rows>
-
-      <SubHead>Speed test</SubHead>
-      <SpeedTestPanel models={(models.data ?? []).filter(isLlamaCppModel)} />
 
       <HoldScreen open={loadingId !== null} title="Switching models">
         Freeing up memory, then loading {loadingId}. This can take a minute.

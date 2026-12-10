@@ -13,6 +13,7 @@ import { Icon } from '../../components/icons/Icon';
 import { trackSave } from '../../lib/save-light';
 import {
   errorMessage,
+  firstSentence,
   providerKindLabel,
   refreshSummary,
   testSummary,
@@ -155,9 +156,9 @@ export function ProviderPage({
   }
 
   const on = provider.models.filter((m) => m.enabled).length;
-  // The server's own provider has no address to show and no key to report.
+  // The server's own provider has no address to show (it says who sets it) and no key to report.
   const facts: Array<[string, ReactNode]> = local
-    ? []
+    ? [['Address', 'Set by the server']]
     : [
         [
           'Address',
@@ -170,7 +171,9 @@ export function ProviderPage({
           provider.has_key ? (
             <StatusLight key="k" label="Set" tone="ok" />
           ) : (
-            <span key="k">None</span>
+            <span key="k" className="prov-none">
+              None
+            </span>
           ),
         ],
       ];
@@ -197,8 +200,10 @@ export function ProviderPage({
             void write(() => trackSave(providersApi.update(provider.id, { enabled })))
           }
         />
+        <div role="listitem" className="prov-box__facts">
+          <Facts facts={facts} className={local ? 'prov-facts' : 'prov-facts prov-facts--stack'} />
+        </div>
       </SettingsGroup>
-      {facts.length > 0 ? <Facts facts={facts} className="prov-facts" /> : null}
 
       <div className="prov-actions">
         <Button
@@ -233,36 +238,53 @@ export function ProviderPage({
           actionLabel={result.again ? 'Try again' : undefined}
           onAction={result.again}
         >
-          {result.text}
+          {resultText(result.text)}
         </Notice>
       ) : null}
       {writer.needsRetry(provider.id) ? (
         <Notice tone="bad" actionLabel="Try again" onAction={() => void writer.retry(provider.id)}>
-          {REFRESH_FAILED}
+          {resultText(REFRESH_FAILED)}
         </Notice>
       ) : null}
 
-      <SubHead>Models</SubHead>
+      <SubHead
+        end={
+          provider.models.length === 0 ? undefined : (
+            <span className="num">
+              {on} of {provider.models.length} on
+            </span>
+          )
+        }
+        rule={false}
+      >
+        Models
+      </SubHead>
       {provider.models.length === 0 ? (
         <p className="ui-hint">No models yet. Refresh the list to fetch them.</p>
       ) : (
-        <>
-          <p className="ui-hint prov-count">
-            {on} of {provider.models.length} on
-          </p>
-          <div className="prov-folds">
-            {provider.models.map((model) => (
-              <ProviderModelFold
-                key={model.model_id}
-                model={model}
-                disabled={off}
-                isNew={newIds.has(model.model_id)}
-                onSave={saveModel}
-              />
-            ))}
-          </div>
-        </>
+        <div className="prov-folds">
+          {provider.models.map((model) => (
+            <ProviderModelFold
+              key={model.model_id}
+              model={model}
+              disabled={off}
+              isNew={newIds.has(model.model_id)}
+              onSave={saveModel}
+            />
+          ))}
+        </div>
       )}
     </div>
+  );
+}
+
+/** A result sentence with its first sentence (the answer) in bold, as drawn. */
+function resultText(text: string): ReactNode {
+  const { lead, rest } = firstSentence(text);
+  return (
+    <>
+      {lead ? <strong>{lead}</strong> : null}
+      {rest}
+    </>
   );
 }

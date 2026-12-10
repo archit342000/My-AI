@@ -163,7 +163,7 @@ test('an admin adds a provider with a key, opens it, tests and refreshes it, and
   await expect(list.getByText('128k context · vision · tools')).toBeVisible();
 });
 
-test("the server's own provider has no Key, address or Refresh and an edit form of the name only; a failed test offers Try again; no models yet reads plainly", async ({
+test("the server's own provider has no Key or Refresh and no address of its own and an edit form of the name only; a failed test offers Try again; no models yet reads plainly", async ({
   page,
 }) => {
   await stubRegistry(page, [
@@ -205,7 +205,8 @@ test("the server's own provider has no Key, address or Refresh and an edit form 
   const part = settings.locator('#settings-providers');
   await expect(part.getByRole('button', { name: 'Test connection' })).toBeVisible();
   await expect(part.getByRole('button', { name: 'Refresh models' })).toHaveCount(0);
-  await expect(part.getByText('Address')).toHaveCount(0);
+  // The address itself is not shown: the row says who sets it.
+  await expect(part.getByText('Set by the server')).toBeVisible();
   await expect(part.getByText('Key', { exact: true })).toHaveCount(0);
   await part.getByRole('button', { name: 'Edit provider' }).click();
   await expect(part.getByRole('form').getByRole('textbox')).toHaveCount(1);

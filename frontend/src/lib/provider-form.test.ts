@@ -5,6 +5,7 @@ import {
   parseContextWindow,
   providerChanges,
   providerKindLabel,
+  firstSentence,
   modelsOnSummary,
   providerModelFacts,
   refreshSummary,
@@ -142,5 +143,31 @@ describe('providerModelFacts and modelsOnSummary', () => {
     expect(modelsOnSummary([])).toBe('no models yet');
     expect(modelsOnSummary([{ enabled: true }, { enabled: false }])).toBe('1 of 2 models on');
     expect(modelsOnSummary([{ enabled: true }])).toBe('1 of 1 model on');
+  });
+});
+
+describe('words of the provider screens, as drawn', () => {
+  it('the address hint tells a new openai provider about the local network, an open one gives the example', () => {
+    expect(addressHint('openai')).toBe(
+      'Include the version path. A server on the local network cannot be added as OpenAI-compatible.',
+    );
+    expect(addressHint('openai', true)).toBe(
+      'Include the version path, for example https://api.openai.com/v1.',
+    );
+  });
+
+  it("the server's own provider says only how many models when all are on", () => {
+    expect(modelsOnSummary([{ enabled: true }, { enabled: true }], true)).toBe('2 models');
+    expect(modelsOnSummary([{ enabled: true }, { enabled: false }], true)).toBe('1 of 2 models on');
+    expect(modelsOnSummary([{ enabled: true }, { enabled: true }])).toBe('2 of 2 models on');
+  });
+
+  it('a result sentence is cut after its first sentence', () => {
+    expect(firstSentence('openai accepted the request. 6 models found.')).toEqual({
+      lead: 'openai accepted the request.',
+      rest: ' 6 models found.',
+    });
+    expect(firstSentence('Nothing changed.')).toEqual({ lead: 'Nothing changed.', rest: '' });
+    expect(firstSentence('no full stop')).toEqual({ lead: '', rest: 'no full stop' });
   });
 });

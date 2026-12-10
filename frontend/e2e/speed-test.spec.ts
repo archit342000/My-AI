@@ -14,6 +14,7 @@ async function openSpeedTest(page: Page) {
   // The settings page has an address of its own for each part.
   await page.goto('/settings/models');
   await expect(page).toHaveURL(/\/\?settings=models$/);
+  await page.getByRole('button', { name: 'Speed test', exact: true }).click();
   await page.getByRole('combobox', { name: 'Model to test' }).click();
   await page.getByRole('option', { name: /Stub\/Model/ }).click();
   await page.getByRole('button', { name: 'Run', exact: true }).click();
