@@ -159,11 +159,7 @@ export function ModelsSection() {
                   start={<Icon name={group.local ? 'cpu' : 'cloud'} size={18} />}
                   title={
                     <span
-                      className={
-                        group.local
-                          ? 'crud-clamp model-row__id'
-                          : 'crud-clamp model-row__id font-mono'
-                      }
+                      className="crud-clamp"
                     >
                       {m.id}
                     </span>
