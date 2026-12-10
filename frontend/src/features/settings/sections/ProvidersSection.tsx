@@ -103,11 +103,14 @@ export function ProvidersSection() {
     );
   }
 
+  // The help line belongs to the list; a provider's page and the forms open without it (as drawn).
+  const onList = level.provider === null && level.form === null;
+
   return (
     <SettingsSection
       id="providers"
       title="Providers"
-      lead="Where models come from. A key is sent once and never shown."
+      lead={onList ? 'Where models come from. A key is sent once and never shown.' : undefined}
     >
       {phone || !trailSteps ? null : <ProviderTrail steps={trailSteps} onUp={up} />}
       {body}

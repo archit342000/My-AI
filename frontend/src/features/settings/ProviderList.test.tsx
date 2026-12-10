@@ -32,6 +32,44 @@ function setup(over: Partial<Parameters<typeof ProviderList>[0]> = {}) {
 }
 
 describe('ProviderList', () => {
+  it("the server's own provider says only how many models it has", () => {
+    setup({
+      providers: [
+        provider({
+          id: 'p0',
+          name: 'llamacpp',
+          kind: 'llamacpp',
+          models: [
+            {
+              provider_id: 'p0',
+              model_id: 'a',
+              context_window: null,
+              capabilities: null,
+              enabled: true,
+            },
+            {
+              provider_id: 'p0',
+              model_id: 'b',
+              context_window: null,
+              capabilities: null,
+              enabled: true,
+            },
+            {
+              provider_id: 'p0',
+              model_id: 'c',
+              context_window: null,
+              capabilities: null,
+              enabled: true,
+            },
+          ],
+        }),
+      ],
+    });
+    expect(screen.getByRole('button', { name: /llamacpp/ })).toHaveTextContent(
+      'llama.cpp · 3 models',
+    );
+  });
+
   it('a row says its name, kind, models on and one light with its word, and holds nothing else', () => {
     setup();
     const row = screen.getByRole('button', { name: /openai/ });

@@ -108,6 +108,10 @@ describe('ModelsSection', () => {
     vi.spyOn(modelsApi, 'list').mockResolvedValue(models);
     renderWithProviders(<ModelsSection />);
     await screen.findByText('Loaded');
+    // Closed, the panel stays mounted (a running test must survive closing it) but is hidden.
+    expect(screen.queryByRole('button', { name: 'Run' })).toBeNull();
+    expect(document.getElementById('model-speed-test')).toHaveAttribute('hidden');
+    fireEvent.click(screen.getByRole('button', { name: 'Speed test' }));
     expect(screen.getByRole('button', { name: 'Run' })).toBeDisabled();
     fireEvent.click(screen.getByRole('combobox', { name: 'Model to test' }));
     fireEvent.click(screen.getByRole('option', { name: /^A\b/ }));
@@ -145,6 +149,7 @@ describe('ModelsSection', () => {
     vi.spyOn(modelsApi, 'list').mockResolvedValue(mixed);
     renderWithProviders(<ModelsSection />);
     await screen.findByText('openai/gpt-4o');
+    fireEvent.click(screen.getByRole('button', { name: 'Speed test' }));
     fireEvent.click(screen.getByRole('combobox', { name: 'Model to test' }));
     const options = screen.getAllByRole('option').map((o) => o.textContent);
     expect(options.some((t) => t?.startsWith('A'))).toBe(true);
@@ -171,6 +176,22 @@ describe('ModelsSection', () => {
     });
     expect(screen.getByText('openai/gpt-4o')).toBeTruthy();
     expect(screen.queryByText('a')).toBeNull();
+  });
+
+  it("keeps a provider's group where the server lists it (not alphabetical)", async () => {
+    const remote = (id: string, name: string) => ({
+      id: `${name}/m`,
+      status: { value: 'available' },
+      provider: { id, name, kind: 'openai' as const },
+    });
+    vi.spyOn(modelsApi, 'list').mockResolvedValue([
+      remote('p2', 'zeta'),
+      remote('p3', 'alpha'),
+    ] as never);
+    renderWithProviders(<ModelsSection />);
+    await screen.findByText('zeta/m');
+    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    expect(headings.slice(0, 2)).toEqual(['zeta', 'alpha']);
   });
 
   it('groups by provider under typewriter labels, the server first, and the last row opens Providers', async () => {

@@ -51,9 +51,9 @@ export function ProviderList({
           {providers.map((provider) => (
             <Row
               key={provider.id}
-              start={<Icon name={provider.kind === 'llamacpp' ? 'chip' : 'nodes'} size={18} />}
+              start={<Icon name={provider.kind === 'llamacpp' ? 'cpu' : 'cloud'} size={18} />}
               title={provider.name}
-              sub={`${providerKindLabel(provider.kind)} · ${modelsOnSummary(provider.models)}`}
+              sub={`${providerKindLabel(provider.kind)} · ${modelsOnSummary(provider.models, provider.kind === 'llamacpp')}`}
               end={
                 <>
                   <StatusLight

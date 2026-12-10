@@ -41,6 +41,7 @@ describe('ProvidersSection', () => {
     ]);
     setup();
     expect(await screen.findByText('claude')).toBeTruthy();
+    expect(screen.getByText(/Where models come from/)).toBeTruthy();
     expect(screen.getByText('Anthropic · no models yet')).toBeTruthy();
     expect(screen.getByText('OpenAI-compatible · 1 of 2 models on')).toBeTruthy();
     expect(screen.getByText('On')).toBeTruthy();
@@ -69,6 +70,8 @@ describe('ProvidersSection', () => {
     expect(where()).toBe('?settings=providers&provider=p1');
     expect(await screen.findByRole('button', { name: 'Edit provider' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'New provider' })).toBeNull();
+    // The help line is the list's own; a provider's page opens without it.
+    expect(screen.queryByText(/Where models come from/)).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Providers' }));
     await waitFor(() => expect(where()).toBe('?settings=providers'));
     expect(await screen.findByRole('button', { name: 'New provider' })).toBeTruthy();

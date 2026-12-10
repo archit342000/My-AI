@@ -175,7 +175,7 @@ export function ProviderForm({
 
   return (
     <form
-      className="crud-form prov-form"
+      className="prov-form"
       aria-label={initial ? `Edit ${initial.name}` : 'New provider'}
       noValidate
       onSubmit={submit}
@@ -204,7 +204,12 @@ export function ProviderForm({
         <>
           {initial ? (
             <Field label="Kind" hint="Chosen when the provider was added. It cannot be changed.">
-              {(c) => <Input {...c} value={providerKindLabel(initial.kind)} disabled readOnly />}
+              {(c) => (
+                <span className="prov-locked">
+                  <Input {...c} value={providerKindLabel(initial.kind)} disabled readOnly />
+                  <Icon name="lock" size={16} className="prov-locked__icon" aria-hidden="true" />
+                </span>
+              )}
             </Field>
           ) : (
             <Field label="Kind" hint="llama.cpp is set up by the server and is not added here.">
@@ -222,12 +227,12 @@ export function ProviderForm({
             label="Address"
             required
             error={touched ? (errors.address ?? null) : null}
-            hint={addressHint(shownKind)}
+            hint={addressHint(shownKind, initial !== null)}
           >
             {(c) => (
               <Input
                 {...c}
-                mono
+                mono={address !== ''}
                 placeholder={addressPlaceholder(shownKind)}
                 value={address}
                 disabled={guard.moving}

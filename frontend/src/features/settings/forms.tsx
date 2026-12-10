@@ -30,12 +30,27 @@ export function SettingsSection({
   );
 }
 
-/** A small heading inside a section: a typewriter label and the tick rule. */
-export function SubHead({ children, danger = false }: { children: ReactNode; danger?: boolean }) {
+/**
+ * A small heading inside a section: a typewriter label and the tick rule. `end` is a figure or a note at the
+ * right of the same line (then the rule is left out unless asked for); `rule={false}` leaves the rule out.
+ */
+export function SubHead({
+  children,
+  danger = false,
+  end,
+  rule = true,
+}: {
+  children: ReactNode;
+  danger?: boolean;
+  end?: ReactNode;
+  rule?: boolean;
+}) {
+  const ruled = rule && end === undefined;
   return (
-    <div className="block-head set-sub">
+    <div className={ruled ? 'block-head set-sub' : 'block-head set-sub set-sub--plain'}>
       <h3 className={danger ? 'sec set-sub__danger' : 'sec'}>{children}</h3>
-      <TickRule />
+      {ruled ? <TickRule /> : null}
+      {end === undefined ? null : <span className="set-sub__end">{end}</span>}
     </div>
   );
 }
