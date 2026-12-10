@@ -168,6 +168,19 @@ describe('Composer', () => {
     expect(document.activeElement).toBe(textarea());
   });
 
+  it("/new and /temp run the panel's New chat and Temporary chat actions without sending", async () => {
+    const send = vi.spyOn(sendTurnModule, 'sendTurn').mockResolvedValue(true);
+    renderWithProviders(<Composer />);
+    fireEvent.change(textarea(), { target: { value: '/temp' } });
+    fireEvent.keyDown(textarea(), { key: 'Enter' });
+    await waitFor(() => expect(useUiStore.getState().temporaryChatId).not.toBeNull());
+    expect(textarea().value).toBe('');
+    fireEvent.change(textarea(), { target: { value: '/new' } });
+    fireEvent.keyDown(textarea(), { key: 'Enter' });
+    await waitFor(() => expect(useUiStore.getState().temporaryChatId).toBeNull());
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('offline: the box waits for a connection and says nothing is lost; it comes back by itself', () => {
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     renderWithProviders(<Composer />);

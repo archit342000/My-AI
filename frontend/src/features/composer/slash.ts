@@ -9,6 +9,8 @@ export interface SlashCommand {
 
 /** Built-in slash commands, always listed first. */
 export const SLASH_COMMANDS: readonly SlashCommand[] = [
+  { name: '/new', description: 'Start a new chat', kind: 'builtin' },
+  { name: '/temp', description: 'Start a temporary chat', kind: 'builtin' },
   { name: '/help', description: 'Show available commands and skills', kind: 'builtin' },
   { name: '/skills', description: 'Manage custom skills', kind: 'builtin' },
 ];

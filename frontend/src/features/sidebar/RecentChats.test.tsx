@@ -51,13 +51,13 @@ describe('SidebarChats workspace rows', () => {
     expect(screen.getByText('Loose chat').className).toBe('chat-list-item-text');
   });
 
-  it('the move submenu shows each workspace with its own icon', async () => {
+  it('the move dialog shows each workspace with its own icon', async () => {
     mockData();
     renderWithProviders(withMenu);
     fireEvent.contextMenu(await screen.findByText('Loose chat'));
     fireEvent.click(await screen.findByRole('menuitem', { name: /Move to a workspace/ }));
-    const second = await screen.findByRole('menuitem', { name: 'Second' });
-    const first = await screen.findByRole('menuitem', { name: longName });
+    const second = await screen.findByRole('button', { name: 'Second' });
+    const first = await screen.findByRole('button', { name: longName });
     // Each shows its own icon's drawing; an unknown icon name would fall back to the folder.
     expect(second.querySelector('svg')?.innerHTML).toContain(iconPaths('logs')?.slice(0, 20));
     expect(first.querySelector('svg')?.innerHTML).toContain(iconPaths('folder')?.slice(0, 20));

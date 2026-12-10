@@ -29,7 +29,7 @@ export function HelpDialog({
       <p className="help-list__note">
         Type a command in the message box and press Enter; a skill runs with its /name.
       </p>
-      <Rows look="ruled" label="Commands and skills" className="help-list">
+      <Rows look="ruled" label="Commands and skills" className="help-rows">
         {commands.map((c) => (
           <Row
             key={c.name}

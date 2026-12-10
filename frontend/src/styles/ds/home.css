@@ -343,6 +343,22 @@
 }
 
 /* Commands and skills: the one line first, then ruled rows with the command in mono. */
+/* Its own class: the library's .help-list is a gapped list and would pull the rules apart. */
+.help-rows {
+  gap: 0;
+}
+.help-rows > .ui-row + .ui-row {
+  /* The library's .ui-row sets border: 0 after its own rule between ruled rows, so the rules are drawn here. */
+  border-top: 1px solid var(--edge);
+}
+.help-rows .ui-row {
+  min-height: 42px;
+  padding-block: 6px;
+}
+.help-rows .ui-row__title {
+  font-weight: 400;
+  white-space: normal;
+}
 .help-list__command {
   min-width: 96px;
   font-family: var(--mono);
@@ -363,6 +379,6 @@
 }
 :root[data-dim='open'] #chat-input-area .ui-composer .ui-chip {
   background:
-    linear-gradient(var(--accent-soft), var(--accent-soft)), linear-gradient(var(--pop), var(--pop)),
-    var(--bg);
+    linear-gradient(var(--accent-soft), var(--accent-soft)),
+    linear-gradient(var(--pop), var(--pop)), var(--bg);
 }

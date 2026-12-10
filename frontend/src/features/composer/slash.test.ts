@@ -13,13 +13,15 @@ describe('slashCommandsFor', () => {
   it('lists built-ins first, then one entry per skill with a slash prefix', () => {
     const commands = slashCommandsFor([skill('summarize', 'Summarise text'), skill('/review')]);
     expect(commands.map((c) => c.name)).toEqual([
+      '/new',
+      '/temp',
       '/help',
       '/skills',
       '/summarize',
       '/review',
     ]);
-    expect(commands[2]).toMatchObject({ kind: 'skill', description: 'Summarise text' });
-    expect(commands[3]?.description).toBe('Custom skill');
+    expect(commands[4]).toMatchObject({ kind: 'skill', description: 'Summarise text' });
+    expect(commands[5]?.description).toBe('Custom skill');
   });
 
   it('returns only the built-ins while skills are not loaded', () => {
@@ -28,7 +30,7 @@ describe('slashCommandsFor', () => {
 
   it('drops skills with an empty name and duplicate names', () => {
     const commands = slashCommandsFor([skill('  '), skill('help')]);
-    expect(commands.map((c) => c.name)).toEqual(['/help', '/skills']);
+    expect(commands.map((c) => c.name)).toEqual(['/new', '/temp', '/help', '/skills']);
   });
 });
 

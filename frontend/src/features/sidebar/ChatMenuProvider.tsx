@@ -11,8 +11,8 @@ import {
   showToast,
 } from '@archit342000/console-react';
 import { IconPickerDialog } from './IconPickerDialog';
+import { MoveDialog } from './MoveDialog';
 import { useUiStore } from '../../state/ui-store';
-import { workspaceIconName } from '../../lib/workspace-icon';
 import { useChatList, useWorkspaceList } from '../chat/useChatQueries';
 import { stopIfStreaming } from '../chat/send-turn';
 import { ChatMenuCtx, type Target } from './chat-menu-context';
@@ -20,7 +20,7 @@ import { ChatMenuCtx, type Target } from './chat-menu-context';
 /** The least width of the chat menu; the header's button places the menu by it. */
 export const CHAT_MENU_WIDTH = 248;
 
-type Pending = { op: 'rename' | 'delete' | 'icon' | 'move-new'; target: Target } | null;
+type Pending = { op: 'rename' | 'delete' | 'icon' | 'move' | 'move-new'; target: Target } | null;
 
 /**
  * Owns the menu of a chat or a workspace and every dialog it leads to (rename, move, icon, delete).
@@ -39,6 +39,8 @@ export function ChatMenuProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<Pending>(null);
   // The row whose menu was opened: the rename and new-workspace pop-ups attach to it.
   const anchorRef = useRef<HTMLElement | null>(null);
+  const moving =
+    pending?.op === 'move' && pending.target.kind === 'chat' ? pending.target.chat : null;
 
   /**
    * Runs a change and refreshes what shows it, whether it went through or stopped halfway (a new
@@ -62,43 +64,15 @@ export function ChatMenuProvider({ children }: { children: ReactNode }) {
   function menuItems(target: Target): MenuEntry[] {
     if (target.kind === 'chat') {
       const { chat } = target;
-      const destinations: MenuEntry[] = (workspaces.data ?? [])
-        .filter((w) => w.id !== chat.workspace_id)
-        .map((w) => ({
-          id: `move-${w.id}`,
-          type: 'item' as const,
-          label: w.name,
-          icon: workspaceIconName(w.icon),
-          onSelect: () =>
-            void run(
-              () => chatsApi.patch(chat.id, { workspace_id: w.id }),
-              'The chat could not be moved. Try again.',
-              chat.id,
-            ),
-        }));
-      const submenu: MenuEntry[] = [...destinations];
-      if (chat.workspace_id) {
-        if (submenu.length) submenu.push({ type: 'separator', id: 'move-sep' });
-        submenu.push({
-          id: 'move-none',
-          type: 'item',
-          label: 'Remove from workspace',
-          icon: 'close',
-          onSelect: () =>
-            void run(
-              () => chatsApi.patch(chat.id, { workspace_id: null }),
-              'The chat could not be moved. Try again.',
-              chat.id,
-            ),
-        });
-      }
+      // A plain row, as drawn: the choice of workspace is made in a dialog (the phone's sheet has no submenus).
+      const canMove =
+        (workspaces.data ?? []).some((w) => w.id !== chat.workspace_id) ||
+        Boolean(chat.workspace_id);
       const moveToWorkspace: MenuEntry = {
-        type: 'submenu',
         id: 'move',
         label: 'Move to a workspace',
         icon: 'folder',
-        searchable: (workspaces.data ?? []).length > 8,
-        items: submenu,
+        onSelect: () => setPending({ op: 'move', target }),
       };
       // The order of the design's reference: rename, move, a rule, and the destructive one last.
       return [
@@ -108,7 +82,7 @@ export function ChatMenuProvider({ children }: { children: ReactNode }) {
           icon: 'edit',
           onSelect: () => setPending({ op: 'rename', target }),
         },
-        ...(submenu.length ? [moveToWorkspace] : []),
+        ...(canMove ? [moveToWorkspace] : []),
         {
           id: 'move-new',
           label: 'Move to a new workspace',
@@ -258,6 +232,22 @@ export function ChatMenuProvider({ children }: { children: ReactNode }) {
               t.chat.id,
             );
           }
+        }}
+      />
+      <MoveDialog
+        open={pending?.op === 'move'}
+        workspaces={(workspaces.data ?? []).filter((w) => w.id !== moving?.workspace_id)}
+        inWorkspace={Boolean(moving?.workspace_id)}
+        onCancel={() => setPending(null)}
+        onPick={(workspaceId) => {
+          const t = pending?.target;
+          setPending(null);
+          if (t?.kind === 'chat')
+            void run(
+              () => chatsApi.patch(t.chat.id, { workspace_id: workspaceId }),
+              'The chat could not be moved. Try again.',
+              t.chat.id,
+            );
         }}
       />
       <IconPickerDialog

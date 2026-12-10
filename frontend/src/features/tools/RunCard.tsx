@@ -34,6 +34,12 @@ function RunTime({ value }: { value: string }) {
   );
 }
 
+/** A first line that is a comment names the run ("// login.spec.ts"): the name without its marker, or null. */
+function runName(firstLine: string): string | null {
+  const m = /^(?:\/\/+|#+|--|\/\*+|\*)\s*(.+?)\s*(?:\*\/)?$/.exec(firstLine.trim());
+  return m?.[1] ?? null;
+}
+
 /**
  * One code run as a flat card (rule book 14.7): what was run, a light and a word for how it ended, and
  * what it printed, all in view. The code itself is one press away when it is more than a line.
@@ -42,10 +48,13 @@ export function RunCard({ run }: { run: CodeRun }) {
   const { label, tone } = outcome(run);
   const lines = run.code.split('\n').filter((line) => line.trim());
   const firstLine = lines[0] ?? '';
+  const name = runName(firstLine);
   return (
     <article className="code-run">
       <div className="code-run__head">
-        <span className="code-run__line">{firstLine.trim()}</span>
+        <span className={name ? 'code-run__line code-run__line--name' : 'code-run__line'}>
+          {name ?? firstLine.trim()}
+        </span>
         <StatusLight label={label} tone={tone} />
       </div>
       <div className="code-run__metas">

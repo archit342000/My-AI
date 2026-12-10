@@ -16,8 +16,10 @@ import {
   MessageBox,
   Notice,
   Popover,
+  PHONE_QUERY,
   rovingTarget,
   showToast,
+  useMediaQuery,
 } from '@archit342000/console-react';
 import { deleteFile, uploadFile } from '../../api/files';
 import { useAttachmentStore } from '../../state/attachment-store';
@@ -25,6 +27,8 @@ import type { UploadedFile } from '../../api/completions';
 import { useSettingsStore } from '../../state/settings-store';
 import { queryKeys } from '../../api/chats';
 import { useUiStore } from '../../state/ui-store';
+import { discardTemporaryChat, startTemporaryChat } from '../chat/temporary-chat';
+import { discardNewChatDraft } from './draft-cleanup';
 import { useStreamStore } from '../../state/stream-store';
 import { sendTurn, stopTurn } from '../chat/send-turn';
 import { rippleSphere } from '@archit342000/console-sphere';
@@ -208,6 +212,7 @@ export function Composer() {
     }
   }, [lists, refreshChatList]);
 
+  const phone = useMediaQuery(PHONE_QUERY);
   const commands = useMemo(() => slashCommandsFor(skills.data), [skills.data]);
   const slashMatches = matchSlashCommands(commands, text);
   const slashOpen = slashMatches.length > 0 && dismissedFor !== text;
@@ -286,6 +291,23 @@ export function Composer() {
     if (content === '/skills') {
       setText('');
       openSettings('skills');
+      return;
+    }
+    // The same two actions as the panel's New chat and Temporary chat rows.
+    if (content === '/new') {
+      setText('');
+      void discardTemporaryChat(queryClient);
+      void discardNewChatDraft(queryClient);
+      useUiStore.getState().setNewChatWorkspaceId(null);
+      navigate('/');
+      return;
+    }
+    if (content === '/temp') {
+      setText('');
+      // Leaves any temporary chat that is open first, so the one started is a fresh one.
+      if (useUiStore.getState().temporaryChatId) await discardTemporaryChat(queryClient);
+      navigate('/');
+      startTemporaryChat();
       return;
     }
     if (content === '/help') {
@@ -383,8 +405,10 @@ export function Composer() {
       ) : null}
       {!online ? (
         <Notice tone="warn" className="offline-notice">
-          <b>No connection.</b> Everything here is saved; sending is paused until you are back
-          online.
+          <b>No connection.</b>{' '}
+          {phone
+            ? 'Sending is paused until you are back online.'
+            : 'Everything here is saved; sending is paused until you are back online.'}
         </Notice>
       ) : null}
       <HelpDialog
@@ -480,7 +504,8 @@ export function Composer() {
                 <Icon name="attach" size={19} />
               </button>
               <ToolsMenu onOpenHelp={() => setHelpOpen(true)} />
-              <ActiveTools />
+              {/* The chips step aside while a command list or a question is open, as drawn. */}
+              {slashOpen || request ? null : <ActiveTools />}
               {attachments.map((a) => (
                 <AttachmentChip
                   key={a.key}

@@ -134,7 +134,7 @@ describe('the chat menu from the header and from the list', () => {
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     fireEvent.click(screen.getByRole('button', { name: 'More for this chat' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /Move to a workspace/ }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Work' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Work' }));
     await vi.waitFor(() => expect(patch).toHaveBeenCalledWith('c1', { workspace_id: 'w1' }));
     await vi.waitFor(() =>
       expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.chat('c1') }),

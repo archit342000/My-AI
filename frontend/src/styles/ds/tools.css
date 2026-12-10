@@ -102,6 +102,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.code-run__line--name {
+  /* A run's name, as drawn: in the interface's own face; only a bare line of code stays in mono. */
+  font-family: inherit;
+  font-size: var(--text-body, 15px);
+}
 .code-run__head > :last-child {
   flex: none;
 }
@@ -320,9 +325,6 @@
   .portal-screen {
     flex: none;
     aspect-ratio: 16 / 11;
-  }
-  .code-run__line {
-    display: none;
   }
   .code-run__language {
     flex: 1;

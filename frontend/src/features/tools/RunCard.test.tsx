@@ -70,7 +70,8 @@ describe('RunCard outcome', () => {
     const { container } = render(
       <RunCard run={run({ code: '\n# sum\nprint(1)', execution_time_ms: 2500 })} />,
     );
-    expect(container.querySelector('.code-run__line')?.textContent).toBe('# sum');
+    expect(container.querySelector('.code-run__line')?.textContent).toBe('sum');
+    expect(container.querySelector('.code-run__line--name')).toBeTruthy();
     expect(container.querySelector('.code-run__head')).toHaveTextContent('Passed');
     expect(screen.getByText('2.5 s')).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Output' })).toBeTruthy();

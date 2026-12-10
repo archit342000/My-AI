@@ -71,10 +71,11 @@ export function RootLayout() {
   }, [dialogOpen]);
   const sidebarCollapsed = useUiStore((s) => s.sidebarCollapsed);
   const temporaryChatId = useUiStore((s) => s.temporaryChatId);
-  // On the greeting the status light stands above the words; everywhere else it is in the header (a phone's
-  // chat top bar has none: the thought box and the message box say what is going on).
-  const onGreeting = path === '/' && temporaryChatId === null;
-  const lightInHeader = !onGreeting && !(phone && path.startsWith('/chat/'));
+  // On the greeting the status light stands above the words. In the header it shows only where the drawings
+  // have it: a chat and a temporary chat on the computer. A phone's top bar has none (the thought box and
+  // the message box say what is going on), nor do the workspace, logs, file and dead-end screens.
+  const onChat = path.startsWith('/chat/') || (path === '/' && temporaryChatId !== null);
+  const lightInHeader = onChat && !phone;
   const sessionExpired = useUserStore((s) => s.sessionExpired);
   // The phone's drawer gives focus back to what opened it, but that is this menu button, which is
   // hidden while the drawer is open. So once the drawer has closed, focus goes to the button,

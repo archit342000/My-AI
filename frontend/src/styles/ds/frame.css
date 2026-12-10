@@ -106,6 +106,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.sidebar-text.side-state {
+  /* A sentence of help, not a name: it wraps instead of being cut at the edge. */
+  white-space: normal;
+}
 .sidebar-actions {
   display: flex;
   flex: none;
