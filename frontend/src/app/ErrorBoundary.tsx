@@ -1,6 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { Button } from '@archit342000/console-react';
-import { DeadEnd } from '../components/background/DeadEnd';
+import { Button, DeadEnd, Sphere } from '@archit342000/console-react';
 
 interface Props {
   children: ReactNode;
@@ -13,26 +12,31 @@ interface State {
 export function BrokeScreen({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const details =
     error instanceof Error ? `${error.name}: ${error.message}` : error ? String(error) : undefined;
+  // This screen stands in for the layout, which holds the sphere: it draws its own, first, so that
+  // its strength watcher exists before the dead end says "open".
   return (
-    <DeadEnd
-      drawing="broke"
-      title="Something broke on our side."
-      details={details}
-      actions={
-        <>
-          {onRetry ? (
-            <Button variant="primary" onClick={onRetry}>
-              Try again
+    <>
+      <Sphere />
+      <DeadEnd
+        drawing="broke"
+        title="Something broke on our side."
+        details={details}
+        actions={
+          <>
+            {onRetry ? (
+              <Button variant="primary" onClick={onRetry}>
+                Try again
+              </Button>
+            ) : null}
+            <Button variant="secondary" onClick={() => window.location.assign('/')}>
+              Go to Home
             </Button>
-          ) : null}
-          <Button variant="secondary" onClick={() => window.location.assign('/')}>
-            Go to Home
-          </Button>
-        </>
-      }
-    >
-      Nothing you did. Your work up to the last save is safe.
-    </DeadEnd>
+          </>
+        }
+      >
+        Nothing you did. Your work up to the last save is safe.
+      </DeadEnd>
+    </>
   );
 }
 

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { setSphereBusy } from '../lib/sphere-signal';
+import { setSphereBusy } from '@archit342000/console-sphere';
 import type { LiveTurn } from '../features/chat/stream-reducer';
 import type { UploadedFile } from '../api/completions';
 

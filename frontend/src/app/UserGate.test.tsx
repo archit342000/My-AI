@@ -33,7 +33,10 @@ describe('UserGate', () => {
     useUserStore.setState({ user: null, sessionExpired: false });
     resetUserStorage();
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.documentElement.removeAttribute('data-dim');
+  });
 
   it('shows a loading state, then the app with the user recorded', async () => {
     mockMe(() => json({ id: 'u1', email: 'u1@x.io', role: 'user' }));
@@ -72,6 +75,17 @@ describe('UserGate', () => {
     renderGate();
     await screen.findByTestId('app');
     expect(useSettingsStore.getState().model).toBe('model-of-admin');
+  });
+
+  it('the session-ended screen draws the sphere at open strength', async () => {
+    // The page starts as a reading screen (index.html); the dead end says it is open.
+    document.documentElement.dataset.dim = 'read';
+    mockMe(() => json({ error: 'Unauthorized' }, 401));
+    const { container } = renderGate();
+    expect(await screen.findByText('Your session has ended.')).toBeInTheDocument();
+    const dots = container.querySelector('.sphere__dots') as HTMLElement;
+    // jsdom loads no style sheet, so the library's own fallbacks apply: open 1, reading 0.5.
+    await waitFor(() => expect(dots.style.getPropertyValue('--sphere-strength')).toBe('1'));
   });
 
   it('shows the session-expired message after a single request on a 401', async () => {

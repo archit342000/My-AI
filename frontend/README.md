@@ -20,10 +20,10 @@ React 19 + TypeScript + Vite single-page app. Replaces the legacy UI in `static/
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/api/`        | Typed fetch client (`client.ts`), SSE reader (`sse.ts`), chat/workspace calls (`chats.ts`), server types                                                               |
 | `src/app/`        | `UserGate` (loads `/api/me` first), router, root layout, sidebar                                                                                                       |
-| `src/components/` | `icons/`, `markdown/`, `background/` (the app's sphere and, until MA-142, its `DeadEnd`); the controls come from `@archit342000/console-react` |
+| `src/components/` | `icons/`, `markdown/`; the controls, `DeadEnd` and the dot sphere come from `@archit342000/console-react` |
 | `src/features/`   | Feature folders: `chat/`, `composer/`, `sidebar/`, `artifacts/`, `workspace/`, `settings/`, `tools/`, `logs/`, `home/`, `dev/` (dev-only primitives page at `/dev/ui`) |
 | `public/`         | Files copied as-is to the `dist/` root (`theme-init.js`, loaded from `index.html` before the app)                                                                      |
-| `src/lib/`        | Pure logic with unit tests: markdown pipeline, chat model, scroll, particles, theme                                                                                    |
+| `src/lib/`        | Pure logic with unit tests: markdown pipeline, chat model, scroll, theme                                                                                    |
 | `src/state/`      | Zustand stores (UI state, current user `user-store.ts`)                                                                                                                |
 | `src/styles/`     | `fonts.css` and `ds/` (the app's own sheets, one per area); values and the controls' styles come from the packages |
 
@@ -36,6 +36,6 @@ React 19 + TypeScript + Vite single-page app. Replaces the legacy UI in `static/
 
 ## Design system packages
 
-Values (`@archit342000/console-tokens`), the controls and the layer helpers (`@archit342000/console-react`) and the sphere (`@archit342000/console-sphere`) are the Console at Rest packages, installed from the tarballs in `vendor/` (`vendor/README.md` names the design repository commit they were packed from). `main.tsx` loads `tokens.css` and then `styles.css`; `<html>` carries `console-app`. Never edit them and never keep a copy of a piece or helper they export: two copies are two layer stacks.
+Values (`@archit342000/console-tokens`), the controls and the layer helpers (`@archit342000/console-react`) and the sphere (`@archit342000/console-sphere`) are the Console at Rest packages, installed from the tarballs in `vendor/` (`vendor/README.md` names the design repository commit they were packed from). `main.tsx` loads `tokens.css` and then `styles.css`; `<html>` carries `console-app` and `data-dim="read"` (how the sphere is told about screens: `docs/frontend.md`, Sphere). Never edit them and never keep a copy of a piece or helper they export: two copies are two layer stacks.
 
 To take a new version: in the design repository run `npm install` and `npm run build`, then `npm pack -w @archit342000/console-tokens -w @archit342000/console-sphere -w @archit342000/console-react`; replace the three tarballs in `vendor/`; run one `npm install --save file:vendor/<tokens>.tgz file:vendor/<sphere>.tgz file:vendor/<react>.tgz` for all three (they depend on each other by exact version); run `npm run typecheck`, `npm run lint`, `npm test` and `npm run e2e`. The Docker build copies `vendor/` before `npm ci`.

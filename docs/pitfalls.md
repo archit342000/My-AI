@@ -70,6 +70,9 @@ workflow issue. Keep each entry to the core lesson.
 
 - **Docker cannot allowlist egress by host.** `internal: true` removes the route out and separate bridges isolate networks, but there is no per-destination policy. Give the sandbox egress only through a proxy with fixed upstreams (`pkg-proxy`), never by attaching the runtime to a non-internal network. In nginx, `proxy_set_header` is inherited only by locations that set none of their own: repeat the shared headers.
 
+- **The sphere measures words once, where they stand.** The library's `OnSphere` measures its words when it mounts and measures again only when its own element changes size or text, or the fonts load; it does not notice words that move inside an element that keeps its size. So a block that moves (centred in an area that changes height, a header that slides with the panel) must be the whole area itself, and an entrance animation on it must not move (a fade, not a rise). Without this, dots show through the words until the next reload. `e2e/design-system.spec.ts` counts lit pixels inside every bare box and fails on this.
+- **A `Sphere` must be mounted before the dead end that sets "open".** The strength hook reads `data-dim` once at render and then watches it from an effect; siblings' effects run in tree order. A `Sphere` placed after a `DeadEnd` misses the `open` and stays at reading strength. jsdom has no canvas: `src/test/setup.ts` gives every canvas a null context, so the sphere stays still in unit tests.
+
 ## Known defects (not yet fixed)
 
 - `backend/tools/agents/research_agent/agent.py` uses undefined names (`MANAGE_TASK_LIST_TOOL`, `READ_FS_FILE_TOOL`,

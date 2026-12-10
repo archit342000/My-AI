@@ -3,6 +3,7 @@ import {
   IconButton,
   isPhoneWidth,
   pushModal,
+  Sphere,
   TickRule,
   ToastViewport,
   trapFocus,
@@ -10,7 +11,6 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { discardTemporaryChat, shouldDiscardTemporaryChat } from '../features/chat/temporary-chat';
 import { Outlet, useLocation } from 'react-router';
-import { AmbientBackground } from '../components/background/AmbientBackground';
 import { usePlatformClass } from '../hooks/usePlatformClass';
 import { useThemeSync } from '../hooks/useThemeSync';
 import { useModalStore } from '../state/modal-store';
@@ -20,6 +20,7 @@ import { discardNewChatDraft } from '../features/composer/draft-cleanup';
 import { useDraftCleanup } from '../features/composer/useDraftCleanup';
 import { FilesButton } from './FilesButton';
 import { HeaderStatus } from './HeaderStatus';
+import { OnOpenSphere } from './OnOpenSphere';
 import { PageTitleSlot } from './page-header-context';
 import { Sidebar } from './Sidebar';
 import { DialogHost } from '../features/settings/DialogHost';
@@ -95,7 +96,7 @@ export function RootLayout() {
           </button>
         </div>
       ) : null}
-      <AmbientBackground />
+      <Sphere />
       <div id="app-root">
         {sidebarCollapsed ? null : (
           <button
@@ -108,20 +109,22 @@ export function RootLayout() {
         <Sidebar />
         <main>
           <header className="main-head">
-            <IconButton
-              className="mobile-topbar"
-              icon="menu"
-              label={sidebarCollapsed ? 'Open the panel' : 'Close the panel'}
-              tooltip={false}
-              aria-expanded={!sidebarCollapsed}
-              hidden={!sidebarCollapsed}
-              onClick={() => useUiStore.getState().toggleSidebar()}
-            />
-            <div className="main-title" ref={setTitleSlot} />
-            <div className="main-head__right">
-              <HeaderStatus onSphere={path === '/'} />
-              <FilesButton />
-            </div>
+            <OnOpenSphere className="main-head__row">
+              <IconButton
+                className="mobile-topbar"
+                icon="menu"
+                label={sidebarCollapsed ? 'Open the panel' : 'Close the panel'}
+                tooltip={false}
+                aria-expanded={!sidebarCollapsed}
+                hidden={!sidebarCollapsed}
+                onClick={() => useUiStore.getState().toggleSidebar()}
+              />
+              <div className="main-title" ref={setTitleSlot} />
+              <div className="main-head__right">
+                <HeaderStatus />
+                <FilesButton />
+              </div>
+            </OnOpenSphere>
           </header>
           <TickRule className="main-rule" />
           <TemporaryNote />

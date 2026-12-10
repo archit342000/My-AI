@@ -20,6 +20,9 @@ if (!window.matchMedia) {
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
 }
+// jsdom draws no canvas: the library's sphere gets no context and stays still, without a complaint in the log.
+HTMLCanvasElement.prototype.getContext = (() =>
+  null) as unknown as typeof HTMLCanvasElement.prototype.getContext;
 if (!Element.prototype.scrollTo) {
   Element.prototype.scrollTo = (() => undefined) as unknown as typeof Element.prototype.scrollTo;
 }

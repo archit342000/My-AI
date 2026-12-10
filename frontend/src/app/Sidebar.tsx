@@ -13,7 +13,7 @@ import {
   Tooltip,
 } from '@archit342000/console-react';
 import { Icon } from '../components/icons/Icon';
-import { rippleSphere } from '../lib/sphere-signal';
+import { rippleSphere } from '@archit342000/console-sphere';
 import { useSidebarResize } from './useSidebarResize';
 import { useUiStore } from '../state/ui-store';
 import { SidebarChats } from '../features/sidebar/RecentChats';
