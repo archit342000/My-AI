@@ -21,7 +21,6 @@
 }
 @keyframes set-in {
   from {
-    opacity: 0;
     scale: 0.99;
   }
 }
@@ -64,7 +63,7 @@
   min-height: 0;
 }
 
-/* The list of parts: a column beside the settings, a row of tabs on a phone. */
+/* The list of parts: a column beside the settings (a computer). A phone has a list screen instead. */
 .set-nav {
   display: flex;
   flex: none;
@@ -150,9 +149,12 @@
 .set-sub__danger {
   color: var(--bad);
 }
-.set-foot,
+.set-help,
 .set-about {
   margin: 0;
+}
+.set-help {
+  padding-bottom: var(--space-3);
 }
 .set-about {
   padding-top: var(--space-4);
@@ -160,14 +162,16 @@
 
 /* ── One setting ── */
 
+.set-group {
+  margin: 0 0 var(--space-2);
+}
 .set-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
   min-height: 64px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--edge);
+  padding: 10px 14px;
 }
 .set-row__text {
   flex: 1;
@@ -201,11 +205,6 @@
 .set-row > .ui-button {
   flex: none;
 }
-/* A number that may be left empty ("model default"). */
-.set-num {
-  width: 9.5rem;
-  text-align: left;
-}
 
 /* ── Lists you can add to: personas, skills, memory, models ── */
 
@@ -215,18 +214,36 @@
   align-items: flex-start;
   gap: var(--space-3);
 }
-.crud-toolbar {
+.crud-head {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
   width: 100%;
 }
-.crud-toolbar > .ui-input {
-  flex: 1 1 12rem;
+.crud-toolbar {
+  display: flex;
+  flex: 1 1 20rem;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+/* In the 40rem column the search box, the two choices and New share one line; a phone wraps them. */
+.crud-toolbar > .ui-searchbox {
+  flex: 1 1 8rem;
+  min-width: 0;
 }
 .crud-toolbar > .ui-select {
-  flex: 0 1 11rem;
+  flex: 0 1 9rem;
+  min-width: 0;
 }
+.crud-new {
+  margin-left: auto;
+}
+.crud-rows {
+  width: 100%;
+}
+/* The plain list of rows that Models and Signed-in devices still draw. */
 .crud-list {
   display: flex;
   flex-direction: column;
@@ -254,7 +271,6 @@
   gap: 4px 10px;
   font-weight: 500;
 }
-/* A long entry (a memory is a whole sentence) wraps onto up to three lines, then is cut; it never pushes the row wider. */
 .crud-title > .ui-tooltip-anchor {
   min-width: 0;
   max-width: 100%;
@@ -281,6 +297,23 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A long entry (a memory is a whole sentence) wraps onto up to three lines, then is cut; it never pushes the row wider. */
+.crud-clamp {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+.crud-clamp.font-mono {
+  font-size: 13.5px;
+}
+.crud-rows .ui-row__end {
+  align-self: center;
+}
 .crud-none {
   margin: 0;
   padding: 14px 0;
@@ -303,9 +336,13 @@
 }
 .crud-form__foot {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
   padding-top: var(--space-2);
+}
+.crud-form__delete {
+  margin-right: auto;
 }
 .crud-flags {
   display: flex;
@@ -475,18 +512,6 @@
 
 /* ── Speed test ── */
 
-.speed-pick {
-  display: flex;
-  gap: var(--space-2);
-  min-width: 0;
-}
-.speed-pick > .ui-select {
-  flex: 1;
-  min-width: 0;
-}
-.speed-pick > .ui-button {
-  flex: none;
-}
 .speed-panel {
   display: flex;
   flex-direction: column;
@@ -509,55 +534,35 @@
   padding-left: 18px;
   color: var(--warn);
 }
-.speed-chart {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-  padding: var(--space-3) var(--space-3) 6px;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-ctl);
-  background: color-mix(in srgb, var(--glass-strong) 70%, transparent);
+.speed-action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
 }
-.speed-chart__axis {
-  stroke: var(--edge-strong);
-  stroke-width: 1;
+.speed-action__bar {
+  flex: 1;
 }
-.speed-chart__line {
-  stroke: var(--accent);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.speed-action__percent {
+  flex: none;
+  min-width: 3ch;
+  text-align: right;
 }
-.speed-chart__dot {
-  fill: var(--accent);
-}
-.speed-chart__label {
-  fill: var(--muted);
-  font-family: var(--mono);
-  font-size: 10px;
-}
-.speed-chart__label--end {
-  text-anchor: end;
-}
-.facts {
+.speed-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: var(--space-4) 28px;
-  margin: 0;
-  padding: var(--space-3) 0;
-  border-top: 1px solid var(--edge);
-  border-bottom: 1px solid var(--edge);
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-3);
 }
-.facts > div {
+/* A sampling value that may be left to the model: its slider, and the way back to the model's own. */
+.set-optional {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
 }
-.facts dd {
-  margin: 0;
-  font-weight: 500;
+.set-optional > .ui-slider {
+  width: 100%;
 }
 
 /* ── A narrow settings column (tablet with the side panel open): a wide control goes under its name ── */
@@ -567,7 +572,7 @@
 }
 @container set-content (max-width: 520px) {
   /* The filters of a list share one row under the search box. */
-  .crud-toolbar > .ui-input {
+  .crud-toolbar > .ui-searchbox {
     flex-basis: 100%;
   }
   .crud-toolbar > .ui-select {
@@ -595,7 +600,7 @@
   }
 }
 
-/* ── Phone: tabs across the top; a wide control goes under its name, full width ── */
+/* ── Phone: a list of the parts, then one part at a time; a wide control goes under its name, full width ── */
 
 @media (max-width: 599px) {
   .setpage {
@@ -611,36 +616,16 @@
   .set-saved .dat {
     display: none;
   }
-  .set-body {
-    flex-direction: column;
-  }
-  .set-nav {
-    flex-direction: row;
-    gap: 6px;
-    width: auto;
-    margin-left: 0;
-    overflow-x: auto;
-    padding: var(--space-3) var(--pad) var(--space-1);
-    scrollbar-width: none;
-  }
-  .set-nav::-webkit-scrollbar {
-    display: none;
-  }
-  .set-nav__item {
-    padding: 0 14px;
-    border: 1px solid var(--edge);
-  }
-  .set-nav__item > svg {
-    display: none;
-  }
-  .set-nav__item[aria-current='true'] {
-    border-color: transparent;
-    background: var(--accent-soft);
-    color: var(--accent-text);
-  }
   .set-content {
     padding: var(--space-3) var(--pad) max(56px, env(safe-area-inset-bottom));
     scrollbar-width: none;
+  }
+  /* The list of parts runs edge to edge, its rows carrying their own padding. */
+  .set-list {
+    padding-inline: 0;
+  }
+  .set-list > .set-help {
+    padding-inline: var(--pad);
   }
   .set-row {
     gap: var(--space-3);
@@ -665,6 +650,16 @@
   .field-grid--two {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+/* A part on a phone: the top bar carries its name, so the heading stays for assistive tech only. */
+.set-part .set-section__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 @media (prefers-reduced-motion: reduce) {
   .setpage,

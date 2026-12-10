@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { useToastStore } from '@archit342000/console-react';
+import { renderWithDataRouter } from '../../test/render';
 import { CrudList, type FormFooter } from './CrudList';
+import { LeaveGuardProvider } from './LeaveGuardProvider';
 
 type Item = { id: string; name: string };
 const items: Item[] = [
@@ -10,9 +12,10 @@ const items: Item[] = [
   { id: '2', name: 'Beta' },
 ];
 
-function setup(overrides: Partial<Parameters<typeof CrudList<Item>>[0]> = {}) {
-  const props = {
+function props(overrides: Partial<Parameters<typeof CrudList<Item>>[0]> = {}) {
+  return {
     noun: 'thing',
+    label: 'Things',
     items,
     describe: (i: Item) => ({ id: i.id, title: i.name, subtitle: `id ${i.id}` }),
     renderForm: (initial: Item | null, onDone: () => void) => (
@@ -25,18 +28,35 @@ function setup(overrides: Partial<Parameters<typeof CrudList<Item>>[0]> = {}) {
     emptyText: 'Nothing here',
     ...overrides,
   };
-  render(<CrudList<Item> {...props} />);
-  return props;
 }
+function setup(overrides: Partial<Parameters<typeof CrudList<Item>>[0]> = {}) {
+  const p = props(overrides);
+  render(<CrudList<Item> {...p} />);
+  return p;
+}
+const row = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}\\b`) });
 const confirmDelete = () =>
   fireEvent.click(
     within(screen.getByRole('dialog', { name: 'Delete this thing?' })).getByRole('button', {
       name: 'Delete thing',
     }),
   );
+const toasts = () => useToastStore.getState().toasts.map((t) => t.message);
+
+/** A form with one box; typing in it makes the form hold changes. */
+function TypingForm({ footer }: { footer: FormFooter }) {
+  const [text, setText] = useState('');
+  const { setDirty } = footer;
+  useEffect(() => setDirty(text !== ''), [text, setDirty]);
+  return (
+    <form id={footer.formId}>
+      <input aria-label="name" value={text} onChange={(e) => setText(e.target.value)} />
+    </form>
+  );
+}
 
 describe('CrudList', () => {
-  it('lists items with subtitles, a tag and a typewriter title when asked', () => {
+  it('lists items in a boxed list with subtitles, a tag and a typewriter title when asked', () => {
     setup({
       describe: (i) => ({
         id: i.id,
@@ -46,6 +66,7 @@ describe('CrudList', () => {
         mono: true,
       }),
     });
+    expect(screen.getByRole('list', { name: 'Things' })).toBeTruthy();
     expect(screen.getByText('Alpha').className).toContain('font-mono');
     expect(screen.getByText('id 2')).toBeTruthy();
     expect(screen.getAllByText('style')).toHaveLength(2);
@@ -60,14 +81,7 @@ describe('CrudList', () => {
 
   it('shows the empty text when there are no items, and says so while loading instead', () => {
     const { unmount } = render(
-      <CrudList<Item>
-        noun="thing"
-        items={[]}
-        describe={(i) => ({ id: i.id, title: i.name })}
-        renderForm={() => null}
-        onDelete={async () => undefined}
-        emptyText="Nothing here"
-      />,
+      <CrudList<Item> {...props({ items: [], renderForm: () => null })} />,
     );
     expect(screen.getByText('Nothing here')).toBeTruthy();
     unmount();
@@ -81,35 +95,42 @@ describe('CrudList', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New thing' }));
     expect(screen.getByRole('group', { name: 'New thing' })).toHaveTextContent('form:new');
     expect(screen.getByText('Alpha')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'New thing' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'done' }));
     expect(screen.queryByRole('group', { name: 'New thing' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'New thing' })).toBeTruthy();
   });
 
-  it('the form ends with Cancel then Save, and Cancel closes it', () => {
+  it('a row opens its form when pressed, and carries no pencil and no bin', () => {
+    setup();
+    expect(screen.queryByRole('button', { name: /^Edit / })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Delete / })).toBeNull();
+    fireEvent.click(row('Beta'));
+    expect(screen.getByRole('group', { name: 'Edit thing' })).toHaveTextContent('form:Beta');
+    expect(row('Beta')).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('the form foot has Delete apart on the left (editing only), then Cancel, then Save last', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'New thing' }));
-    const form = screen.getByRole('group', { name: 'New thing' });
-    const foot = form.querySelector('.crud-form__foot') as HTMLElement;
-    expect(Array.from(foot.querySelectorAll('button')).map((b) => b.textContent)).toEqual([
-      'Cancel',
-      'Save',
-    ]);
-    fireEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+    const foot = () =>
+      Array.from(
+        (screen.getByRole('group') as HTMLElement).querySelectorAll('.crud-form__foot button'),
+      ).map((b) => b.textContent);
+    expect(foot()).toEqual(['Cancel', 'Save']);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('group')).toBeNull();
+    fireEvent.click(row('Alpha'));
+    expect(foot()).toEqual(['Delete', 'Cancel', 'Save']);
   });
 
-  it('Edit opens the form with that item, and editing another starts its form afresh', () => {
+  it('pressing another row starts its form afresh', () => {
     function Form({ initial }: { initial: Item | null }) {
       const [text, setText] = useState(initial?.name ?? '');
       return <input aria-label="name" value={text} onChange={(e) => setText(e.target.value)} />;
     }
     setup({ renderForm: (initial) => <Form initial={initial} /> });
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Beta' }));
-    expect(screen.getByRole('group', { name: 'Edit thing' })).toBeTruthy();
+    fireEvent.click(row('Beta'));
     fireEvent.change(screen.getByLabelText('name'), { target: { value: 'typed' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Alpha' }));
+    fireEvent.click(row('Alpha'));
     expect((screen.getByLabelText('name') as HTMLInputElement).value).toBe('Alpha');
   });
 
@@ -153,43 +174,261 @@ describe('CrudList', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it('Delete confirms first, naming the item, and then calls onDelete with it', async () => {
-    const props = setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Alpha' }));
+  it('Delete in the form asks first, naming the item, then calls onDelete and closes the form', async () => {
+    const p = setup();
+    fireEvent.click(row('Alpha'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(screen.getByText('"Alpha" will be removed. This cannot be undone.')).toBeTruthy();
-    expect(props.onDelete).not.toHaveBeenCalled();
+    expect(p.onDelete).not.toHaveBeenCalled();
     confirmDelete();
-    await waitFor(() => expect(props.onDelete).toHaveBeenCalledWith(items[0]));
+    await waitFor(() => expect(p.onDelete).toHaveBeenCalledWith(items[0]));
+    expect(screen.queryByRole('group', { name: 'Edit thing' })).toBeNull();
   });
 
-  it('cancelling delete keeps the item', () => {
-    const props = setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Alpha' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(props.onDelete).not.toHaveBeenCalled();
-    expect(screen.getByText('Alpha')).toBeTruthy();
+  it('cancelling delete keeps the item and its form', () => {
+    const p = setup();
+    fireEvent.click(row('Alpha'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Delete this thing?' })).getByRole('button', {
+        name: 'Cancel',
+      }),
+    );
+    expect(p.onDelete).not.toHaveBeenCalled();
+    expect(screen.getByRole('group', { name: 'Edit thing' })).toBeTruthy();
   });
 
-  it('deleting the item that is open in the form closes the form', async () => {
-    setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Alpha' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Alpha' }));
-    confirmDelete();
-    await waitFor(() => expect(screen.queryByRole('group', { name: 'Edit thing' })).toBeNull());
-  });
-
-  it('a delete that fails says why', async () => {
+  it('a delete that fails says what happened and what to do', async () => {
     useToastStore.setState({ toasts: [] });
-    const props = setup({
+    const p = setup({
       onDelete: vi.fn(async () => {
         throw new Error('server 500');
       }),
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Alpha' }));
+    fireEvent.click(row('Alpha'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     confirmDelete();
-    await waitFor(() => expect(props.onDelete).toHaveBeenCalled());
+    await waitFor(() => expect(p.onDelete).toHaveBeenCalled());
+    await waitFor(() => expect(toasts()).toContain('The thing could not be deleted. Try again.'));
+  });
+
+  it('while a delete is on its way the form cannot be deleted or saved again', async () => {
+    let finish: () => void = () => undefined;
+    setup({
+      onDelete: vi.fn(
+        () => new Promise<undefined>((resolve) => (finish = () => resolve(undefined))),
+      ),
+    });
+    fireEvent.click(row('Alpha'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    confirmDelete();
     await waitFor(() =>
-      expect(useToastStore.getState().toasts.some((t) => t.message === 'server 500')).toBe(true),
+      expect((screen.getByRole('button', { name: 'Delete' }) as HTMLButtonElement).disabled).toBe(
+        true,
+      ),
     );
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    finish();
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Edit thing' })).toBeNull());
+  });
+
+  it('a delete the server refuses keeps the form and what was typed in it', async () => {
+    useToastStore.setState({ toasts: [] });
+    setup({
+      onDelete: vi.fn(async () => {
+        throw new Error('refused');
+      }),
+      renderForm: (_i, _onDone, footer) => <TypingForm footer={footer} />,
+    });
+    fireEvent.click(row('Alpha'));
+    fireEvent.change(screen.getByLabelText('name'), { target: { value: 'unsaved words' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    confirmDelete();
+    await waitFor(() => expect(toasts()).toContain('The thing could not be deleted. Try again.'));
+    expect((screen.getByLabelText('name') as HTMLInputElement).value).toBe('unsaved words');
+  });
+
+  it('a save that ends late closes only its own form, not the one opened meanwhile', () => {
+    const done: Record<string, () => void> = {};
+    setup({
+      renderForm: (initial, onDone) => {
+        if (initial) done[initial.name] = onDone;
+        return <span>form:{initial?.name ?? 'new'}</span>;
+      },
+    });
+    fireEvent.click(row('Alpha'));
+    fireEvent.click(row('Beta'));
+    act(() => done.Alpha?.());
+    expect(screen.getByRole('group', { name: 'Edit thing' })).toHaveTextContent('form:Beta');
+    act(() => done.Beta?.());
+    expect(screen.queryByRole('group', { name: 'Edit thing' })).toBeNull();
+  });
+
+  describe('rows that are removed in place', () => {
+    const remove = (over: Partial<Parameters<typeof CrudList<Item>>[0]> = {}) =>
+      setup({ rowAction: 'remove', ...over });
+
+    it('a row has an edit and a bin, and is not pressable itself', () => {
+      remove();
+      expect(screen.getByRole('button', { name: 'Edit Alpha' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Remove Alpha' })).toBeTruthy();
+      fireEvent.click(screen.getByText('Alpha'));
+      expect(screen.queryByRole('group', { name: 'Edit thing' })).toBeNull();
+    });
+
+    it('the bin turns the row into the question, with no pop-up; Keep puts the row back', () => {
+      const p = remove();
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      const question = screen.getByRole('group', { name: /Remove "Alpha"\?/ });
+      expect(question).toHaveTextContent('Remove "Alpha"? This cannot be undone.');
+      expect(within(question).getByRole('button', { name: 'Remove thing' })).toBeTruthy();
+      expect(document.activeElement).toBe(within(question).getByRole('button', { name: 'Keep' }));
+      fireEvent.click(within(question).getByRole('button', { name: 'Keep' }));
+      expect(screen.getByRole('button', { name: 'Remove Alpha' })).toBeTruthy();
+      expect(p.onDelete).not.toHaveBeenCalled();
+    });
+
+    it('Escape keeps, and only one row asks at a time', () => {
+      const p = remove();
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Beta' }));
+      expect(screen.getAllByRole('group', { name: /^Remove "/ })).toHaveLength(1);
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Keep' }), { key: 'Escape' });
+      expect(screen.queryByRole('group', { name: /^Remove "/ })).toBeNull();
+      expect(p.onDelete).not.toHaveBeenCalled();
+    });
+
+    it('a long name is shortened in the question, with one ellipsis character', () => {
+      const long = 'A'.repeat(120);
+      remove({ items: [{ id: '9', name: long }] });
+      fireEvent.click(screen.getByRole('button', { name: `Remove ${long}` }));
+      const question = screen.getByRole('group', { name: /^Remove "/ });
+      expect(question.textContent).toContain('…');
+      expect(question.textContent).not.toContain(long);
+    });
+
+    it('removing the item that is open in the form closes the form', async () => {
+      remove();
+      fireEvent.click(screen.getByRole('button', { name: 'Edit Alpha' }));
+      expect(screen.getByRole('group', { name: 'Edit thing' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove thing' }));
+      await waitFor(() => expect(screen.queryByRole('group', { name: 'Edit thing' })).toBeNull());
+    });
+
+    it('removing another item leaves the open form alone', async () => {
+      const p = remove();
+      fireEvent.click(screen.getByRole('button', { name: 'Edit Alpha' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Beta' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove thing' }));
+      await waitFor(() => expect(p.onDelete).toHaveBeenCalledWith(items[1]));
+      expect(screen.getByRole('group', { name: 'Edit thing' })).toBeTruthy();
+    });
+
+    it('says when unsaved changes in an open form of that item go with it', () => {
+      const p = props({
+        rowAction: 'remove',
+        renderForm: (_i, _d, footer) => <TypingForm footer={footer} />,
+      });
+      renderWithDataRouter(
+        <LeaveGuardProvider>
+          <CrudList<Item> {...p} />
+        </LeaveGuardProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Edit Alpha' }));
+      fireEvent.change(screen.getByLabelText('name'), { target: { value: 'typed' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+      expect(screen.getByRole('group', { name: /^Remove "Alpha"\?/ })).toHaveTextContent(
+        'Your unsaved changes go too.',
+      );
+    });
+
+    it('confirming removes the item', async () => {
+      const p = remove();
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove thing' }));
+      await waitFor(() => expect(p.onDelete).toHaveBeenCalledWith(items[0]));
+    });
+
+    it('a removal that fails says what happened and what to do, and the row comes back', async () => {
+      useToastStore.setState({ toasts: [] });
+      remove({
+        onDelete: vi.fn(async () => {
+          throw new Error('server 500');
+        }),
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove thing' }));
+      await waitFor(() => expect(toasts()).toContain('The thing could not be removed. Try again.'));
+      expect(screen.getByRole('button', { name: 'Remove Alpha' })).toBeTruthy();
+    });
+  });
+
+  describe('leaving a form with changes', () => {
+    function guarded() {
+      const p = props({
+        renderForm: (_i, onDone, footer) => (
+          <>
+            <TypingForm footer={footer} />
+            <button onClick={onDone}>saved</button>
+          </>
+        ),
+      });
+      renderWithDataRouter(
+        <LeaveGuardProvider>
+          <CrudList<Item> {...p} />
+        </LeaveGuardProvider>,
+      );
+    }
+    const type = (value: string) =>
+      fireEvent.change(screen.getByLabelText('name'), { target: { value } });
+    const question = () => screen.queryByRole('dialog', { name: 'Discard your changes?' });
+
+    it('Cancel asks first when the form holds changes; Cancel in the question keeps it', async () => {
+      guarded();
+      fireEvent.click(screen.getByRole('button', { name: 'New thing' }));
+      type('x');
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Discard your changes?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(question()).toBeNull());
+      expect((screen.getByLabelText('name') as HTMLInputElement).value).toBe('x');
+    });
+
+    it('Discard changes closes the form; another row and New ask the same way', async () => {
+      guarded();
+      fireEvent.click(row('Alpha'));
+      type('x');
+      fireEvent.click(row('Beta'));
+      fireEvent.click(
+        within(await screen.findByRole('dialog', { name: 'Discard your changes?' })).getByRole(
+          'button',
+          { name: 'Discard changes' },
+        ),
+      );
+      await waitFor(() => expect(question()).toBeNull());
+      // Beta's form began afresh.
+      expect((screen.getByLabelText('name') as HTMLInputElement).value).toBe('');
+      type('y');
+      fireEvent.click(screen.getByRole('button', { name: 'New thing' }));
+      expect(await screen.findByRole('dialog', { name: 'Discard your changes?' })).toBeTruthy();
+    });
+
+    it('an unchanged form, or one that was saved, closes without asking', async () => {
+      guarded();
+      fireEvent.click(row('Alpha'));
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('group', { name: 'Edit thing' })).toBeNull();
+      fireEvent.click(row('Alpha'));
+      type('x');
+      fireEvent.click(screen.getByRole('button', { name: 'saved' }));
+      expect(screen.queryByRole('group', { name: 'Edit thing' })).toBeNull();
+      // Nothing is left holding changes, so the next open and close asks nothing.
+      fireEvent.click(row('Beta'));
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(question()).toBeNull();
+      expect(screen.queryByRole('group', { name: 'Edit thing' })).toBeNull();
+    });
   });
 });

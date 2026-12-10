@@ -9,8 +9,8 @@ import {
 } from '../../../api/settings';
 import { Field, Input, SegmentedControl, Select, showToast } from '@archit342000/console-react';
 import { agentLabel, thinkingProfileLabel } from '../../../lib/labels';
-import { trackSave } from '../../../lib/save-light';
-import { SettingRow, SettingsSection, SubHead } from '../forms';
+import { failedSave, trackSave } from '../../../lib/save-light';
+import { SettingRow, SettingsGroup, SettingsSection, SubHead } from '../forms';
 import { GitSettings } from '../GitSettingsSection';
 
 const PROFILES: ThinkingProfile[] = ['general', 'precision', 'none'];
@@ -139,10 +139,7 @@ export function AgentsSection() {
     onError: (e, { name }, context) => {
       if (context?.before) queryClient.setQueryData(settingsKeys.agents, context.before);
       setResets((n) => n + 1);
-      showToast(
-        e instanceof Error ? e.message : `${agentLabel(name)} could not be saved. Try again.`,
-        'error',
-      );
+      showToast(failedSave(agentLabel(name), e), 'error');
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: settingsKeys.agents }),
   });
@@ -158,10 +155,7 @@ export function AgentsSection() {
     },
     onError: (e, _level, context) => {
       if (context?.before) queryClient.setQueryData(settingsKeys.browser, context.before);
-      showToast(
-        e instanceof Error ? e.message : 'Browser stealth could not be saved. Try again.',
-        'error',
-      );
+      showToast(failedSave('Browser stealth', e), 'error');
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: settingsKeys.browser }),
   });
@@ -192,23 +186,25 @@ export function AgentsSection() {
       ) : null}
 
       <SubHead>The AI's browser</SubHead>
-      <SettingRow
-        label="Browser stealth"
-        hint="How hard the AI's browser tries to pass as a person's. Advanced gets into more sites, and is slower."
-        wide
-      >
-        {() => (
-          <SegmentedControl
-            label="Browser stealth"
-            value={browser.data?.stealth_level ?? 'minimal'}
-            options={[
-              { value: 'minimal', label: 'Minimal' },
-              { value: 'advanced', label: 'Advanced' },
-            ]}
-            onChange={(v) => saveStealth.mutate(v as StealthLevel)}
-          />
-        )}
-      </SettingRow>
+      <SettingsGroup label="The AI's browser">
+        <SettingRow
+          label="Browser stealth"
+          hint="How hard the AI's browser tries to pass as a person's. Advanced gets into more sites, and is slower."
+          wide
+        >
+          {() => (
+            <SegmentedControl
+              label="Browser stealth"
+              value={browser.data?.stealth_level ?? 'minimal'}
+              options={[
+                { value: 'minimal', label: 'Minimal' },
+                { value: 'advanced', label: 'Advanced' },
+              ]}
+              onChange={(v) => saveStealth.mutate(v as StealthLevel)}
+            />
+          )}
+        </SettingRow>
+      </SettingsGroup>
 
       {system.data ? (
         <>

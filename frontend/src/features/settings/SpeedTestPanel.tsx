@@ -1,16 +1,20 @@
 import { useState } from 'react';
 import {
   Button,
+  Card,
   ConfirmDialog,
+  Line,
   Notice,
+  Progress,
   Select,
   Slider,
   StatusLight,
+  Tile,
   type StatusTone,
 } from '@archit342000/console-react';
 import { modelSelectOptions, type ModelLike } from '../../lib/model-options';
-import { SettingRow } from './forms';
-import { SpeedChart } from './SpeedChart';
+import { chartLabels } from '../../lib/speed-test';
+import { SettingRow, SettingsGroup } from './forms';
 import { useSpeedTest, type SpeedTestPhase } from './useSpeedTest';
 
 const MIN_CONTEXT = 1_000;
@@ -26,23 +30,29 @@ const PHASE: Record<Exclude<SpeedTestPhase, 'idle'>, { word: string; tone: Statu
 
 const whole = (n: number) => Math.round(n).toLocaleString('en-GB');
 
+/** What went wrong and what to do: the test's own message, then the way on. */
+const failedRun = (message: string) => `${message.replace(/[.\s]+$/, '')}. Try again.`;
+
 /**
- * The speed test: fills a model's memory step by step and times each step. A graph fills in as it
- * runs, with four figures under it and a way to stop.
+ * The speed test: fills a model's memory step by step and times each step. One main button runs it (and
+ * stops it), a bar shows how far it is, three figures and a chart fill in as it goes.
  */
 export function SpeedTestPanel({ models }: { models: ModelLike[] }) {
   const [target, setTarget] = useState('');
   const [context, setContext] = useState(DEFAULT_CONTEXT);
   const [confirming, setConfirming] = useState(false);
   const [tested, setTested] = useState('');
+  // The amount the running test was started with: the bar measures against it, whatever the slider says now.
+  const [ranTo, setRanTo] = useState(DEFAULT_CONTEXT);
   const { phase, state, error, run, stop } = useSpeedTest();
   const running = phase === 'running';
+  const done = Math.min(1, state.contextTokens / ranTo);
 
   return (
     <>
-      <SettingRow label="Model to test" hint="Loads this model alone and times its answers." wide>
-        {({ id }) => (
-          <div className="speed-pick">
+      <SettingsGroup label="Speed test">
+        <SettingRow label="Model to test" hint="Loads this model alone and times its answers." wide>
+          {({ id }) => (
             <Select
               id={id}
               aria-label="Model to test"
@@ -53,35 +63,47 @@ export function SpeedTestPanel({ models }: { models: ModelLike[] }) {
               options={modelSelectOptions(models)}
               onChange={setTarget}
             />
-            <Button
-              variant="secondary"
-              disabled={!target}
-              loading={running}
-              reason="Choose a model first"
-              onClick={() => setConfirming(true)}
-            >
-              Run
+          )}
+        </SettingRow>
+        <SettingRow
+          label="Fill its memory to"
+          hint="In tokens. The test stops when it gets there."
+          wide
+        >
+          {() => (
+            <Slider
+              label="Fill its memory to"
+              value={context}
+              onChange={setContext}
+              min={MIN_CONTEXT}
+              max={MAX_CONTEXT}
+              step={1000}
+              decimals={0}
+            />
+          )}
+        </SettingRow>
+      </SettingsGroup>
+
+      <div className="speed-action">
+        {running ? (
+          <>
+            <Button variant="primary" onClick={stop}>
+              Stop
             </Button>
-          </div>
+            <Progress value={done} label="Progress" className="speed-action__bar" />
+            <span className="dat speed-action__percent">{`${Math.round(done * 100)}%`}</span>
+          </>
+        ) : (
+          <Button
+            variant="primary"
+            disabled={!target}
+            reason="Choose a model first"
+            onClick={() => setConfirming(true)}
+          >
+            Run
+          </Button>
         )}
-      </SettingRow>
-      <SettingRow
-        label="Fill its memory to"
-        hint="In tokens. The test stops when it gets there."
-        wide
-      >
-        {() => (
-          <Slider
-            label="Fill its memory to"
-            value={context}
-            onChange={setContext}
-            min={MIN_CONTEXT}
-            max={MAX_CONTEXT}
-            step={1000}
-            decimals={0}
-          />
-        )}
-      </SettingRow>
+      </div>
 
       {phase !== 'idle' ? (
         <div className="speed-panel">
@@ -91,34 +113,31 @@ export function SpeedTestPanel({ models }: { models: ModelLike[] }) {
               tone={PHASE[phase].tone}
               busy={running}
             />
-            {running ? (
-              <Button variant="secondary" onClick={stop}>
-                Stop
-              </Button>
-            ) : null}
           </div>
           {state.status ? <p className="ui-hint speed-panel__status">{state.status}</p> : null}
-          <SpeedChart points={state.points} />
-          <dl className="facts">
-            <div>
-              <dt className="sec">Progress</dt>
-              <dd>
-                {whole(state.contextTokens)} of {whole(context)} tokens
-              </dd>
-            </div>
-            <div>
-              <dt className="sec">First word after</dt>
-              <dd>{`${(state.avgTtftMs / 1000).toFixed(1)} s`}</dd>
-            </div>
-            <div>
-              <dt className="sec">Reading speed</dt>
-              <dd>{`${whole(state.avgPrefillTps)} tokens a second`}</dd>
-            </div>
-            <div>
-              <dt className="sec">Writing speed</dt>
-              <dd>{`${state.avgDecodeTps.toFixed(1)} tokens a second`}</dd>
-            </div>
-          </dl>
+          <div className="speed-tiles">
+            <Tile label="First word after" value={`${(state.avgTtftMs / 1000).toFixed(1)} s`} />
+            <Tile
+              label="Reading speed"
+              value={whole(state.avgPrefillTps)}
+              change="tokens a second"
+            />
+            <Tile
+              label="Writing speed"
+              value={state.avgDecodeTps.toFixed(1)}
+              change="tokens a second"
+            />
+          </div>
+          {state.points.length > 1 ? (
+            <Card flat>
+              <span className="sec">Decode speed against context size</span>
+              <Line
+                name="Decode speed against context size"
+                values={state.points.map((p) => p.decodeTps)}
+                labels={chartLabels(state.points)}
+              />
+            </Card>
+          ) : null}
           {state.warnings.length > 0 && phase !== 'failed' ? (
             <ul className="ui-hint speed-panel__warnings">
               {state.warnings.map((w, i) => (
@@ -128,7 +147,7 @@ export function SpeedTestPanel({ models }: { models: ModelLike[] }) {
           ) : null}
         </div>
       ) : null}
-      {error ? <Notice tone="bad">{error}</Notice> : null}
+      {error ? <Notice tone="bad">{failedRun(error)}</Notice> : null}
       <ConfirmDialog
         open={confirming}
         title="Run the speed test?"
@@ -138,6 +157,7 @@ export function SpeedTestPanel({ models }: { models: ModelLike[] }) {
         onConfirm={() => {
           setConfirming(false);
           setTested(target);
+          setRanTo(context);
           run(target, context);
         }}
       />

@@ -15,16 +15,23 @@ import {
   Input,
   SegmentedControl,
   showToast,
-  Toggle,
 } from '@archit342000/console-react';
-import { markSaved, trackSave } from '../../../lib/save-light';
+import { failedSave, markSaved, trackSave } from '../../../lib/save-light';
 import { useSettingsStore } from '../../../state/settings-store';
 import { useStreamStore } from '../../../state/stream-store';
 import { useUiStore, type GlassMode, type ThemeMode } from '../../../state/ui-store';
 import { useIsAdmin, useUserStore } from '../../../state/user-store';
 import { stopIfStreaming } from '../../chat/send-turn';
 import { discardTemporaryChat } from '../../chat/temporary-chat';
-import { SettingRow, SettingsSection, SubHead } from '../forms';
+import {
+  ActionRow,
+  SettingRow,
+  SettingsGroup,
+  SettingsSection,
+  SubHead,
+  ToggleRow,
+} from '../forms';
+import { Icon } from '../../../components/icons/Icon';
 
 const THEMES: Array<{ value: ThemeMode; label: string }> = [
   { value: 'light', label: 'Light' },
@@ -110,12 +117,7 @@ function CodeRunner() {
       saved.current = sent;
       void queryClient.invalidateQueries({ queryKey: settingsKeys.system });
     } catch (err) {
-      showToast(
-        err instanceof Error
-          ? err.message
-          : 'The code runner settings could not be saved. Try again.',
-        'error',
-      );
+      showToast(failedSave('The code runner settings', err), 'error');
     }
   }
 
@@ -207,44 +209,46 @@ export function SystemSection() {
   return (
     <SettingsSection id="system" title="System">
       <SubHead>Appearance</SubHead>
-      <SettingRow
-        label="Theme"
-        hint="System follows your device, light by day and dark by night."
-        wide
-      >
-        {() => (
-          <SegmentedControl
-            label="Theme"
-            value={themeMode}
-            options={THEMES}
-            onChange={(value) => {
-              useUiStore.getState().setThemeMode(value as ThemeMode);
-              markSaved();
-            }}
-          />
-        )}
-      </SettingRow>
-      <SettingRow
-        label="Panels"
-        hint="Frosted panels blur what is behind them. Solid is lighter work for an older device. Auto picks for this one."
-        wide
-      >
-        {() => (
-          <SegmentedControl
-            label="Panels"
-            value={glassMode}
-            options={PANELS}
-            onChange={(value) => {
-              useUiStore.getState().setGlassMode(value as GlassMode);
-              markSaved();
-            }}
-          />
-        )}
-      </SettingRow>
+      <SettingsGroup label="Appearance">
+        <SettingRow
+          label="Theme"
+          hint="System follows your device, light by day and dark by night."
+          wide
+        >
+          {() => (
+            <SegmentedControl
+              label="Theme"
+              value={themeMode}
+              options={THEMES}
+              onChange={(value) => {
+                useUiStore.getState().setThemeMode(value as ThemeMode);
+                markSaved();
+              }}
+            />
+          )}
+        </SettingRow>
+        <SettingRow
+          label="Panels"
+          hint="Frosted panels blur what is behind them. Solid is lighter work for an older device. Auto picks for this one."
+          wide
+        >
+          {() => (
+            <SegmentedControl
+              label="Panels"
+              value={glassMode}
+              options={PANELS}
+              onChange={(value) => {
+                useUiStore.getState().setGlassMode(value as GlassMode);
+                markSaved();
+              }}
+            />
+          )}
+        </SettingRow>
+      </SettingsGroup>
 
       <SubHead>Capabilities</SubHead>
-      <div className="set-row">
-        <Toggle
+      <SettingsGroup label="Capabilities">
+        <ToggleRow
           checked={vision}
           onChange={(on) => {
             useSettingsStore.getState().setVisionEnabled(on);
@@ -253,7 +257,7 @@ export function SystemSection() {
           label="Vision input"
           description="Lets you attach pictures for the model to look at."
         />
-      </div>
+      </SettingsGroup>
 
       {isAdmin ? (
         <>
@@ -263,17 +267,17 @@ export function SystemSection() {
       ) : null}
 
       <SubHead danger>Danger zone</SubHead>
-      <div className="set-row">
-        <div className="set-row__text">
-          <div className="set-row__label">Delete all chats</div>
-          <div className="ui-hint">
-            Every chat, with its messages and files. This cannot be undone.
-          </div>
-        </div>
-        <Button variant="danger" onClick={() => setConfirmClear(true)}>
-          Delete all
-        </Button>
-      </div>
+      <SettingsGroup label="Danger zone">
+        <ActionRow
+          title="Delete all chats"
+          hint="Every chat, with its messages and files. This cannot be undone."
+        >
+          <Button variant="secondary" onClick={() => setConfirmClear(true)}>
+            <Icon name="trash" size={18} />
+            Delete all
+          </Button>
+        </ActionRow>
+      </SettingsGroup>
 
       <p className="dat keep set-about">
         Version {version.data?.version ?? '…'}

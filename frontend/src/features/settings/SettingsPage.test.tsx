@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useLocation, useNavigationType } from 'react-router';
 import { Modal } from '@archit342000/console-react';
 import { useState } from 'react';
 import { devicesApi } from '../../api/devices';
 import { providersApi } from '../../api/providers';
 import { modelsApi, personasApi, preferencesApi, settingsApi, skillsApi } from '../../api/settings';
-import { markSaved, resetSaveLight } from '../../lib/save-light';
+import { markSaved, resetSaveLight, useSaveLight } from '../../lib/save-light';
 import { ADMIN, USER, signInAs } from '../../test/roles';
+import { renderWithDataRouter } from '../../test/render';
+import { resetViewport, setPhone } from '../../test/viewport';
 import { SettingsPage } from './SettingsPage';
 import { sectionFromSearch, searchWithSection, useOpenSettings } from './settings-nav';
 
@@ -21,6 +22,7 @@ function Under() {
     <div>
       <p>the page beneath</p>
       <button onClick={() => open('system')}>open system</button>
+      <button onClick={() => open('list')}>open list</button>
       <output data-testid="address">{location.pathname + location.search}</output>
       <output data-testid="how">{how}</output>
       {sectionFromSearch(location.search) ? <SettingsPage /> : null}
@@ -29,16 +31,7 @@ function Under() {
 }
 
 function renderAt(entry: string) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[entry]}>
-        <Routes>
-          <Route path="*" element={<Under />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
+  return renderWithDataRouter(<Under />, { route: entry });
 }
 /** How the last move was made: PUSH adds a step to go back over, REPLACE does not. */
 const how = () => screen.getByTestId('how').textContent;
@@ -195,6 +188,26 @@ describe('SettingsPage', () => {
     await waitFor(() => expect(settings()).toBeNull());
   });
 
+  it('Escape with a changed form asks first; Keep editing stays, Discard changes leaves', async () => {
+    renderAt('/?settings=personas');
+    fireEvent.click(await screen.findByRole('button', { name: 'New persona' }));
+    fireEvent.change(screen.getByRole('textbox', { name: /Name/ }), { target: { value: 'Draft' } });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    const question = await screen.findByRole('dialog', { name: 'Discard your changes?' });
+    fireEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('region', { name: 'Settings' })).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 350)); // a second move within 300 ms is ignored on purpose
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Discard your changes?' })).getByRole(
+        'button',
+        { name: 'Discard changes' },
+      ),
+    );
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull());
+  });
+
   it('the light in the header shows nothing at first and Saved once something was changed', async () => {
     renderAt('/?settings=chat');
     const head = screen.getByRole('heading', { level: 1, name: 'Settings' })
@@ -202,5 +215,131 @@ describe('SettingsPage', () => {
     expect(within(head).queryByRole('status')).toBeNull();
     markSaved();
     expect(await within(head).findByRole('status')).toHaveTextContent('Saved');
+  });
+});
+
+describe('SettingsPage on a phone', () => {
+  beforeEach(() => {
+    signInAs(ADMIN);
+    resetSaveLight();
+    setPhone(true);
+    vi.spyOn(modelsApi, 'list').mockResolvedValue([]);
+    vi.spyOn(providersApi, 'list').mockResolvedValue([]);
+    vi.spyOn(personasApi, 'list').mockResolvedValue([]);
+    vi.spyOn(skillsApi, 'list').mockResolvedValue([]);
+    vi.spyOn(preferencesApi, 'list').mockResolvedValue([]);
+    vi.spyOn(devicesApi, 'list').mockResolvedValue([]);
+    vi.spyOn(settingsApi, 'getAgents').mockResolvedValue({});
+    vi.spyOn(settingsApi, 'getBrowser').mockResolvedValue({ stealth_level: 'minimal' });
+    vi.spyOn(settingsApi, 'getSystem').mockResolvedValue({
+      code_runner_timeout: 30,
+      code_runner_memory_limit: '512M',
+      code_runner_cpu_limit: '1',
+      code_runner_max_output_size: 65536,
+    });
+    vi.spyOn(settingsApi, 'version').mockResolvedValue({ version: '9.9.9' });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    resetViewport();
+  });
+  const names = [
+    'Chat',
+    'Models',
+    'Providers',
+    'Personas',
+    'Skills',
+    'Memory',
+    'Signed-in devices',
+    'Agents',
+    'System',
+  ];
+  const page = () => screen.getByRole('region', { name: 'Settings' });
+  const rows = () => within(page()).getByRole('list', { name: 'Settings sections' });
+
+  it('opens on a list of the nine parts, with the help line, no tabs and no part loaded', () => {
+    renderAt('/?settings=list');
+    expect(within(page()).getByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Settings sections' })).toBeNull();
+    expect(
+      within(rows())
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(names);
+    expect(screen.getByText(/Changes are kept straight away/)).toBeTruthy();
+    expect(within(page()).queryByRole('heading', { level: 2 })).toBeNull();
+    expect(providersApi.list).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeTruthy();
+  });
+
+  it('a person who is not the administrator does not see Models, Providers or Agents', () => {
+    signInAs(USER);
+    renderAt('/?settings=list');
+    expect(
+      within(rows())
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Chat', 'Personas', 'Skills', 'Memory', 'Signed-in devices', 'System']);
+  });
+
+  it('a row opens its part as a screen of its own, named in the top bar, with Back to the list', async () => {
+    renderAt('/chat/c1?settings=list');
+    fireEvent.click(within(rows()).getByRole('button', { name: 'Memory' }));
+    await waitFor(() => expect(address()).toBe('/chat/c1?settings=memory'));
+    expect(how()).toBe('PUSH');
+    expect(within(page()).getByRole('heading', { level: 1, name: 'Memory' })).toBeTruthy();
+    expect(within(page()).getAllByRole('heading', { level: 2 })).toHaveLength(1); // only this part
+    expect(screen.queryByRole('list', { name: 'Settings sections' })).toBeNull();
+    // Back goes over the step that opened the part, to the list; Back again closes Settings.
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(address()).toBe('/chat/c1?settings=list'));
+    expect(how()).toBe('POP');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(address()).toBe('/chat/c1'));
+  });
+
+  it('an address that names a part opens that part alone; Back replaces it with the list', async () => {
+    renderAt('/?settings=chat');
+    expect(within(page()).getByRole('heading', { level: 1, name: 'Chat' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(address()).toBe('/?settings=list'));
+    expect(how()).toBe('REPLACE');
+  });
+
+  it('Escape goes from a part to the list, and from the list leaves Settings', async () => {
+    renderAt('/?settings=chat');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(address()).toBe('/?settings=list'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull());
+    expect(address()).toBe('/');
+  });
+
+  it('a part opened from the list, then the window widened: Back leaves Settings, not the list', async () => {
+    renderAt('/chat/c1');
+    fireEvent.click(screen.getByRole('button', { name: 'open list' }));
+    await waitFor(() => expect(address()).toBe('/chat/c1?settings=list'));
+    fireEvent.click(within(rows()).getByRole('button', { name: 'Memory' }));
+    await waitFor(() => expect(address()).toBe('/chat/c1?settings=memory'));
+    act(() => setPhone(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(address()).toBe('/chat/c1'));
+  });
+
+  it('a part the person may not see falls back to Chat', () => {
+    signInAs(USER);
+    renderAt('/?settings=models');
+    expect(within(page()).getByRole('heading', { level: 1, name: 'Chat' })).toBeTruthy();
+  });
+
+  it('the light in the top bar reads Saved after a change, and Not saved beside a failed one', async () => {
+    renderAt('/?settings=chat');
+    act(() => markSaved());
+    expect(await within(page()).findByRole('status')).toHaveTextContent('Saved');
+    act(() => {
+      resetSaveLight();
+      useSaveLight.getState().set({ state: 'error' });
+    });
+    expect(await within(page()).findByRole('status')).toHaveTextContent('Not saved');
   });
 });

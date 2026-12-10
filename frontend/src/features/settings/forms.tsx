@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { TickRule } from '@archit342000/console-react';
+import { Rows, TickRule, Toggle, type ToggleProps } from '@archit342000/console-react';
 
 /** One of the parts of the settings page. `id` is what the section list scrolls to. */
 export function SettingsSection({
@@ -40,9 +40,27 @@ export function SubHead({ children, danger = false }: { children: ReactNode; dan
   );
 }
 
+/** A boxed group of setting rows: one panel, its rows ruled apart. `label` names the group for assistive tech. */
+export function SettingsGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Rows look="boxed" label={label} className="set-group">
+      {children}
+    </Rows>
+  );
+}
+
+/** A row that is one switch, with its name and a line of help (inside a `SettingsGroup`). */
+export function ToggleRow(props: ToggleProps) {
+  return (
+    <div role="listitem" className="set-row">
+      <Toggle {...props} />
+    </div>
+  );
+}
+
 /**
- * One setting: its name and a line of help on the left, its control on the right (under it on a
- * phone when the control is wide). The control gets the ids to name itself with.
+ * One setting, a row of a `SettingsGroup`: its name and a line of help on the left, its control on the
+ * right (under it on a phone when the control is wide). The control gets the ids to name itself with.
  */
 export function SettingRow({
   label,
@@ -60,7 +78,7 @@ export function SettingRow({
   const labelId = `${id}-label`;
   const hintId = hint ? `${id}-hint` : undefined;
   return (
-    <div className={wide ? 'set-row set-row--wide' : 'set-row'}>
+    <div role="listitem" className={wide ? 'set-row set-row--wide' : 'set-row'}>
       <div className="set-row__text">
         <label id={labelId} htmlFor={id} className="set-row__label">
           {label}
@@ -72,6 +90,30 @@ export function SettingRow({
         ) : null}
       </div>
       <div className="set-row__control">{children({ id, labelId, hintId })}</div>
+    </div>
+  );
+}
+
+/**
+ * A row whose control is one button (Reset memory, Delete all chats): its name and a line of help, and the
+ * button, which names itself. Unlike `SettingRow` the words are not a label for the button.
+ */
+export function ActionRow({
+  title,
+  hint,
+  children,
+}: {
+  title: ReactNode;
+  hint: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div role="listitem" className="set-row set-row--wide">
+      <div className="set-row__text">
+        <div className="set-row__label">{title}</div>
+        <div className="ui-hint">{hint}</div>
+      </div>
+      <div className="set-row__control">{children}</div>
     </div>
   );
 }

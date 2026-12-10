@@ -198,7 +198,7 @@ test('the memory list can be searched, filtered by tag and sorted', async ({ pag
   );
   await page.goto('/');
   await openSystemSettings(page);
-  const titles = page.locator('#settings-memory .crud-title__name');
+  const titles = page.locator('#settings-memory .crud-clamp');
   await expect(titles).toHaveText([
     'The project is called Atlas',
     'Use metric units',

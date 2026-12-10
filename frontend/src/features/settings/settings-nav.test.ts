@@ -1,0 +1,48 @@
+import { createElement, type ReactNode } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router';
+import { resetViewport, setPhone } from '../../test/viewport';
+import { SETTINGS_LIST, searchWithSection, viewFromSearch, useOpenSettings } from './settings-nav';
+
+describe('viewFromSearch', () => {
+  it('reads the list, a part, or nothing', () => {
+    expect(viewFromSearch('?settings=list')).toBe(SETTINGS_LIST);
+    expect(viewFromSearch('?settings=memory')).toBe('memory');
+    expect(viewFromSearch('?settings=nonsense')).toBe('chat');
+    expect(viewFromSearch('?other=1')).toBeNull();
+  });
+
+  it('writes the list into an address, keeping the rest', () => {
+    expect(searchWithSection('?a=1', SETTINGS_LIST)).toBe('?a=1&settings=list');
+    expect(searchWithSection('?a=1&settings=list', 'skills')).toBe('?a=1&settings=skills');
+  });
+});
+
+describe('useOpenSettings', () => {
+  afterEach(resetViewport);
+
+  function open(section: Parameters<ReturnType<typeof useOpenSettings>>[0]) {
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(MemoryRouter, { initialEntries: ['/chat/c1'] }, children);
+    const { result } = renderHook(() => ({ open: useOpenSettings(), at: useLocation() }), {
+      wrapper,
+    });
+    act(() => result.current.open(section));
+    return result.current.at.search;
+  }
+
+  it('opens a part at that part, on a computer and on a phone', () => {
+    setPhone(false);
+    expect(open('skills')).toBe('?settings=skills');
+    setPhone(true);
+    expect(open('skills')).toBe('?settings=skills');
+  });
+
+  it('asks for the list: a phone gets the list, a computer gets Chat at the top', () => {
+    setPhone(true);
+    expect(open(SETTINGS_LIST)).toBe('?settings=list');
+    setPhone(false);
+    expect(open(SETTINGS_LIST)).toBe('?settings=chat');
+  });
+});

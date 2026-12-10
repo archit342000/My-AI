@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { settingsApi, settingsKeys, type SystemSettings } from '../../api/settings';
-import { Button, Checkbox, Field, Input, showToast } from '@archit342000/console-react';
-import { trackSave } from '../../lib/save-light';
-import { Status } from './forms';
+import { Button, Checkbox, Field, Input, Notice, showToast } from '@archit342000/console-react';
+import { failedSave, trackSave } from '../../lib/save-light';
 
 /**
  * Git agent settings (admin): a write-only GitHub token and the git commands the agent may run.
@@ -14,10 +13,7 @@ export function GitSettings({ system }: { system: SystemSettings }) {
   const refresh = () => queryClient.invalidateQueries({ queryKey: settingsKeys.system });
   const [token, setToken] = useState('');
   const [saving, setSaving] = useState(false);
-  const [tokenStatus, setTokenStatus] = useState<{
-    tone: 'success' | 'error';
-    message: string;
-  } | null>(null);
+  const [tokenError, setTokenError] = useState<string | null>(null);
   const known = system.git_known_commands ?? [];
   const [allowed, setAllowed] = useState<string[]>(system.git_allowed_commands ?? []);
   // The last list the server confirmed: where the boxes go back to when a save fails.
@@ -31,10 +27,7 @@ export function GitSettings({ system }: { system: SystemSettings }) {
     },
     onError: (err) => {
       setAllowed(confirmed.current);
-      showToast(
-        err instanceof Error ? err.message : 'The allowed commands could not be saved. Try again.',
-        'error',
-      );
+      showToast(failedSave('The allowed commands', err), 'error');
     },
   });
 
@@ -48,17 +41,14 @@ export function GitSettings({ system }: { system: SystemSettings }) {
   /** Sent once and not kept: a plain call, so the token is not held in the mutation cache either. */
   async function saveToken(value: string) {
     setSaving(true);
-    setTokenStatus(null);
+    setTokenError(null);
     try {
       await trackSave(settingsApi.saveGitToken(value));
       setToken('');
-      setTokenStatus({ tone: 'success', message: 'Token saved' });
+      showToast('Token saved', 'success');
       await refresh();
     } catch (err) {
-      setTokenStatus({
-        tone: 'error',
-        message: err instanceof Error ? err.message : 'The token could not be saved. Try again.',
-      });
+      setTokenError(failedSave('The token', err));
     } finally {
       setSaving(false);
     }
@@ -101,7 +91,7 @@ export function GitSettings({ system }: { system: SystemSettings }) {
         <Button variant="secondary" type="submit" disabled={!token.trim()} loading={saving}>
           Save token
         </Button>
-        <Status message={tokenStatus?.message ?? null} tone={tokenStatus?.tone ?? 'error'} />
+        {tokenError ? <Notice tone="bad">{tokenError}</Notice> : null}
       </form>
       <fieldset className="settings-checks">
         <legend className="set-row__label settings-checks__legend">Allowed git commands</legend>

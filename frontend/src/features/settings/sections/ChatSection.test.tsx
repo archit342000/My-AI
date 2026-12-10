@@ -102,22 +102,28 @@ describe('ChatSection', () => {
     expect(store().sampling.thinking_budget_tokens).toBe(500);
   });
 
-  it('temperature and top P stay with the model while their boxes are empty, and can go back', () => {
+  it('temperature and top P are sliders that stay with the model until one is moved, and can go back', () => {
     renderWithProviders(<ChatSection />);
     expect(store().sampling.temperature).toBeUndefined();
-    const temperature = screen.getByRole('spinbutton', { name: 'Temperature' });
-    expect(temperature).toHaveAttribute('placeholder', 'model default');
-    expect(temperature).toHaveValue(null);
+    expect(screen.getAllByText(/Using the model's own setting/)).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: "Use the model's own" })).toBeNull();
+    const temperature = screen.getByRole('slider', { name: 'Temperature' });
     fireEvent.change(temperature, { target: { value: '0.4' } });
     expect(store().sampling.temperature).toBe(0.4);
-    fireEvent.change(temperature, { target: { value: '9' } });
-    expect(store().sampling.temperature).toBe(2);
-    fireEvent.change(temperature, { target: { value: '' } });
+    expect(screen.getAllByText(/Using the model's own setting/)).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: "Use the model's own" }));
     expect(store().sampling.temperature).toBeUndefined();
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Top P' }), {
-      target: { value: '0.9' },
-    });
+    const topP = screen.getByRole('slider', { name: 'Top P' });
+    expect(topP).toHaveAttribute('min', '0');
+    expect(topP).toHaveAttribute('max', '1');
+    expect(temperature).toHaveAttribute('min', '0');
+    expect(temperature).toHaveAttribute('max', '2');
+    fireEvent.change(topP, { target: { value: '0.9' } });
     expect(store().sampling.top_p).toBe(0.9);
+    // Top P goes back to the model's own the same way.
+    fireEvent.click(screen.getByRole('button', { name: "Use the model's own" }));
+    expect(store().sampling.top_p).toBeUndefined();
+    expect(screen.getAllByText(/Using the model's own setting/)).toHaveLength(2);
   });
 
   it('away from a chat there is one set of values: what every new chat starts with', () => {
