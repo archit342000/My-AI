@@ -78,19 +78,21 @@ export function GitSettings({ system }: { system: SystemSettings }) {
           }
         >
           {(c) => (
-            <Input
-              {...c}
-              type="password"
-              autoComplete="off"
-              placeholder={system.github_pat_configured ? '••••••••' : 'ghp_…'}
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-            />
+            <div className="set-token__line">
+              <Input
+                {...c}
+                type="password"
+                autoComplete="off"
+                placeholder={system.github_pat_configured ? '••••••••' : 'ghp_…'}
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+              />
+              <Button variant="secondary" type="submit" disabled={!token.trim()} loading={saving}>
+                Save token
+              </Button>
+            </div>
           )}
         </Field>
-        <Button variant="secondary" type="submit" disabled={!token.trim()} loading={saving}>
-          Save token
-        </Button>
         {tokenError ? <Notice tone="bad">{tokenError}</Notice> : null}
       </form>
       <fieldset className="settings-checks">

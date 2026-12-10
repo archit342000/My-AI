@@ -3,8 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personasApi, settingsKeys, type Persona } from '../../../api/settings';
 import { failedSave, trackSave } from '../../../lib/save-light';
 import { CrudList, type FormFooter } from '../CrudList';
-import { SettingsSection } from '../forms';
-import { Field, Notice, Toggle } from '@archit342000/console-react';
+import { SettingsSection, ToggleRow } from '../forms';
+import { Field, Notice, Rows } from '@archit342000/console-react';
 import { firstSentencePreview } from '../../../lib/preview-text';
 
 type PersonaBody = Omit<Persona, 'id'>;
@@ -184,7 +184,7 @@ function PersonaForm({
             {...c}
             ref={contentRef}
             className="ui-textarea"
-            rows={6}
+            rows={3}
             placeholder="You are a careful reviewer who explains each finding."
             value={form.content}
             onBlur={() => setTouched((t) => ({ ...t, content: true }))}
@@ -192,9 +192,9 @@ function PersonaForm({
           />
         )}
       </Field>
-      <div className="crud-flags">
+      <Rows look="boxed" label="Modes" className="crud-modes">
         {FLAGS.map(({ key, label, description }) => (
-          <Toggle
+          <ToggleRow
             key={key}
             checked={Boolean(form[key])}
             onChange={(v) => set(key, v ? 1 : 0)}
@@ -202,7 +202,7 @@ function PersonaForm({
             description={description}
           />
         ))}
-      </div>
+      </Rows>
       {error ? <Notice tone="bad">{error}</Notice> : null}
     </form>
   );

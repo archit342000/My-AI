@@ -1,10 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { useToastStore } from '@archit342000/console-react';
 import { renderWithDataRouter } from '../../test/render';
 import { CrudList, type FormFooter } from './CrudList';
 import { LeaveGuardProvider } from './LeaveGuardProvider';
+import { SubScreenContext, type SubScreen } from './SubScreenContext';
+import { resetViewport, setPhone } from '../../test/viewport';
 
 type Item = { id: string; name: string };
 const items: Item[] = [
@@ -268,12 +270,18 @@ describe('CrudList', () => {
     const remove = (over: Partial<Parameters<typeof CrudList<Item>>[0]> = {}) =>
       setup({ rowAction: 'remove', ...over });
 
-    it('a row has an edit and a bin, and is not pressable itself', () => {
+    it('a row has one bin and no pencil; its text opens the form', () => {
       remove();
-      expect(screen.getByRole('button', { name: 'Edit Alpha' })).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Remove Alpha' })).toBeTruthy();
-      fireEvent.click(screen.getByText('Alpha'));
-      expect(screen.queryByRole('group', { name: 'Edit thing' })).toBeNull();
+      // Besides its bin, the row has only its text, which is the way into the form.
+      const first = screen.getAllByRole('listitem')[0] as HTMLElement;
+      expect(
+        within(first)
+          .getAllByRole('button')
+          .map((b) => b.getAttribute('aria-label')),
+      ).toEqual(['Edit Alpha', 'Remove Alpha']);
+      fireEvent.click(screen.getByRole('button', { name: 'Edit Alpha' }));
+      expect(screen.getByRole('group', { name: 'Edit thing' })).toBeTruthy();
     });
 
     it('the bin turns the row into the question, with no pop-up; Keep puts the row back', () => {
@@ -429,6 +437,63 @@ describe('CrudList', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       expect(question()).toBeNull();
       expect(screen.queryByRole('group', { name: 'Edit thing' })).toBeNull();
+    });
+  });
+
+  describe('on a phone, a form is a screen of its own', () => {
+    afterEach(() => resetViewport());
+    function onPhone(phone: boolean) {
+      setPhone(phone);
+      const registered: Array<SubScreen | null> = [];
+      const p = props({
+        renderForm: (_i, onDone, footer) => (
+          <>
+            <TypingForm footer={footer} />
+            <button onClick={onDone}>saved</button>
+          </>
+        ),
+      });
+      const view = renderWithDataRouter(
+        <LeaveGuardProvider>
+          <SubScreenContext.Provider value={{ register: (s) => registered.push(s) }}>
+            <CrudList<Item> {...p} />
+          </SubScreenContext.Provider>
+        </LeaveGuardProvider>,
+      );
+      return { registered, view };
+    }
+    const last = (r: Array<SubScreen | null>) => r[r.length - 1];
+
+    it('the list steps aside and the top bar is named; its Back closes the form', async () => {
+      const { registered } = onPhone(true);
+      fireEvent.click(row('Alpha'));
+      expect(screen.queryByRole('list', { name: 'Things' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'New thing' })).toBeNull();
+      expect(screen.getByRole('group', { name: 'Edit thing' })).toBeTruthy();
+      expect(last(registered)?.title).toBe('Edit thing');
+      act(() => last(registered)?.onBack());
+      expect(screen.queryByRole('group', { name: 'Edit thing' })).toBeNull();
+      expect(last(registered)).toBeNull();
+      // Back from a new item names it New.
+      fireEvent.click(screen.getByRole('button', { name: 'New thing' }));
+      expect(last(registered)?.title).toBe('New thing');
+    });
+
+    it('Back with a changed form asks once', async () => {
+      const { registered } = onPhone(true);
+      fireEvent.click(row('Alpha'));
+      fireEvent.change(screen.getByLabelText('name'), { target: { value: 'x' } });
+      act(() => last(registered)?.onBack());
+      expect(await screen.findAllByRole('dialog', { name: 'Discard your changes?' })).toHaveLength(
+        1,
+      );
+    });
+
+    it('a computer keeps the form under the list and registers nothing', () => {
+      const { registered } = onPhone(false);
+      fireEvent.click(row('Alpha'));
+      expect(screen.getByRole('list', { name: 'Things' })).toBeTruthy();
+      expect(registered.filter(Boolean)).toHaveLength(0);
     });
   });
 });

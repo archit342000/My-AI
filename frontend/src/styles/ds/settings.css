@@ -330,7 +330,6 @@
   animation: msg-in var(--t-slow) var(--ease-spring) both;
 }
 .crud-form .ui-field,
-.agent .ui-field,
 .set-token .ui-field {
   padding: 10px 0 4px;
 }
@@ -349,6 +348,10 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-2) 0;
+}
+/* The persona form's modes: a boxed group of switches, as drawn. */
+.crud-modes {
+  margin: var(--space-2) 0;
 }
 .crud-error {
   color: var(--bad);
@@ -457,22 +460,6 @@
 
 /* ── Agents, the code runner: small grids of fields ── */
 
-.agent {
-  padding: var(--space-4) 0 var(--space-3);
-  border-bottom: 1px solid var(--edge);
-}
-.field-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  align-items: start;
-  gap: 4px var(--space-4);
-}
-.field-grid--two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.field-grid--two .ui-field {
-  padding: 10px 0 4px;
-}
 .set-token {
   display: flex;
   flex-direction: column;
@@ -582,7 +569,7 @@
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
-    padding: 14px 0;
+    padding: 14px;
   }
   .set-row--wide > .set-row__control {
     width: 100%;
@@ -592,11 +579,6 @@
   }
   .set-row--wide > .set-row__control > .ui-segmented {
     flex-wrap: nowrap;
-  }
-  .set-row--wide .ui-segmented__item {
-    flex: 1;
-    justify-content: center;
-    padding: 0 var(--space-1);
   }
 }
 
@@ -609,9 +591,21 @@
     border-radius: 0;
     padding-top: env(safe-area-inset-top, 0px);
   }
+  /* The drawn top bar: 56 tall, an icon-only Back, the name beside it, a plain line under it. */
   .set-head {
-    min-height: 62px;
-    padding: 6px 6px 0;
+    gap: 4px;
+    min-height: 56px;
+    padding: 0 4px;
+    border-bottom: 1px solid var(--edge);
+  }
+  .set-head__back {
+    min-width: var(--touch);
+    padding: 0;
+  }
+  .set-head__title {
+    padding-left: 4px;
+    font-size: var(--text-heading);
+    letter-spacing: -0.01em;
   }
   .set-saved .dat {
     display: none;
@@ -627,6 +621,14 @@
   .set-list > .set-help {
     padding-inline: var(--pad);
   }
+  .set-list .ui-row {
+    min-height: 52px;
+    padding-inline: var(--pad);
+  }
+  /* The part's first line is its top bar's name, and a part carries no lead sentence of its own. */
+  .set-part .set-lead {
+    display: none;
+  }
   .set-row {
     gap: var(--space-3);
   }
@@ -634,7 +636,7 @@
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
-    padding: 14px 0;
+    padding: 14px;
   }
   .set-row--wide > .set-row__control {
     width: 100%;
@@ -643,13 +645,80 @@
     flex: 1;
   }
   .set-row--wide .ui-segmented__item {
-    flex: 1;
     min-height: var(--touch);
   }
-  .field-grid,
-  .field-grid--two {
-    grid-template-columns: minmax(0, 1fr);
+}
+/* A screen of its own inside a part (the speed test): everything else in the part steps aside. These
+   rules need no media query: the frame sets `set-part--sub` only while a phone's sub-screen is registered. */
+.set-part--sub
+  .set-section:has(> [data-subscreen]:not([hidden]))
+  > :not([data-subscreen], .set-section__title) {
+  display: none;
+}
+/* A list's form is a screen of its own: what else the part holds (Memory's Danger zone) steps aside. */
+.set-part--sub .set-section:has(.crud-form) > :not(.crud, .set-section__title) {
+  display: none;
+}
+/* On a phone the form is a page of its own, not a card over the list. */
+.set-part--sub .crud-form {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.set-row__control:has(.set-num) {
+  justify-content: flex-start;
+}
+/* A number box is a short one, as drawn. */
+.set-num {
+  width: 120px;
+  max-width: 100%;
+}
+.set-row--wide > .set-row__control > .set-num {
+  flex: none;
+}
+/* A memory's text is the way into its form: a plain button, one line. */
+.crud-edit {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+@media (max-width: 599px) {
+  /* A real 48 tall to press, laid over its row's own padding so the row stays as drawn. */
+  .crud-edit {
+    min-height: var(--touch);
+    margin-block: -13px;
   }
+}
+.crud-clamp--one {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+/* A search box alone (Skills) shares its line with New. */
+.crud-head:has(> .crud-toolbar > .ui-searchbox:only-child) {
+  flex-wrap: nowrap;
+}
+.crud-head:has(> .crud-toolbar > .ui-searchbox:only-child) > .crud-toolbar {
+  flex: 1 1 0;
+}
+.set-token__line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.set-token__line > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.set-token__line > .ui-button {
+  flex: none;
 }
 /* A part on a phone: the top bar carries its name, so the heading stays for assistive tech only. */
 .set-part .set-section__title {

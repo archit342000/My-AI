@@ -19,6 +19,16 @@ describe('MemorySection', () => {
     expect(screen.getByText('Units')).toBeTruthy();
   });
 
+  it('a row says when it was saved, and says nothing without a date', async () => {
+    vi.spyOn(preferencesApi, 'list').mockResolvedValue([
+      { id: 'a', content: 'Dated', tag: 'units', timestamp: Date.UTC(2020, 11, 2, 12) / 1000 },
+      { id: 'b', content: 'Undated', tag: 'units', timestamp: Number.NaN },
+    ]);
+    renderWithProviders(<MemorySection />);
+    expect(await screen.findByText('Saved 2 Dec 2020')).toBeTruthy();
+    expect(screen.getAllByText(/^Saved /)).toHaveLength(1);
+  });
+
   it('shows the empty-state copy when nothing is saved', async () => {
     vi.spyOn(preferencesApi, 'list').mockResolvedValue([]);
     renderWithProviders(<MemorySection />);

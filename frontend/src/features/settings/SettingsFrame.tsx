@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Icon } from '../../components/icons/Icon';
 import { Button, pushModal, TickRule } from '@archit342000/console-react';
 import { resetSaveLight } from '../../lib/save-light';
 import { useIsAdmin } from '../../state/user-store';
 import { SavedLight } from './SavedLight';
+import { SubScreenContext, type SubScreen } from './SubScreenContext';
 import { SettingsPartsList } from './SettingsPartsList';
 import { useLeaveGuard } from './useLeaveGuard';
 import { AgentsSection } from './sections/AgentsSection';
@@ -60,6 +61,9 @@ export function SettingsFrame() {
   const onList = phone && view === SETTINGS_LIST;
   const partLabel = SETTINGS_SECTIONS.find((s) => s.id === wanted)?.label ?? 'Settings';
   const [current, setCurrent] = useState<SettingsSectionId>(wanted);
+  // A screen of its own inside the open part (a phone): it names the top bar and takes over Back.
+  const [sub, setSub] = useState<SubScreen | null>(null);
+  const registry = useMemo(() => ({ register: setSub }), []);
   const content = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const nav = useRef<HTMLElement>(null);
@@ -94,6 +98,11 @@ export function SettingsFrame() {
   };
   /** Every way out goes through the leave guard, and only one starts at a time. */
   const goBack = () => {
+    // A sub-screen's own back asks through the guard when its form is changed.
+    if (sub) {
+      sub.onBack();
+      return;
+    }
     if (moving.current) return;
     guard.leave(() => {
       moving.current = true;
@@ -209,53 +218,66 @@ export function SettingsFrame() {
   }
 
   return (
-    <div ref={page} className="setpage" role="region" aria-label="Settings" tabIndex={-1}>
-      <header className="set-head">
-        <Button variant="ghost" className="set-head__back" onClick={goBack}>
-          <Icon name="chevron-left" size={18} />
-          Back
-        </Button>
-        <h1 className="set-head__title">{phone && !onList ? partLabel : 'Settings'}</h1>
-        <SavedLight />
-      </header>
-      <TickRule className="set-rule" />
-      {phone ? (
-        onList ? (
-          <div key="list" className="set-content set-list">
-            <p className="ui-hint set-help">{HELP}</p>
-            <SettingsPartsList sections={sections} onOpen={openPart} />
-          </div>
-        ) : (
-          <div key={wanted} className="set-content set-part">
-            <div className="set-col">{SECTION[wanted]()}</div>
-          </div>
-        )
-      ) : (
-        <div className="set-body">
-          <nav ref={nav} className="set-nav" aria-label="Settings sections">
-            {sections.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className="set-nav__item"
-                aria-current={current === s.id ? 'true' : undefined}
-                onClick={() => go(s.id)}
-              >
-                <Icon name={s.icon} size={18} />
-                <span>{s.label}</span>
-              </button>
-            ))}
-          </nav>
-          <div ref={content} className="set-content" onScroll={onScroll}>
-            <div className="set-col">
+    <SubScreenContext.Provider value={registry}>
+      <div ref={page} className="setpage" role="region" aria-label="Settings" tabIndex={-1}>
+        <header className="set-head">
+          {phone ? (
+            <Button variant="ghost" className="set-head__back" aria-label="Back" onClick={goBack}>
+              <Icon name="chevron-left" size={20} />
+            </Button>
+          ) : (
+            <Button variant="ghost" className="set-head__back" onClick={goBack}>
+              <Icon name="chevron-left" size={18} />
+              Back
+            </Button>
+          )}
+          <h1 className="set-head__title">
+            {sub?.title ?? (phone && !onList ? partLabel : 'Settings')}
+          </h1>
+          <SavedLight />
+        </header>
+        {phone ? null : <TickRule className="set-rule" />}
+        {phone ? (
+          onList ? (
+            <div key="list" className="set-content set-list">
               <p className="ui-hint set-help">{HELP}</p>
+              <SettingsPartsList sections={sections} onOpen={openPart} />
+            </div>
+          ) : (
+            <div
+              key={wanted}
+              className={sub ? 'set-content set-part set-part--sub' : 'set-content set-part'}
+            >
+              <div className="set-col">{SECTION[wanted]()}</div>
+            </div>
+          )
+        ) : (
+          <div className="set-body">
+            <nav ref={nav} className="set-nav" aria-label="Settings sections">
               {sections.map((s) => (
-                <div key={s.id}>{SECTION[s.id]()}</div>
+                <button
+                  key={s.id}
+                  type="button"
+                  className="set-nav__item"
+                  aria-current={current === s.id ? 'true' : undefined}
+                  onClick={() => go(s.id)}
+                >
+                  <Icon name={s.icon} size={18} />
+                  <span>{s.label}</span>
+                </button>
               ))}
+            </nav>
+            <div ref={content} className="set-content" onScroll={onScroll}>
+              <div className="set-col">
+                <p className="ui-hint set-help">{HELP}</p>
+                {sections.map((s) => (
+                  <div key={s.id}>{SECTION[s.id]()}</div>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </SubScreenContext.Provider>
   );
 }
