@@ -25,13 +25,14 @@ A React build missing from `dist/` returns 503 with the build command.
 |------|----------|
 | `src/api/` | Typed `fetch` client, SSE reader, endpoint modules per area |
 | `src/app/` | User gate, router, root layout (holds the one composer for `/` and `/chat/:chatId`), sidebar |
-| `src/components/` | Shared UI: `ui/` (Button, Field, Select, Toggle, Slider, Tabs, Menu, Popover, Sheet, Modal, Window, ConfirmDialog, Toast, Notice, Skeleton, EmptyState, DeadEnd), `icons/`, `markdown/`, `background/` |
+| `src/components/` | `icons/`, `markdown/`, `background/` (the app's own sphere and, until MA-142, its own `DeadEnd`). The controls (Button, Field, Select, Modal, Window, Toast and the rest) come from `@archit342000/console-react` |
 | `src/features/` | `chat/`, `composer/`, `sidebar/`, `artifacts/`, `workspace/`, `settings/`, `tools/`, `logs/`, `home/`, `dev/` |
-| `src/lib/` | Pure logic with unit tests: markdown pipeline, chat model, popover placement, scroll, particles, theme |
+| `src/lib/` | Pure logic with unit tests: markdown pipeline, chat model, scroll, particles, theme |
 | `public/` | Files copied as-is to the `dist/` root: `theme-init.js`, loaded from `index.html` before the app |
 | `src/state/` | Zustand stores: UI, settings, stream, modal, current user |
-| `src/styles/` | `tokens.css` (the Console at Rest shared values, a synced copy: never edit), `fonts.css`, and `ds/` (the app's own sheets, one per area: base, controls, layers, frame, home, chat, content, files, workspace, settings, logs, tools, states, phone, dev) |
-| `scripts/` | Generators for icon and tool-label data from `static/js/`; `sync-design-tokens.cjs` copies `tokens.css` from the design repository |
+| `src/styles/` | `fonts.css`, and `ds/` (the app's own sheets, one per area: frame, home, chat, content, files, workspace, settings, logs, tools, phone, dev). Values and the controls' styles come from the packages |
+| `scripts/` | Generators for icon and tool-label data from `static/js/` |
+| `vendor/` | The three Console at Rest packages as tarballs (`frontend/README.md` says how to take a new version) |
 
 ## State
 
@@ -73,10 +74,9 @@ A React build missing from `dist/` returns 503 with the build command.
 ## Conventions
 
 - **Look:** the app follows the Console at Rest design system (rule book, shared values and reference demo in the design repository
-  `console-at-rest`). Colours, lettering, corners, shadows, layers and speeds come only from `styles/tokens.css` (refresh with
-  `node scripts/sync-design-tokens.cjs <checkout>`); spacing uses the named steps where one fits (the reference page's in-between sizes such as 6, 10 and 14px are not named yet and are written out). Load order in `main.tsx`:
-  fonts, tokens, then `ds/*` with `phone.css` after the screens. Guards: `lib/design-tokens.test.ts` (no raw colours, corners, shadows, layers or
-  speeds; `styles/` holds only those three entries), `test/css-coverage.test.ts`, `test/inline-style.test.ts` and `test/wording.test.ts`
+  `console-at-rest`). Colours, lettering, corners, shadows, layers and speeds come only from `@archit342000/console-tokens` (the vendored package); spacing uses the named steps where one fits (the reference page's in-between sizes such as 6, 10 and 14px are not named yet and are written out). Load order in `main.tsx`:
+  fonts, the package tokens, the package `styles.css` (the controls), then `ds/*` with `phone.css` after the screens; `<html>` carries `console-app`. Guards: `lib/design-tokens.test.ts` (no raw colours, corners, shadows, layers or
+  speeds, in the app's sheets and the package's; `styles/` holds only `ds/` and `fonts.css`), `test/css-coverage.test.ts`, `test/inline-style.test.ts` and `test/wording.test.ts`
   (plain wording, one-character ellipsis). The typefaces (Sora, Instrument Sans, JetBrains Mono) are served by the app from `@fontsource-variable/*`.
 - **Icons:** the app's icons draw the design system's starting set (rule book 2.6) from `components/icons/icon-paths.ts`; the workspace registry only adds the icons a workspace can be given.
 - **Sizes:** phone up to 599px, tablet 600 to 1023px, computer from 1024px. Touch targets are 48px on a phone, 44px elsewhere.
@@ -89,7 +89,7 @@ A React build missing from `dist/` returns 503 with the build command.
   colour in both themes. These last two differ from the legacy UI on purpose.
 - **Layers:** `Modal` (small dialogs), `Window` (tool windows: browser, code run history, version history, thought process), `Sheet` and
   `Popover` (a menu is a sheet from the bottom on a phone). All handle Escape (top of the stack only), focus trap, focus restore and scroll
-  lock. On a phone, Back closes the newest layer first (`lib/back-layer.ts`, one history step shared by every open layer; the settings page
+  lock. On a phone, Back closes the newest layer first (the package's back-layer helper, one history step shared by every open layer; the settings page
   is left out because it navigates with `replace`). Number inputs hide the native spinner. Log rows are expanded by a stable key (`rowKeys`);
   identical id-less rows are told apart by their order from the end, so when the oldest falls off the row limit the rest shift (known limit).
 - **Awkward states:** loading shows `Skeleton` placeholders in the shape of what is coming; an empty list shows `EmptyState` (a dotted
@@ -175,7 +175,7 @@ where the browser supports it), `maximum-scale=1.0, user-scalable=no` and `viewp
 (iOS Safari), `useKeyboardOffset` raises the composer by the covered height and publishes it as `--keyboard-offset` on `<html>`; the
 transcript pads its bottom by it and `useAutoFollow` scrolls a pinned reader to the end again when the window or visual viewport
 resizes. `usePlatformClass` (called by `RootLayout`) adds `is-ios` to `<html>` on iOS and iPadOS and blocks
-touches that start outside a scroll area (`SCROLL_AREAS` in `lib/scroll-lock.ts`) so the page cannot rubber-band. The phone Playwright
+touches that start outside a scroll area (`SCROLL_AREAS` in the package's scroll-lock helper) so the page cannot rubber-band. The phone Playwright
 project simulates the keyboard by shrinking `visualViewport.height` (`e2e/mobile-keyboard.spec.ts`).
 
 ## Files panel

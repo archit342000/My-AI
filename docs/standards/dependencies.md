@@ -14,7 +14,7 @@
 
 ## JavaScript
 
-- `frontend/package-lock.json` is committed; install with `npm ci`. Use caret ranges in `package.json`.
+- `frontend/package-lock.json` is committed; install with `npm ci`. Use caret ranges in `package.json` (the vendored Console at Rest packages are the exception, see Hygiene).
 - Upgrade with `npm update <pkg>` or `npm install <pkg>@latest`, then run `npm run typecheck`, `lint`, `test` and `build`.
 - The root `package.json` (esbuild bundle of CodeMirror into `static/js/cm6.bundle.js`) serves only the legacy UI at `/legacy/`.
   Do not extend it; it goes away with the legacy UI (`docs/release.md`).
@@ -26,5 +26,5 @@
 ## Hygiene
 
 - Remove dependencies when their last import goes away.
-- Do not vendor or copy library code into the repo.
+- Do not vendor or copy library code into the repo. The one exception is the three Console at Rest packages (the design system), kept as tarballs in `frontend/vendor/` and installed as `file:` entries (no caret range); see `frontend/README.md`.
 - Review `npm audit` and `pip list --outdated` before each release.
