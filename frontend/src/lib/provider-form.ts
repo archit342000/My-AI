@@ -6,6 +6,7 @@ import type {
   RefreshResult,
   TestResult,
 } from '../api/providers';
+import { modelDetail } from './model-options';
 
 export const NAME_MAX = 64;
 
@@ -87,17 +88,31 @@ export function withCapability(
   return { ...(model.capabilities ?? {}), [flag]: value };
 }
 
-/** "Added 3, updated 1, 2 not listed by the provider" for a successful refresh. */
+/** "Added 2. 1 is no longer listed by the provider." for a successful refresh; "Nothing changed." when nothing did. */
 export function refreshSummary(result: Extract<RefreshResult, { ok: true }>): string {
   const parts: string[] = [];
-  if (result.added.length > 0) parts.push(`Added ${result.added.length}`);
-  if (result.updated.length > 0) parts.push(`updated ${result.updated.length}`);
+  if (result.added.length > 0) parts.push(`Added ${result.added.length}.`);
+  if (result.updated.length > 0) parts.push(`Updated ${result.updated.length}.`);
   if (result.missing.length > 0) {
-    parts.push(`${result.missing.length} not listed by the provider`);
+    parts.push(
+      `${result.missing.length} ${result.missing.length === 1 ? 'is' : 'are'} no longer listed by the provider.`,
+    );
   }
-  if (parts.length === 0) return 'Nothing changed.';
-  const text = parts.join(', ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return parts.length === 0 ? 'Nothing changed.' : parts.join(' ');
+}
+
+/** What is known about a provider's model, for its second line: "128k context · vision · tools". */
+export function providerModelFacts(
+  model: Pick<ProviderModel, 'context_window' | 'capabilities'>,
+): string {
+  return modelDetail({ id: '', ...model }) ?? 'Nothing known yet';
+}
+
+/** "3 of 5 models on", or "no models yet", for a provider's row. */
+export function modelsOnSummary(models: Array<Pick<ProviderModel, 'enabled'>>): string {
+  if (models.length === 0) return 'no models yet';
+  const on = models.filter((m) => m.enabled).length;
+  return `${on} of ${models.length} ${models.length === 1 ? 'model' : 'models'} on`;
 }
 
 /** The text of an error, or `fallback` when it carries none. */

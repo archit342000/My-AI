@@ -24,6 +24,21 @@ function Fake({ moved }: { moved: () => void }) {
       <button onClick={() => guard.ask(moved)}>ask</button>
       <button onClick={() => guard.leave(() => navigate('/elsewhere'))}>leave</button>
       <button onClick={() => navigate('/elsewhere')}>go</button>
+      <button
+        onClick={() => guard.proceed('form', () => navigate('/elsewhere', { replace: true }))}
+      >
+        proceed
+      </button>
+      <button
+        onClick={() => {
+          guard.proceed('form', moved);
+          guard.proceed('form', moved);
+        }}
+      >
+        proceed twice
+      </button>
+      <output data-testid="moving">{guard.moving ? 'moving' : 'idle'}</output>
+      <output data-testid="dirty">{guard.dirty ? 'dirty' : 'clean'}</output>
     </div>
   );
 }
@@ -81,6 +96,37 @@ describe('LeaveGuardProvider', () => {
     click('ask');
     expect(moved).toHaveBeenCalledTimes(1);
     expect(question()).toBeNull();
+  });
+
+  describe('proceed (a form closing after Save or Discard)', () => {
+    it('on a computer moves without a second question, and leaves nothing changed', async () => {
+      setup();
+      click('change');
+      click('proceed');
+      await waitFor(() => expect(at()).toBe('/elsewhere'));
+      expect(question()).toBeNull();
+      expect(screen.getByTestId('dirty')).toHaveTextContent('clean');
+    });
+
+    it('on a phone lets go of the back layer, then moves, with no question', async () => {
+      setPhone(true);
+      setup();
+      click('change');
+      await waitFor(() => expect(window.history.state).toMatchObject({ backLayer: true }));
+      click('proceed');
+      await waitFor(() => expect(at()).toBe('/elsewhere'));
+      expect(question()).toBeNull();
+      expect(window.history.state).not.toMatchObject({ backLayer: true });
+      await waitFor(() => expect(screen.getByTestId('moving')).toHaveTextContent('idle'));
+    });
+
+    it('moves once, however many times it is called, and ignores other moves meanwhile', async () => {
+      const moved = setup();
+      click('change');
+      click('proceed twice');
+      expect(moved).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(screen.getByTestId('moving')).toHaveTextContent('idle'));
+    });
   });
 
   describe('on a computer', () => {

@@ -60,7 +60,7 @@ describe('ChatSection', () => {
     renderWithProviders(<ChatSection />);
     fireEvent.click(screen.getByRole('combobox', { name: 'Model' }));
     const listbox = await screen.findByRole('listbox');
-    await within(listbox).findByText('128K context · vision · tools');
+    await within(listbox).findByText('128k context · vision · tools');
     const headings = within(listbox)
       .getAllByRole('group')
       .map((g) => g.getAttribute('aria-label'));

@@ -5,6 +5,8 @@ import {
   parseContextWindow,
   providerChanges,
   providerKindLabel,
+  modelsOnSummary,
+  providerModelFacts,
   refreshSummary,
   testSummary,
   validateProviderForm,
@@ -79,7 +81,7 @@ describe('withCapability', () => {
 describe('refreshSummary', () => {
   const base = {
     ok: true as const,
-    added: [],
+    added: [] as string[],
     updated: [],
     unchanged: 0,
     missing: [],
@@ -90,11 +92,13 @@ describe('refreshSummary', () => {
     expect(refreshSummary(base)).toBe('Nothing changed.');
   });
   it('lists one and many', () => {
-    expect(refreshSummary({ ...base, added: [1] })).toBe('Added 1');
-    expect(refreshSummary({ ...base, added: [1, 2, 3], updated: [1], missing: [1, 2] })).toBe(
-      'Added 3, updated 1, 2 not listed by the provider',
+    expect(refreshSummary({ ...base, added: ['a'] })).toBe('Added 1.');
+    expect(
+      refreshSummary({ ...base, added: ['a', 'b', 'c'], updated: ['a'], missing: ['x', 'y'] }),
+    ).toBe('Added 3. Updated 1. 2 are no longer listed by the provider.');
+    expect(refreshSummary({ ...base, added: ['a', 'b'], missing: ['x'] })).toBe(
+      'Added 2. 1 is no longer listed by the provider.',
     );
-    expect(refreshSummary({ ...base, missing: [1] })).toBe('1 not listed by the provider');
   });
 });
 
@@ -122,5 +126,21 @@ describe('errorMessage and testSummary', () => {
       'Fine. 3 models found.',
     );
     expect(testSummary({ ok: false, message: 'Down.' })).toBe('Down.');
+  });
+});
+
+describe('providerModelFacts and modelsOnSummary', () => {
+  it('writes what is known, with a small k', () => {
+    expect(
+      providerModelFacts({ context_window: 128000, capabilities: { vision: true, tools: true } }),
+    ).toBe('128k context · vision · tools');
+    expect(providerModelFacts({ context_window: null, capabilities: null })).toBe(
+      'Nothing known yet',
+    );
+  });
+  it('counts the models that are on', () => {
+    expect(modelsOnSummary([])).toBe('no models yet');
+    expect(modelsOnSummary([{ enabled: true }, { enabled: false }])).toBe('1 of 2 models on');
+    expect(modelsOnSummary([{ enabled: true }])).toBe('1 of 1 model on');
   });
 });

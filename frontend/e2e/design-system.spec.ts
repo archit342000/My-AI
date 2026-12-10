@@ -9,6 +9,14 @@ const SCREENS = [
   { name: 'settings, list of parts', path: '/?settings=list' },
   { name: 'settings', path: '/?settings=chat' },
   { name: 'settings, models', path: '/?settings=models' },
+  { name: 'settings, providers', path: '/?settings=providers', providers: true },
+  { name: 'settings, a provider', path: '/?settings=providers&provider=p1', providers: true },
+  { name: 'settings, new provider', path: '/?settings=providers&form=new' },
+  {
+    name: 'settings, edit provider',
+    path: '/?settings=providers&provider=p1&form=edit',
+    providers: true,
+  },
   { name: 'settings, personas', path: '/?settings=personas' },
   { name: 'settings, skills', path: '/?settings=skills' },
   { name: 'settings, memory', path: '/?settings=memory' },
@@ -17,7 +25,7 @@ const SCREENS = [
   { name: 'logs', path: '/logs' },
   { name: 'page not found', path: '/no-such-page' },
   { name: 'chat not found', path: '/chat/no-such-chat' },
-] as const;
+] as ReadonlyArray<{ name: string; path: string; providers?: boolean }>;
 
 const SIZES = [
   { name: 'computer', width: 1440, height: 900 },
@@ -82,6 +90,41 @@ for (const theme of THEMES) {
         });
         page.on('pageerror', (error) => errors.push(error.message));
         await page.addInitScript((mode) => localStorage.setItem('my_ai_theme_mode', mode), theme);
+        if (screen.providers) {
+          // One provider with two models, answered in the browser (no real provider, no key).
+          await page.route('**/api/providers', (route) =>
+            route.fulfill({
+              json: {
+                providers: [
+                  {
+                    id: 'p1',
+                    name: 'openai',
+                    kind: 'openai',
+                    base_url: 'https://api.openai.com/v1',
+                    enabled: true,
+                    has_key: true,
+                    models: [
+                      {
+                        provider_id: 'p1',
+                        model_id: 'gpt-4o',
+                        context_window: 128000,
+                        capabilities: { vision: true, tools: true },
+                        enabled: true,
+                      },
+                      {
+                        provider_id: 'p1',
+                        model_id: 'gpt-4.1',
+                        context_window: null,
+                        capabilities: null,
+                        enabled: false,
+                      },
+                    ],
+                  },
+                ],
+              },
+            }),
+          );
+        }
         await page.setViewportSize({ width: size.width, height: size.height });
         await page.goto(screen.path);
         await expect(page.locator('#app-root')).toBeVisible();

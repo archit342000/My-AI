@@ -1,18 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { modelsApi, settingsKeys, SETTINGS_STALE_MS } from '../../../api/settings';
-import { Button, HoldScreen, Input, showToast, StatusLight } from '@archit342000/console-react';
-import { isLlamaCppModel, modelDetail, sortModels } from '../../../lib/model-options';
+import {
+  Button,
+  HoldScreen,
+  Notice,
+  PHONE_QUERY,
+  Row,
+  Rows,
+  SearchBox,
+  showToast,
+  StatusLight,
+  useMediaQuery,
+} from '@archit342000/console-react';
+import { Icon } from '../../../components/icons/Icon';
+import { groupModels, isLlamaCppModel, modelDetail, sortModels } from '../../../lib/model-options';
 import { SettingsSection, SubHead } from '../forms';
 import { SpeedTestPanel } from '../SpeedTestPanel';
+import { useOpenSettings } from '../settings-nav';
 
 /** How often the list is read: slowly at rest, quickly while a model is being loaded. */
 const POLL_MS = 5000;
 const POLL_LOADING_MS = 1500;
 /** The longest the whole-screen wait stays up. A load that takes longer carries on behind the page. */
 const HOLD_MAX_MS = 180_000;
-/** A list is only worth searching once it is this long. */
-const SEARCH_FROM = 6;
 
 /**
  * Models (admin): what is loaded, load and unload, and the speed test. Loading a model makes the
@@ -20,6 +31,8 @@ const SEARCH_FROM = 6;
  */
 export function ModelsSection() {
   const queryClient = useQueryClient();
+  const phone = useMediaQuery(PHONE_QUERY);
+  const openSettings = useOpenSettings();
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -87,88 +100,102 @@ export function ModelsSection() {
 
   return (
     <SettingsSection id="models" title="Models">
-      {all.length >= SEARCH_FROM ? (
-        <div className="crud-toolbar">
-          <Input
-            type="search"
-            aria-label="Search models"
-            placeholder="Search models"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-      ) : null}
-      <ul className="crud-list model-list">
-        {shown.map((m) => {
-          const status = m.status?.value;
-          const loading = status === 'loading';
-          const loaded = status === 'loaded';
-          const local = isLlamaCppModel(m);
-          const detail = [local ? null : m.provider?.name, modelDetail(m)]
-            .filter(Boolean)
-            .join(' · ');
-          return (
-            <li key={m.id} className="crud-row">
-              <div className="crud-text">
-                <div className="crud-title">
-                  <span className="crud-title__name font-mono" title={m.id}>
-                    {m.id}
-                  </span>
-                  <StatusLight
-                    label={
-                      !local
-                        ? 'Available'
-                        : loaded
-                          ? 'Loaded'
-                          : loading
-                            ? 'Loading'
-                            : status
-                              ? 'Not loaded'
-                              : 'Status unknown'
-                    }
-                    tone={!local ? 'neutral' : loaded ? 'ok' : loading ? 'neutral' : 'off'}
-                    busy={loading}
-                  />
-                </div>
-                {detail ? <div className="ui-hint crud-text__sub">{detail}</div> : null}
-              </div>
-              {!local ? null : loaded ? (
-                <Button
-                  variant="secondary"
-                  className="model-row__action"
-                  loading={busyId === m.id}
-                  onClick={() => void unload(m.id)}
-                >
-                  Unload
-                </Button>
-              ) : (
-                <Button
-                  variant="quiet"
-                  className="model-row__action"
-                  disabled={loading}
-                  onClick={() => void load(m.id)}
-                >
-                  Load
-                </Button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      <SearchBox
+        value={query}
+        onChange={setQuery}
+        label="Search models or providers"
+        placeholder="Search models or providers"
+        clearLabel="Clear the search"
+      />
       {models.isPending ? (
         <p className="ui-hint crud-none" role="status">
           Loading the models
         </p>
-      ) : shown.length === 0 ? (
+      ) : null}
+      {models.isError ? (
+        <Notice tone="bad" actionLabel="Try again" onAction={() => void models.refetch()}>
+          The models could not be listed. Check that the model server is running.
+        </Notice>
+      ) : null}
+      {groupModels(shown).map((group) => (
+        <div key={group.name} className="model-group">
+          <SubHead>{group.name}</SubHead>
+          {group.local ? (
+            <p className="ui-hint model-group__note">On this server · one loaded at a time</p>
+          ) : null}
+          <Rows look="boxed" label={`Models of ${group.name}`}>
+            {group.models.map((m) => {
+              const status = m.status?.value;
+              const loading = status === 'loading';
+              const loaded = status === 'loaded';
+              return (
+                <Row
+                  key={m.id}
+                  start={<Icon name={group.local ? 'chip' : 'nodes'} size={18} />}
+                  title={<span className="crud-clamp font-mono">{m.id}</span>}
+                  sub={modelDetail(m)}
+                  end={
+                    <>
+                      <StatusLight
+                        label={
+                          !group.local
+                            ? 'Available'
+                            : loaded
+                              ? 'Loaded'
+                              : loading
+                                ? 'Loading'
+                                : status
+                                  ? 'Not loaded'
+                                  : 'Status unknown'
+                        }
+                        tone={
+                          !group.local ? 'neutral' : loaded ? 'ok' : loading ? 'neutral' : 'off'
+                        }
+                        busy={loading}
+                      />
+                      {!group.local ? null : loaded ? (
+                        <Button
+                          variant="secondary"
+                          size={phone ? 'md' : 'sm'}
+                          className="model-row__action"
+                          loading={busyId === m.id}
+                          onClick={() => void unload(m.id)}
+                        >
+                          Unload
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          size={phone ? 'md' : 'sm'}
+                          className="model-row__action"
+                          disabled={loading}
+                          onClick={() => void load(m.id)}
+                        >
+                          Load
+                        </Button>
+                      )}
+                    </>
+                  }
+                />
+              );
+            })}
+          </Rows>
+        </div>
+      ))}
+      {!models.isPending && !models.isError && shown.length === 0 ? (
         <p className="ui-hint crud-none">
           {query.trim() ? 'Nothing matches.' : 'No models found.'}
         </p>
       ) : null}
-      {models.isError ? (
-        <p className="ui-hint crud-none" role="alert">
-          The models could not be listed. Check that the model server is running.
-        </p>
-      ) : null}
+      <Rows look="boxed" label="Where models come from">
+        <Row
+          start={<Icon name="nodes" size={18} />}
+          title="Providers"
+          sub="Where the models that are not on this server come from"
+          end={<Icon name="chevron-right" size={16} />}
+          onPress={() => openSettings('providers')}
+        />
+      </Rows>
 
       <SubHead>Speed test</SubHead>
       <SpeedTestPanel models={(models.data ?? []).filter(isLlamaCppModel)} />
