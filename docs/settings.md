@@ -22,12 +22,13 @@ The list of parts sits beside one scrolling column that holds every part, the tw
 
 - Settings opens on the list of the parts (rows, no tabs). A row opens that part as a screen of its own: its name in the top bar, Back to the list. Only that part is mounted.
 - Opening a part from the list adds one history step (state `settingsFromList`), so Back, the browser's Back and the system's Back return to the list. A part reached by address, by the sidebar's System button or by the composer's skills link goes to the list by replacing the address. Escape goes from a part to the list, and from the list leaves Settings.
-- A part's own heading stays for assistive tech but is hidden: the top bar carries the name.
+- A part's own heading stays for assistive tech but is hidden: the top bar carries the name. On a phone the top bar is the drawn one: an icon-only Back (still named Back), the name beside it, a plain line under it and no dotted rule, and a part carries no lead sentence. A computer keeps the Back word and the dotted rule.
+- On a phone a form or the speed test is a screen of its own inside its part: the top bar names it (Edit persona, New skill, Speed test), Back and Escape close it (asking first when a form holds changes) and the part's list steps aside. A part registers it with `useSubScreen`; the frame owns the title and Back. It is not in the address: a reload returns to the part, and the browser's Back leaves the part (and ends a running speed test). A computer keeps the form under the list and the speed test in the column.
 
 ## Lists (Personas, Skills, Memory)
 
-- `CrudList` draws boxed rows. A persona or skill row opens its form in place when pressed (an arrow at its end; no pencil, no bin). The form is the one place where a list item is saved with Save (the GitHub token has its own Save token button): Delete apart on the left, Cancel and Save on the right. Delete asks first in a pop-up. A failed save is a red notice above the buttons.
-- A memory row carries an edit and a bin; the bin turns the row into the question (`ConfirmRow`), with no pop-up. A memory can still be added and edited through the form.
+- `CrudList` draws boxed rows. A persona or skill row opens its form when pressed (an arrow at its end; no pencil, no bin): in place under the list on a computer, as its own screen on a phone. The form is the one place where a list item is saved with Save (the GitHub token has its own Save token button): Delete apart on the left, Cancel and Save on the right. Delete asks first in a pop-up. A failed save is a red notice above the buttons.
+- A memory row is one truncated line with its "Saved <day month>" line under it, its tag and one bin: its text opens the form (there is no pencil) and the bin turns the row into the question (`ConfirmRow`), with no pop-up. A memory can still be added and edited through the form.
 - Reset memory and Delete all chats sit under Danger zone as outline buttons and ask first in a pop-up that says what goes and that it cannot be undone. (The rule book keeps the filled red for the pop-up or the row that became the question.)
 
 ## Leaving a changed form
@@ -43,7 +44,7 @@ The list of parts sits beside one scrolling column that holds every part, the tw
 
 - Agents: the GitHub token is write-only (sent once, never read back); "Token saved" is a brief message.
 - Chat: Temperature and Top P are sliders; until one is moved the model's own setting is used, and "Use the model's own" puts it back.
-- Speed test (in Models): one main button (Run, then Stop), a bar, three figures and the library's line chart; Run asks first because it unloads the model in use; only models on this server are offered.
+- Speed test (in Models; on a phone a row opens it as its own screen, `SpeedTestEntry`): one main button (Run, then Stop), a bar, three figures and the library's line chart; Run asks first because it unloads the model in use; only models on this server are offered.
 - Memory has a text search, a tag filter and a sort; skills have a text search (`lib/list-filter.ts`).
 - Signed-in devices (`sections/DevicesSection.tsx`) lists the caller's phones with Sign out (after a confirmation); a phone signs in on the phone itself, so there is no add action and no secret (`docs/standards/security.md`).
 - Providers (admin) adds and edits providers, enables or disables them and their models, sets or removes a key, tests, refreshes models and edits each model's window and capabilities; a key is write-only. Every write to an existing provider goes through `useProviderWrite`, which holds the provider until the list is read again. The model picker (`lib/model-options.ts`) groups by provider with window and capabilities; Load and Unload are llama.cpp only.
