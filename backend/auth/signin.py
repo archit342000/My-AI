@@ -1,10 +1,10 @@
 """
 Email sign-in enrolment (`docs/sync-device.md`, "Email sign-in enrolment"): the one-time nonce, the Origin rule and the pages.
 
-A signed-in user opens `/device-signin?name=...` in the phone's WebView; the page, which shows only "Signing you in...",
-enrols the phone at once through `POST /api/devices/enroll` and navigates to `/device-signin/done#<payload>`, which the app
-intercepts. The pages are fixed templates under a CSP that allows only the one hashed inline script. Nothing here logs a
-nonce or a payload.
+A signed-in user opens `/device-signin?name=...` in the phone's WebView; the page, which shows only the My AI mark and
+name and "Signing you in...", enrols the phone at once through `POST /api/devices/enroll` and navigates to
+`/device-signin/done#<payload>`, which the app intercepts. The pages are fixed templates under a CSP that allows only
+the one hashed inline style and the one hashed inline script. Nothing here logs a nonce or a payload.
 """
 import base64
 import hashlib
@@ -24,9 +24,9 @@ ENROLL_PATH = "/api/devices/enroll"
 # request failed) and `server_error` (anything else).
 ERROR_CODES = ("invalid_request", "signin_not_configured", "rate_limited", "invalid_nonce", "bad_origin", "forbidden")
 ERROR_MESSAGES = {
-    "invalid_request": "The device name is missing or not valid (1 to 80 characters).",
-    "signin_not_configured": "Device sign-in is not configured on this server. Ask the owner to check its settings.",
-    "rate_limited": "Too many attempts; try again shortly.",
+    "invalid_request": "The device name is missing or too long.",
+    "signin_not_configured": "Sign-in is not set up on this server. Ask its owner.",
+    "rate_limited": "Too many tries. Wait a minute and try again.",
 }
 INVALID_NONCE_MESSAGE = "This sign-in is no longer valid. Open the sign-in page again."
 BAD_ORIGIN_MESSAGE = "Cross-origin request refused"
@@ -136,11 +136,50 @@ SCRIPT = """(function () {
 })();
 """ % {"done": DONE_PATH, "enroll": ENROLL_PATH, "known": "[" + ", ".join(f"'{c}'" for c in ERROR_CODES) + "]"}
 
+# Token values of the design hand-off (`tokens.css` of the design repo `console-at-rest`), written into the one style:
+# day, then night by `prefers-color-scheme`. The CSP allows this one style block only, so there is no `style`
+# attribute, no `url(...)` and no font or picture file anywhere.
 STYLE = (
-    "body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:24px;max-width:28rem;margin-inline:auto;"
-    "color:#1b1b1f;background:#fff}@media(prefers-color-scheme:dark){body{color:#e6e6ea;background:#121214}}"
-    "h1{font-size:1.25rem}"
+    "body{margin:0;padding:24px;min-height:100vh;box-sizing:border-box;display:flex;align-items:center;"
+    "justify-content:center;"
+    "font:400 15px/1.6 system-ui,sans-serif;color:#171A21;background:#F4F2EE}"
+    "main{max-width:20rem;display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center}"
+    "h1{margin:0;font:600 18px/1.3 system-ui,sans-serif}p{margin:0}.mut{color:#4A4F5A}"
+    ".brand,.work{display:flex;align-items:center;justify-content:center}"
+    ".brand{gap:8px;font:600 18px/1.3 system-ui,sans-serif}"
+    ".work{gap:12px}.mark{fill:#2F8AE5;flex:none}.draw{color:#08539E}"
+    ".dots{display:inline-flex;align-items:center;gap:5px}"
+    ".dots i{width:6px;height:6px;border-radius:50%;background:#2F8AE5;animation:dotBounce 1.4s ease-in-out infinite}"
+    ".dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}"
+    "@keyframes dotBounce{0%,80%,100%{opacity:.3;transform:scale(.8)}40%{opacity:1;transform:scale(1.3)}}"
+    "@media(prefers-reduced-motion:reduce){.dots i{animation:none}}"
+    "@media(prefers-color-scheme:dark){body{color:#F4F5F7;background:#070708}.mut{color:#A9ADB6}.mark{fill:#5FA8EE}"
+    ".draw{color:#8FC2F4}.dots i{background:#5FA8EE}}"
 )
+
+# The small My AI mark (`icons/myai/mark-small.svg` in the design repo `console-at-rest`, 21 circles on a 24 box) and
+# the "something broke" drawing (`DottedDrawing`, name `broke`). Geometry and dashes are attributes; colours come from
+# `STYLE` through the classes.
+_MARK_CIRCLES = (  # (cx, cy, r) of the 21 circles, as in `mark-small.svg`
+    ("7.5", "3", "1.5"), ("12", "3", "1.5"), ("16.5", "3", "1.5"),
+    ("3", "7.5", "1.5"), ("21", "7.5", "1.5"), ("3", "12", "1.5"),
+    ("21", "12", "1.5"), ("3", "16.5", "1.5"), ("21", "16.5", "1.5"),
+    ("7.5", "21", "1.5"), ("12", "21", "1.5"), ("16.5", "21", "1.5"),
+    ("7.5", "7.5", "1.7"), ("12", "7.5", "1.7"), ("16.5", "7.5", "1.7"),
+    ("7.5", "12", "1.7"), ("16.5", "12", "1.7"), ("7.5", "16.5", "1.7"),
+    ("12", "16.5", "1.7"), ("16.5", "16.5", "1.7"), ("12", "12", "1.7"),
+)
+MARK_SVG = (
+    '<svg class="mark" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">'
+    + "".join(f'<circle cx="{x}" cy="{y}" r="{r}"/>' for x, y, r in _MARK_CIRCLES)
+    + "</svg>"
+)
+BROKE_SVG = (
+    '<svg class="draw" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
+    'stroke-linecap="round" aria-hidden="true"><path d="M12 3.5l9.5 16.5h-19z" stroke-dasharray="0.1 3.4"/>'
+    '<path d="M12 10v4.5M12 17.2h.01" stroke-width="2"/></svg>'
+)
+BRAND = f'<div class="brand">{MARK_SVG}<span>My AI</span></div>'
 
 
 def _hash(text: str) -> str:
@@ -174,21 +213,26 @@ def _document(body_attrs: str, content: str, script: bool) -> str:
 
 
 def render_signin(nonce: str) -> str:
-    """The sign-in page: only "Signing you in..." and the nonce its script posts at once. Never a payload, email or name."""
+    """The sign-in page: the brand, "Signing you in..." and the nonce its script posts."""
     content = (
-        "<h1>Signing you in\u2026</h1>"
-        "<noscript><p>This page needs JavaScript.</p></noscript>"
+        f"<main>{BRAND}"
+        '<div class="work"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>'
+        "<span>Signing you in\u2026</span></div>"
+        "<noscript><p>This page needs JavaScript.</p></noscript></main>"
     )
     return _document(f" data-nonce=\"{escape(nonce)}\"", content, script=True)
 
 
 def render_error(code: str) -> str:
     """An error page: the message, and the script that hands `#error=<code>` to the app at once."""
-    message = ERROR_MESSAGES.get(code, "Something went wrong.")
-    content = f"<h1>My-AI</h1><p>{escape(message)}</p><noscript><p>You can close this page.</p></noscript>"
+    message = ERROR_MESSAGES.get(code, "Something went wrong. Close this page and try again.")
+    content = (
+        f"<main>{BROKE_SVG}<h1>Sign-in did not work</h1><p class=\"mut\">{escape(message)}</p>"
+        "<p>You can close this page.</p></main>"
+    )
     return _document(f" data-error=\"{escape(code)}\"", content, script=True)
 
 
 def render_done() -> str:
-    """The page the app intercepts: plain text, no script, never reads the fragment."""
-    return _document("", "<h1>My-AI</h1><p>You can return to the app.</p>", script=False)
+    """The page the app intercepts: the brand and one line, no script, never reads the fragment."""
+    return _document("", f"<main>{BRAND}<p>You can return to the app.</p></main>", script=False)
