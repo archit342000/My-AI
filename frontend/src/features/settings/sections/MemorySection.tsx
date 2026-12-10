@@ -11,12 +11,19 @@ import {
   showToast,
 } from '@archit342000/console-react';
 import { Icon } from '../../../components/icons/Icon';
+import { shortDate, toDate } from '../../../lib/format-time';
 import { memoryTagLabel } from '../../../lib/labels';
 import { failedSave, trackSave } from '../../../lib/save-light';
 import { CrudList, type FormFooter } from '../CrudList';
 import { useLeaveGuard } from '../useLeaveGuard';
 import { ActionRow, SettingsGroup, SettingsSection, SubHead } from '../forms';
 import { filterPreferences, tagsOf, type PreferenceSort } from '../../../lib/list-filter';
+
+/** "Saved 2 Dec": when a memory was kept; nothing when the server gave no date. */
+function saved(timestamp: number): string | undefined {
+  const date = toDate(timestamp);
+  return date ? `Saved ${shortDate(date)}` : undefined;
+}
 
 /** Memory: what the model should remember about the person across chats. */
 export function MemorySection() {
@@ -93,6 +100,7 @@ export function MemorySection() {
         describe={(p) => ({
           id: p.id,
           title: p.content,
+          subtitle: saved(p.timestamp),
           tag: memoryTagLabel(p.tag),
           fullText: p.content,
         })}

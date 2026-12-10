@@ -7,7 +7,7 @@ import {
   type AgentConfig,
   type ThinkingProfile,
 } from '../../../api/settings';
-import { Field, Input, SegmentedControl, Select, showToast } from '@archit342000/console-react';
+import { Input, SegmentedControl, showToast } from '@archit342000/console-react';
 import { agentLabel, thinkingProfileLabel } from '../../../lib/labels';
 import { failedSave, trackSave } from '../../../lib/save-light';
 import { SettingRow, SettingsGroup, SettingsSection, SubHead } from '../forms';
@@ -56,13 +56,22 @@ function AgentCard({
   const label = agentLabel(name);
 
   return (
-    <section className="agent" aria-label={label}>
-      <h3 className="set-row__label">{label}</h3>
-      <div className="field-grid">
-        <Field label="Longest answer (tokens)" error={tokensError}>
-          {(c) => (
+    <section aria-label={label}>
+      <SubHead>{label}</SubHead>
+      <SettingsGroup label={label}>
+        <SettingRow
+          wide
+          label="Longest answer (tokens)"
+          hint={
+            tokensError ? <span className="settings-status--error">{tokensError}</span> : undefined
+          }
+        >
+          {({ id, hintId }) => (
             <Input
-              {...c}
+              id={id}
+              aria-describedby={hintId}
+              aria-invalid={tokensError ? true : undefined}
+              className="set-num"
               type="number"
               min={MIN_TOKENS}
               step={256}
@@ -73,11 +82,20 @@ function AgentCard({
               onKeyDown={(e) => e.key === 'Enter' && commit()}
             />
           )}
-        </Field>
-        <Field label="Thinking budget (tokens)" error={budgetError}>
-          {(c) => (
+        </SettingRow>
+        <SettingRow
+          wide
+          label="Thinking budget (tokens)"
+          hint={
+            budgetError ? <span className="settings-status--error">{budgetError}</span> : undefined
+          }
+        >
+          {({ id, hintId }) => (
             <Input
-              {...c}
+              id={id}
+              aria-describedby={hintId}
+              aria-invalid={budgetError ? true : undefined}
+              className="set-num"
               type="number"
               min={0}
               step={256}
@@ -88,19 +106,18 @@ function AgentCard({
               onKeyDown={(e) => e.key === 'Enter' && commit()}
             />
           )}
-        </Field>
-        <Field label="Thinking profile">
-          {(c) => (
-            <Select
-              id={c.id}
-              aria-label={`${label} thinking profile`}
+        </SettingRow>
+        <SettingRow label="Thinking profile" wide>
+          {() => (
+            <SegmentedControl
+              label={`${label} thinking profile`}
               value={saved.thinking_profile}
               options={PROFILES.map((p) => ({ value: p, label: thinkingProfileLabel(p) }))}
               onChange={(v) => onSave({ ...saved, thinking_profile: v as ThinkingProfile })}
             />
           )}
-        </Field>
-      </div>
+        </SettingRow>
+      </SettingsGroup>
     </section>
   );
 }
@@ -166,25 +183,6 @@ export function AgentsSection() {
       title="Agents"
       lead="Limits for the helpers that work on longer tasks."
     >
-      {Object.entries(agents.data ?? {}).map(([name, config]) => (
-        <AgentCard
-          key={`${name}:${resets}`}
-          name={name}
-          saved={config}
-          onSave={(next) => saveAgent.mutate({ name, config: next })}
-        />
-      ))}
-      {agents.isPending ? (
-        <p className="ui-hint crud-none" role="status">
-          Loading the agents
-        </p>
-      ) : null}
-      {agents.isError ? (
-        <p className="ui-hint crud-none" role="alert">
-          The agents could not be loaded. Try again in a moment.
-        </p>
-      ) : null}
-
       <SubHead>The AI's browser</SubHead>
       <SettingsGroup label="The AI's browser">
         <SettingRow
@@ -206,9 +204,28 @@ export function AgentsSection() {
         </SettingRow>
       </SettingsGroup>
 
+      {Object.entries(agents.data ?? {}).map(([name, config]) => (
+        <AgentCard
+          key={`${name}:${resets}`}
+          name={name}
+          saved={config}
+          onSave={(next) => saveAgent.mutate({ name, config: next })}
+        />
+      ))}
+      {agents.isPending ? (
+        <p className="ui-hint crud-none" role="status">
+          Loading the agents
+        </p>
+      ) : null}
+      {agents.isError ? (
+        <p className="ui-hint crud-none" role="alert">
+          The agents could not be loaded. Try again in a moment.
+        </p>
+      ) : null}
+
       {system.data ? (
         <>
-          <SubHead>Git agent</SubHead>
+          <SubHead>Git</SubHead>
           <GitSettings system={system.data} />
         </>
       ) : null}

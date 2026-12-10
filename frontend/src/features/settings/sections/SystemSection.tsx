@@ -11,7 +11,6 @@ import {
 import {
   Button,
   ConfirmDialog,
-  Field,
   Input,
   SegmentedControl,
   showToast,
@@ -121,15 +120,24 @@ function CodeRunner() {
     }
   }
 
-  const box = (
+  const row = (
     field: RunnerField,
     label: string,
     extra: { type?: string; hint?: string; min?: number } = {},
   ) => (
-    <Field label={label} hint={extra.hint} error={errors[field] ?? null}>
-      {(c) => (
+    <SettingRow
+      wide
+      label={label}
+      hint={
+        errors[field] ? <span className="settings-status--error">{errors[field]}</span> : extra.hint
+      }
+    >
+      {({ id, hintId }) => (
         <Input
-          {...c}
+          id={id}
+          aria-describedby={hintId}
+          aria-invalid={errors[field] ? true : undefined}
+          className="set-num"
           type={extra.type ?? 'text'}
           min={extra.min}
           value={draft[field]}
@@ -138,16 +146,16 @@ function CodeRunner() {
           onKeyDown={(e) => e.key === 'Enter' && void commit()}
         />
       )}
-    </Field>
+    </SettingRow>
   );
 
   return (
-    <div className="field-grid field-grid--two">
-      {box('code_runner_timeout', 'Timeout (seconds)', { type: 'number', min: 1 })}
-      {box('code_runner_memory_limit', 'Memory limit', { hint: 'For example 512M or 1G' })}
-      {box('code_runner_cpu_limit', 'Processor limit (cores)')}
-      {box('code_runner_max_output_size', 'Longest output (bytes)', { type: 'number', min: 1024 })}
-    </div>
+    <SettingsGroup label="Code runner">
+      {row('code_runner_timeout', 'Timeout (seconds)', { type: 'number', min: 1 })}
+      {row('code_runner_memory_limit', 'Memory limit', { hint: 'For example 512M or 1G' })}
+      {row('code_runner_cpu_limit', 'Processor limit (cores)')}
+      {row('code_runner_max_output_size', 'Longest output (bytes)', { type: 'number', min: 1024 })}
+    </SettingsGroup>
   );
 }
 
