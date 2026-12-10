@@ -3,7 +3,19 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { resetViewport, setPhone } from '../../test/viewport';
-import { SETTINGS_LIST, searchWithSection, viewFromSearch, useOpenSettings } from './settings-nav';
+import {
+  SETTINGS_LIST,
+  SETTINGS_SECTIONS,
+  searchWithSection,
+  viewFromSearch,
+  useOpenSettings,
+} from './settings-nav';
+
+describe('SETTINGS_SECTIONS', () => {
+  it('draws Signed-in devices with the device icon', () => {
+    expect(SETTINGS_SECTIONS.find((s) => s.id === 'devices')?.icon).toBe('device');
+  });
+});
 
 describe('viewFromSearch', () => {
   it('reads the list, a part, or nothing', () => {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { ApiError } from '../../../api/client';
 import { devicesApi, devicesKeys, type SignedInDevice } from '../../../api/devices';
@@ -7,10 +7,12 @@ import { renderWithProviders } from '../../../test/render';
 import { DevicesSection } from './DevicesSection';
 import { must } from '../../../test/must';
 
+// The clock is pinned to Thursday 12 Nov 2026, 15:00, so the short times are stable.
+const NOW = new Date(2026, 10, 12, 15, 0);
 const live: SignedInDevice = {
   id: 'd1',
   name: 'Pixel 9',
-  created_at: new Date(2026, 10, 3, 12, 0).getTime(),
+  created_at: new Date(2026, 10, 9, 12, 0).getTime(), // Mon
   last_seen_at: null,
   revoked_at: null,
   via: 'pairing',
@@ -19,18 +21,31 @@ const used: SignedInDevice = {
   ...live,
   id: 'd2',
   name: 'Old phone',
-  last_seen_at: new Date(2026, 10, 4, 12, 0).getTime(),
+  created_at: new Date(2026, 9, 3, 12, 0).getTime(), // 3 Oct
+  last_seen_at: new Date(2026, 10, 12, 13, 58).getTime(), // today
 };
 const revoked: SignedInDevice = {
   ...live,
   id: 'd3',
   name: 'Lost phone',
-  revoked_at: new Date(2026, 10, 5, 12, 0).getTime(),
+  created_at: new Date(2025, 11, 2, 12, 0).getTime(), // 2 Dec 2025
+  last_seen_at: new Date(2026, 10, 5, 12, 0).getTime(), // 5 Nov
+  revoked_at: new Date(2026, 10, 6, 12, 0).getTime(),
 };
 const toasts = () => useToastStore.getState().toasts.map((t) => t.message);
+const signOutButton = (name: string) => screen.getByRole('button', { name: `Sign out ${name}` });
+
+async function ask(name = 'Pixel 9') {
+  fireEvent.click(await screen.findByRole('button', { name: `Sign out ${name}` }));
+  return screen.getByRole('group', { name: new RegExp(`Sign out ${name}\\?`) });
+}
 
 describe('DevicesSection', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  });
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     useToastStore.setState({ toasts: [] });
   });
@@ -65,76 +80,132 @@ describe('DevicesSection', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('empty: says so and offers no action, since sign-in happens on the phone', async () => {
+  it('empty: says how a phone gets here, offers no action and no last line', async () => {
     vi.spyOn(devicesApi, 'list').mockResolvedValue([]);
-    renderWithProviders(<DevicesSection />);
+    const { container } = renderWithProviders(<DevicesSection />);
     expect(await screen.findByText('No signed-in devices')).toBeTruthy();
+    expect(container.textContent).toContain(
+      'Sign in with your email in the My AI app on your phone',
+    );
     expect(screen.queryByRole('button')).toBeNull();
+    expect(container.textContent).not.toContain('To add a phone');
   });
 
-  it('a device from sign-in and a legacy device from before it show the same text, and no add wording', async () => {
-    vi.spyOn(devicesApi, 'list').mockResolvedValue([
-      { ...live, via: 'signin' },
-      { ...live, id: 'd9', name: 'Legacy', via: 'pairing' },
-    ]);
+  it('rows show the icon, name and short times; the last line says how a phone is added; no add wording', async () => {
+    vi.spyOn(devicesApi, 'list').mockResolvedValue([live, used, revoked]);
     const { container } = renderWithProviders(<DevicesSection />);
     expect(await screen.findByText('Pixel 9')).toBeTruthy();
-    const [signin, legacy] = screen.getAllByRole('listitem');
-    expect(must(signin, 'first row').textContent).toContain('Signed in 3 Nov 2026');
-    expect(must(legacy, 'second row').textContent).toContain('Signed in 3 Nov 2026');
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(3);
+    expect(must(items[0], 'first row').textContent).toContain('Signed in Mon · Never used');
+    expect(must(items[1], 'second row').textContent).toContain('Signed in 3 Oct · Last used 13:58');
+    expect(must(items[2], 'third row').textContent).toContain(
+      'Signed in 2 Dec 2025 · Last used 5 Nov',
+    );
+    for (const row of items) expect(row.querySelector('svg')).toBeTruthy();
+    expect(container.textContent).toContain(
+      'To add a phone, sign in with your email in the My AI app on it.',
+    );
     expect(container.textContent?.toLowerCase()).not.toMatch(/\bpair/);
   });
 
-  it('rows show name, dates and Never used; a signed-out device has a tag and no Sign out button', async () => {
-    vi.spyOn(devicesApi, 'list').mockResolvedValue([live, used, revoked]);
+  it('a signed-out device keeps its row, muted, with a tag and no Sign out button', async () => {
+    vi.spyOn(devicesApi, 'list').mockResolvedValue([live, revoked]);
     renderWithProviders(<DevicesSection />);
-    expect(await screen.findByText('Pixel 9')).toBeTruthy();
-    const items = screen.getAllByRole('listitem');
-    expect(items[0]?.textContent).toContain('Signed in 3 Nov 2026');
-    expect(items[0]?.textContent).toContain('Never used');
-    expect(items[1]?.textContent).toContain('Last used 4 Nov 2026');
-    expect(within(must(items[2], 'third row')).getByText('Signed out')).toBeTruthy();
-    expect(within(must(items[2], 'third row')).queryByRole('button')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Sign out Pixel 9' })).toBeTruthy();
+    await screen.findByText('Pixel 9');
+    const row = must(screen.getAllByRole('listitem')[1], 'signed-out row');
+    expect(within(row).getByText('Signed out')).toBeTruthy();
+    expect(within(row).queryByRole('button')).toBeNull();
+    expect(row.className).toContain('dev-row--out');
     expect(screen.queryByRole('button', { name: 'Sign out Lost phone' })).toBeNull();
   });
 
-  it('Sign out asks first; Cancel calls nothing; confirming revokes and refreshes the list', async () => {
+  it('Sign out turns the row into the question, with no pop-up; Keep puts the row back and calls nothing', async () => {
     vi.spyOn(devicesApi, 'list').mockResolvedValue([live]);
     const revoke = vi.spyOn(devicesApi, 'revoke').mockResolvedValue({ success: true });
-    const { client } = renderWithProviders(<DevicesSection />);
-    const spy = vi.spyOn(client, 'invalidateQueries');
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign out Pixel 9' }));
-    const dialog = screen.getByRole('dialog');
-    expect(dialog.textContent).toContain('Pixel 9');
-    expect(dialog.textContent).toContain('signed out at once');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    renderWithProviders(<DevicesSection />);
+    const question = await ask();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(question.textContent).toContain('Sign out Pixel 9? It stops syncing at once.');
+    const keep = within(question).getByRole('button', { name: 'Keep' });
+    expect(document.activeElement).toBe(keep);
+    expect(within(question).getByRole('button', { name: 'Sign out' })).toBeTruthy();
+    fireEvent.click(keep);
     expect(revoke).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out Pixel 9' }));
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign out' }),
-    );
-    await waitFor(() => expect(revoke).toHaveBeenCalledWith('d1'));
-    await waitFor(() => expect(toasts()).toContain('Device signed out'));
-    expect(spy).toHaveBeenCalledWith({ queryKey: devicesKeys.list });
+    expect(screen.queryByRole('group')).toBeNull();
+    expect(document.activeElement).toBe(signOutButton('Pixel 9'));
   });
 
-  it('two revokes in a row each get their own toast, even when the first answers last', async () => {
-    vi.spyOn(devicesApi, 'list').mockResolvedValue([live, used]);
-    let finishFirst: (r: { success: boolean }) => void = () => {};
-    vi.spyOn(devicesApi, 'revoke')
-      .mockReturnValueOnce(new Promise((resolve) => (finishFirst = resolve)))
-      .mockResolvedValueOnce({ success: true });
+  it('Escape keeps', async () => {
+    vi.spyOn(devicesApi, 'list').mockResolvedValue([live]);
+    const revoke = vi.spyOn(devicesApi, 'revoke').mockResolvedValue({ success: true });
     renderWithProviders(<DevicesSection />);
-    for (const name of ['Pixel 9', 'Old phone']) {
-      fireEvent.click(await screen.findByRole('button', { name: `Sign out ${name}` }));
-      fireEvent.click(
-        within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign out' }),
-      );
-    }
+    const question = await ask();
+    fireEvent.keyDown(question, { key: 'Escape' });
+    expect(screen.queryByRole('group')).toBeNull();
+    expect(revoke).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(signOutButton('Pixel 9'));
+  });
+
+  it('only one row asks at a time: the other Sign out buttons are off while one asks', async () => {
+    vi.spyOn(devicesApi, 'list').mockResolvedValue([live, used]);
+    renderWithProviders(<DevicesSection />);
+    await ask('Pixel 9');
+    const other = signOutButton('Old phone') as HTMLButtonElement;
+    expect(other.disabled).toBe(true);
+    // The reason it is off is said, not only shown.
+    expect(other.getAttribute('aria-description')).toBe('Finish the open question first.');
+    fireEvent.click(other);
+    expect(screen.getAllByRole('group')).toHaveLength(1);
+  });
+
+  it('an asked device that is no longer in the list leaves nothing off', async () => {
+    const list = vi.spyOn(devicesApi, 'list').mockResolvedValue([live, used]);
+    const { client } = renderWithProviders(<DevicesSection />);
+    await ask('Pixel 9');
+    list.mockResolvedValue([used]);
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: devicesKeys.list });
+    });
+    await waitFor(() => expect(screen.queryByText('Pixel 9')).toBeNull());
+    expect((signOutButton('Old phone') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('an asked device that was signed out elsewhere closes the question', async () => {
+    const list = vi.spyOn(devicesApi, 'list').mockResolvedValue([live]);
+    const { client } = renderWithProviders(<DevicesSection />);
+    await ask();
+    list.mockResolvedValue([{ ...live, revoked_at: NOW.getTime() }]);
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: devicesKeys.list });
+    });
+    await waitFor(() => expect(screen.queryByRole('group')).toBeNull());
+    expect(screen.getByText('Signed out')).toBeTruthy();
+  });
+
+  it('confirming revokes, refreshes the list and says so; both buttons are off while it runs', async () => {
+    vi.spyOn(devicesApi, 'list').mockResolvedValue([live]);
+    let finish: (r: { success: boolean }) => void = () => {};
+    const revoke = vi
+      .spyOn(devicesApi, 'revoke')
+      .mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const { client } = renderWithProviders(<DevicesSection />);
+    const spy = vi.spyOn(client, 'invalidateQueries');
+    const question = await ask();
+    fireEvent.click(within(question).getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('d1'));
+    await waitFor(() =>
+      expect(
+        (within(question).getByRole('button', { name: 'Keep' }) as HTMLButtonElement).disabled,
+      ).toBe(true),
+    );
+    expect(
+      (within(question).getByRole('button', { name: 'Sign out' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    await act(async () => finish({ success: true }));
     await waitFor(() => expect(toasts()).toEqual(['Device signed out']));
-    finishFirst({ success: true });
-    await waitFor(() => expect(toasts()).toEqual(['Device signed out', 'Device signed out']));
+    expect(spy).toHaveBeenCalledWith({ queryKey: devicesKeys.list });
+    expect(screen.queryByRole('group')).toBeNull();
   });
 
   it('a 404 toasts that the device was gone and refreshes the list', async () => {
@@ -142,36 +213,29 @@ describe('DevicesSection', () => {
     vi.spyOn(devicesApi, 'revoke').mockRejectedValue(new ApiError(404, {}, 'Device not found'));
     const { client } = renderWithProviders(<DevicesSection />);
     const spy = vi.spyOn(client, 'invalidateQueries');
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign out Pixel 9' }));
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign out' }),
-    );
-    await waitFor(() => expect(toasts()).toContain('That device was already gone.'));
+    const question = await ask();
+    fireEvent.click(within(question).getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(toasts()).toEqual(['That device was already gone.']));
     expect(spy).toHaveBeenCalledWith({ queryKey: devicesKeys.list });
   });
 
-  it('a failed revoke toasts the message and keeps the row', async () => {
+  it('a failed revoke toasts what to do, closes the question and keeps the row', async () => {
     vi.spyOn(devicesApi, 'list').mockResolvedValue([live]);
     vi.spyOn(devicesApi, 'revoke').mockRejectedValue(new ApiError(500, {}, 'Database is locked'));
     renderWithProviders(<DevicesSection />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign out Pixel 9' }));
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign out' }),
-    );
-    await waitFor(() => expect(toasts()).toContain('Database is locked'));
-    expect(screen.getByText('Pixel 9')).toBeTruthy();
+    const question = await ask();
+    fireEvent.click(within(question).getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(toasts()).toEqual(["Couldn't sign the device out. Try again."]));
+    expect(screen.queryByRole('group')).toBeNull();
+    expect(document.activeElement).toBe(signOutButton('Pixel 9'));
   });
 
-  it('a 403 adds no toast of its own (the client already showed one)', async () => {
+  it.each([401, 403])('a %i adds no toast of its own', async (status) => {
     vi.spyOn(devicesApi, 'list').mockResolvedValue([live]);
-    const revoke = vi
-      .spyOn(devicesApi, 'revoke')
-      .mockRejectedValue(new ApiError(403, {}, 'Forbidden'));
+    const revoke = vi.spyOn(devicesApi, 'revoke').mockRejectedValue(new ApiError(status, {}, 'No'));
     renderWithProviders(<DevicesSection />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign out Pixel 9' }));
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign out' }),
-    );
+    const question = await ask();
+    fireEvent.click(within(question).getByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(revoke).toHaveBeenCalled());
     await act(async () => {});
     expect(toasts()).toEqual([]);

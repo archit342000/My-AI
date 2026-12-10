@@ -243,7 +243,7 @@
 .crud-rows {
   width: 100%;
 }
-/* The plain list of rows that Models and Signed-in devices still draw. */
+/* The plain list of rows that Models and Providers still draw. */
 .crud-list {
   display: flex;
   flex-direction: column;
@@ -682,6 +682,16 @@
 .dev > .ui-notice {
   width: 100%;
 }
-.dev__sub {
+/* A device's name wraps rather than being cut, so a long one stays readable. */
+.dev-row .ui-row__title,
+.dev-row .ui-row__sub {
   overflow-wrap: anywhere;
+  white-space: normal;
+}
+.dev-row--out .ui-row__title,
+.dev-row--out .ui-row__start {
+  color: var(--muted);
+}
+.dev__note {
+  margin: 0;
 }

@@ -60,6 +60,8 @@ export const UI_ICON_PATHS = {
   bookmark: '<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/>',
   nodes:
     '<circle cx="6" cy="6" r="2.400"/><circle cx="18" cy="6" r="2.400"/><circle cx="12" cy="18" r="2.400"/><path d="M7.600 8l3.200 7.800M16.400 8l-3.200 7.800M8.400 6h7.200"/>',
+  /** The Console at Rest `phone`: a device with its home bar. (`phone` here is the workspace handset.) */
+  device: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 18h2"/>',
   picture:
     '<rect x="3" y="5" width="18" height="14" rx="2.500"/><circle cx="9" cy="10.500" r="1.600"/><path d="M4 17l5-4.500 3.500 3 3-2.500L20 17"/>',
 } as const;
