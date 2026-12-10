@@ -97,6 +97,31 @@ describe('ChatSection', () => {
     expect(within(option(/openai\/gpt-4o/)).queryByText(/Loaded|Loading|Not loaded/)).toBeNull();
   });
 
+  it('the picker has no search box, its pop-up carries the box name the list styles key on, and a model that cannot chat reads so', async () => {
+    vi.spyOn(modelsApi, 'list').mockResolvedValue([
+      {
+        id: 'm1',
+        status: { value: 'loaded' },
+        provider: { id: 'p0', name: 'llamacpp', kind: 'llamacpp' },
+      },
+      {
+        id: 'nomic-embed-text',
+        status: { value: 'loaded' },
+        provider: { id: 'p0', name: 'llamacpp', kind: 'llamacpp' },
+        capabilities: { embedding: true },
+      },
+    ] as never);
+    renderWithProviders(<ChatSection />);
+    fireEvent.click(screen.getByRole('combobox', { name: 'Model' }));
+    const listbox = await screen.findByRole('listbox');
+    // `settings.css` styles the Model list through this label (width, rows, the sheet's title).
+    expect(listbox.getAttribute('aria-label')).toBe('Model');
+    expect(within(listbox).queryByRole('searchbox')).toBeNull();
+    const other = await within(listbox).findByRole('option', { name: /nomic-embed-text/ });
+    expect(within(other).getByText('Cannot answer chat')).toBeTruthy();
+    expect(within(other).queryByText(/Loaded|Loading|Not loaded/)).toBeNull();
+  });
+
   it('the thinking profile is a choice of three; None turns thinking off', () => {
     renderWithProviders(<ChatSection />);
     const group = screen.getByRole('radiogroup', { name: 'Thinking profile' });

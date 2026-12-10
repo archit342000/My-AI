@@ -174,10 +174,18 @@ describe('model picker grouped by provider', () => {
     expect('hint' in remote!).toBe(false);
   });
 
-  it('a non-chat model of this server keeps its status under Other', () => {
+  it('a model that cannot answer chat reads "Cannot answer chat" under Other and shows no status', () => {
     const options = modelSelectOptions([openai('openai/x'), llama('embeddinggemma', 'loaded')]);
     const emb = options.find((o) => o.value === 'embeddinggemma');
     expect(emb!.group).toBe('Other');
+    expect(emb!.detail).toBe('Cannot answer chat');
+    expect('status' in emb!).toBe(false);
+  });
+
+  it('a model under Other keeps one line when the second line is left out', () => {
+    const [emb] = modelSelectOptions([llama('embeddinggemma', 'loaded')], { detail: false });
+    expect('detail' in emb!).toBe(false);
+    // The Speed test (no second line) tests any model on this server, so it keeps the status.
     expect(emb!.status).toEqual({ label: 'Loaded', tone: 'ok' });
   });
 

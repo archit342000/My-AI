@@ -107,8 +107,6 @@ export function ChatSection() {
               id={id}
               aria-label="Model"
               placeholder="Choose a model"
-              searchable
-              searchPlaceholder="Search models"
               value={model ?? ''}
               options={modelSelectOptions(models.data ?? [])}
               onChange={(next) => apply(() => store().setModel(next, next))}

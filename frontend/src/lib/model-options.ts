@@ -72,6 +72,9 @@ export function groupModels<T extends ModelLike>(models: T[]): ModelGroup<T>[] {
   return groups;
 }
 
+/** The second line of a model under Other: it is listed, but it cannot answer chat. */
+const NOT_CHAT_DETAIL = 'Cannot answer chat';
+
 /** Ids of models that cannot answer chat: embedding models, placeholders and the `default` alias. */
 const NON_CHAT = [/embedding/i, /^placeholder$/i, /^default$/i];
 
@@ -118,8 +121,8 @@ function isChatEntry(m: ModelLike): boolean {
  * providers, chat models are grouped under their provider, providers in the order the server
  * listed them and loaded models first within one (a model without a provider counts as llamacpp).
  * Each has a detail line for its window and capabilities (unless `detail` is false), and every
- * non-chat model goes last under "Other". A model on this server ends in a status (Loaded,
- * Loading, Not loaded); a provider's model has none.
+ * non-chat model goes last under "Other" with the second line "Cannot answer chat" and no status. A
+ * model on this server ends in a status (Loaded, Loading, Not loaded); a provider's model has none.
  */
 export function modelSelectOptions(
   models: ModelLike[],
@@ -152,8 +155,10 @@ export function modelSelectOptions(
     value: m.id,
     label: m.id,
     group: isChatEntry(m) ? providerOf(m) : 'Other',
-    ...(detail ? { detail: modelDetail(m) } : {}),
-    ...withStatus(m),
+    ...(detail ? { detail: isChatEntry(m) ? modelDetail(m) : NOT_CHAT_DETAIL } : {}),
+    // In the chat picker a model that cannot answer chat is listed last and says so, so its state is not shown.
+    // Where the second line is left out (the Speed test, which tests any model on this server) every row keeps it.
+    ...(isChatEntry(m) || !detail ? withStatus(m) : {}),
   }));
 }
 

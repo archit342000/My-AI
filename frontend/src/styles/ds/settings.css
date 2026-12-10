@@ -684,6 +684,55 @@
   }
 }
 
+/*
+ * ── The Model picker's list (Chat, Model): the hand-off's look around the library's Select ──
+ * The library puts the box's aria-label on its pop-up (a menu on a computer, a sheet on a phone), which is
+ * the only handle there is. The list is wide enough to read, is not cut at 320px (the pop-up still keeps to the
+ * screen and scrolls past it), and its rows run edge to edge so the chosen one is a full-width tint. The pop-up
+ * is solid, laid over the page (rule 3.3), and the sheet carries the box's name as its title. Library open
+ * items: the tick on the chosen option, a title for the sheet, a solid sheet in frosted mode.
+ */
+
+.ui-popover[role='listbox'][aria-label='Model'],
+.ui-sheet[role='listbox'][aria-label='Model'] {
+  background: linear-gradient(var(--pop), var(--pop)), var(--bg);
+}
+@media (min-width: 1100px) {
+  .ui-popover[role='listbox'][aria-label='Model'] {
+    /* The library sets the width inline, from the box, and keeps the list on the screen by that width; the
+       list is wider than the box, so only a window with room to the right of the box gets it. */
+    width: 380px !important;
+  }
+}
+.ui-popover[aria-label='Model'] .ui-select__list,
+.ui-sheet[aria-label='Model'] .ui-select__list {
+  gap: 0;
+  max-height: none;
+  padding: 0 0 var(--space-2);
+}
+.ui-popover[aria-label='Model'] .ui-select__group,
+.ui-sheet[aria-label='Model'] .ui-select__group {
+  padding: var(--space-2) var(--space-4) var(--space-1);
+}
+.ui-popover[aria-label='Model'] .ui-select__option,
+.ui-sheet[aria-label='Model'] .ui-select__option {
+  padding-inline: var(--space-4);
+  border-radius: 0;
+}
+.ui-sheet[role='listbox'][aria-label='Model']::before {
+  content: attr(aria-label);
+  order: 1;
+  padding: 0 var(--space-4) var(--space-1);
+  font-family: var(--display);
+  font-size: var(--text-popup);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.ui-sheet[aria-label='Model'] > .ui-select__list {
+  order: 2;
+  padding-bottom: var(--space-4);
+}
+
 /* ── Devices: the list of signed-in phones ── */
 
 .dev {
