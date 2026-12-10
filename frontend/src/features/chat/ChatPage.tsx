@@ -10,6 +10,7 @@ import { toTurns } from '../../lib/chat-model';
 import { useStreamStore } from '../../state/stream-store';
 import { useUiStore } from '../../state/ui-store';
 import { ArtifactDrawer } from '../artifacts/ArtifactDrawer';
+import { ChatMenuButton } from './ChatMenuButton';
 import { ForkOrigin } from './ForkOrigin';
 import { MessageList } from './MessageList';
 import { reattachTurn } from './send-turn';
@@ -166,11 +167,14 @@ export function ChatPage() {
   return (
     <>
       <PageTitle>
-        <ChatTitle
-          chatId={data.id}
-          title={data.title || 'Untitled chat'}
-          after={<ForkOrigin forkedFrom={data.forked_from} forkedFromId={data.forked_from_id} />}
-        />
+        <div className="chat-title-bar">
+          <ChatTitle
+            chatId={data.id}
+            title={data.title || 'Untitled chat'}
+            after={<ForkOrigin forkedFrom={data.forked_from} forkedFromId={data.forked_from_id} />}
+          />
+          <ChatMenuButton chat={data} />
+        </div>
       </PageTitle>
       <MessageList
         turns={turns}

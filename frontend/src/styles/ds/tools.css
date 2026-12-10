@@ -52,33 +52,6 @@
   padding: var(--space-5);
   text-align: center;
 }
-.portal-wait__bars {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  width: min(220px, 60%);
-}
-@keyframes portal-wait {
-  to {
-    background-position: -200% 0;
-  }
-}
-.portal-wait__bars > i {
-  display: block;
-  height: 12px;
-  border-radius: 6px;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--code-fg) 8%, transparent) 25%,
-    color-mix(in srgb, var(--code-fg) 18%, transparent) 50%,
-    color-mix(in srgb, var(--code-fg) 8%, transparent) 75%
-  );
-  background-size: 200% 100%;
-  animation: portal-wait 1.6s linear infinite;
-}
-.portal-wait__bars > i + i {
-  width: 70%;
-}
 .portal-fail__why {
   max-width: 24rem;
   color: var(--code-comment);
@@ -392,8 +365,9 @@
     min-height: 56px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .portal-wait__bars > i {
-    animation: none;
-  }
+
+/* A waiting row in the code run history: as tall as a real run row. */
+.code-history__skel {
+  width: 100%;
+  height: var(--touch);
 }

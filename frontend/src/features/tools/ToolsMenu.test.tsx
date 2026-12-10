@@ -1,8 +1,8 @@
-import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import { renderWithProviders } from '../../test/render';
 import { ADMIN, USER, signInAs } from '../../test/roles';
+import { useModalStore } from '../../state/modal-store';
 import { ToolsMenu } from './ToolsMenu';
 
 function openMenu() {
@@ -34,64 +34,54 @@ describe('ToolsMenu placement', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-    document.documentElement.style.removeProperty('--space-2');
   });
 
-  /** The wrench sits near the bottom; the composer box around it starts higher. */
-  function stubLayout() {
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      const box = this.id === 'composer-box';
-      return (
-        box
-          ? { left: 10, top: 700, width: 370, height: 90, right: 380, bottom: 790 }
-          : { left: 60, top: 740, width: 40, height: 40, right: 100, bottom: 780 }
-      ) as DOMRect;
-    });
-  }
-
-  function renderMenu() {
-    const sheetRef = createRef<HTMLDivElement>();
-    renderWithProviders(
-      <div id="composer-box" ref={sheetRef}>
-        <ToolsMenu sheetAnchorRef={sheetRef} />
-      </div>,
+  /** The wrench sits near the bottom of the screen. */
+  function stubWrench() {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      () => ({ left: 60, top: 740, width: 40, height: 40, right: 100, bottom: 780 }) as DOMRect,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'AI tools' }));
-    return screen.getByRole('dialog', { name: 'AI tools' });
   }
 
-  it('on a wide screen the panel sits 8px above the wrench, whatever its height', () => {
+  it('on a wide screen the panel is a popover 8px above the wrench, whatever its height', () => {
     signInAs(USER);
-    stubLayout();
-    const panel = renderMenu();
+    stubWrench();
+    openMenu();
+    const panel = screen.getByRole('dialog', { name: 'AI tools' });
     expect(panel.style.bottom).toBe(`${window.innerHeight - 740 + 8}px`);
-    expect(panel.style.top).toBe('');
     expect(panel.style.width).toBe('320px');
+    expect(document.querySelector('.ui-sheet')).toBeNull();
   });
 
-  it('on a phone it is a sheet on top of the composer box, as wide as the screen less 8px a side', () => {
+  it('on a phone it is the library sheet, not a popover', () => {
     signInAs(USER);
-    stubLayout();
-    // The sheet's side margin is the shared `--space-2`; jsdom loads no sheets, so set it here.
-    document.documentElement.style.setProperty('--space-2', '8px');
     vi.stubGlobal(
       'matchMedia',
       vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
     );
-    const panel = renderMenu();
-    expect(panel.style.bottom).toBe(`${window.innerHeight - 700 + 8}px`);
-    expect(panel.style.width).toBe(`${window.innerWidth - 16}px`);
-    expect(panel.style.left).toBe('8px');
+    openMenu();
+    const sheet = screen.getByRole('dialog', { name: 'AI tools' });
+    expect(sheet.closest('.ui-sheet')).not.toBeNull();
+    expect(document.querySelector('.ui-popover')).toBeNull();
+    // The switches and the two actions are in it, like on a computer.
+    expect(screen.getByText('Research')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Code execution history' })).toBeInTheDocument();
   });
 
   it('Escape closes it and returns focus to the wrench', () => {
     signInAs(USER);
-    stubLayout();
-    renderMenu();
+    stubWrench();
+    openMenu();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(document.querySelector('.ui-popover')).toBeNull();
     expect(document.activeElement?.id).toBe('tools-button');
+  });
+
+  it('choosing Code execution history closes the menu and asks for that window', () => {
+    signInAs(USER);
+    openMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'Code execution history' }));
+    expect(screen.queryByRole('dialog', { name: 'AI tools' })).toBeNull();
+    expect(useModalStore.getState().open).toBe('code-history');
   });
 });

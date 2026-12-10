@@ -474,7 +474,7 @@ export function Composer() {
               >
                 <Icon name="attach" size={19} />
               </button>
-              <ToolsMenu sheetAnchorRef={inputContainer} />
+              <ToolsMenu />
               <ActiveTools />
               {attachments.map((a) => (
                 <AttachmentChip

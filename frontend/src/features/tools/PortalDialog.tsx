@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { portalApi } from '../../api/filesystem';
-import { Button, StatusLight, Window } from '@archit342000/console-react';
+import { Button, StatusLight, Window, WorkingDots } from '@archit342000/console-react';
 
 /**
  * The browser window: the AI's own browser, shown live. It starts a session when it opens and says
@@ -29,12 +29,8 @@ export function PortalDialog({ open, onClose }: { open: boolean; onClose: () => 
         {/* The remote screen is a picture of another computer: it keeps its own dark surround day and night. */}
         <div className="portal-screen">
           {starting ? (
-            <div className="portal-wait" role="status">
-              <div className="portal-wait__bars" aria-hidden="true">
-                <i />
-                <i />
-              </div>
-              <span>Starting the browser</span>
+            <div className="portal-wait">
+              <WorkingDots>Starting the browser</WorkingDots>
             </div>
           ) : session.isError ? (
             <div className="portal-fail" role="alert">

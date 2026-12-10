@@ -30,6 +30,8 @@ describe('PortalDialog', () => {
     vi.spyOn(portalApi, 'init').mockReturnValue(new Promise(() => undefined));
     renderWithProviders(<PortalDialog open onClose={() => undefined} />);
     expect(screen.getByText('Starting the browser')).toBeTruthy();
+    // The library's working dots, announced once.
+    expect(document.querySelectorAll('.ui-working')).toHaveLength(1);
     expect(screen.getByText('Starting')).toBeTruthy(); // the light in the title bar
   });
 

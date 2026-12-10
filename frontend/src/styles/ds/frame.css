@@ -427,6 +427,29 @@ main {
   display: none;
 }
 
+/* The chat's name in the header with its menu button beside it: the name gives way and the
+   button stays. */
+.chat-title-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+/* Its negative margin pulls it left by `--space-2`; the limit allows for that so short words
+   are not clipped. */
+.chat-title-bar .chat-title-display {
+  min-width: 0;
+  max-width: calc(100% + var(--space-2));
+}
+/* A forked chat shows where it came from after the title: the title still gives way first. */
+.chat-title-bar .chat-title-header:has(.fork-origin) .chat-title-display {
+  max-width: calc(100% + var(--space-2));
+}
+/* The button sits in the library's tooltip anchor, which is what the row keeps whole. */
+.chat-title-bar > .ui-tooltip-anchor {
+  flex: none;
+}
+
 /* The chat's name in the header: press it to rename. */
 .chat-title-header,
 .chat-title-row {

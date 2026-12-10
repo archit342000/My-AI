@@ -93,7 +93,8 @@ describe('CodeHistoryDialog', () => {
       route: '/chat/c1',
       path: '/chat/:chatId',
     });
-    expect(screen.getByRole('status', { name: 'Loading the runs' })).toBeTruthy();
+    const waiting = screen.getByRole('status', { name: 'Loading the runs' });
+    expect(waiting.querySelectorAll('.skel')).toHaveLength(4);
   });
 
   it('labels a run with no exit code and no timeout as Failed, and copes with missing time fields', async () => {

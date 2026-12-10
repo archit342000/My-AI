@@ -29,20 +29,31 @@ export function ChatMenuProvider({ children }: { children: ReactNode }) {
   const workspaces = useWorkspaceList();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const activeChat = useMatch('/chat/:chatId');
+  // The chat on screen, read when a slow delete finishes rather than when it was asked for.
+  const openChatId = useRef<string | undefined>(undefined);
+  openChatId.current = useMatch('/chat/:chatId')?.params.chatId;
   const [menu, setMenu] = useState<{ target: Target; x: number; y: number } | null>(null);
   const [pending, setPending] = useState<Pending>(null);
   // The row whose menu was opened: the rename and new-workspace pop-ups attach to it.
   const anchorRef = useRef<HTMLElement | null>(null);
 
-  async function run(action: () => Promise<unknown>, failure: string) {
+  /**
+   * Runs a change and refreshes what shows it, whether it went through or stopped halfway (a new
+   * workspace may exist though the move after it failed). `false` after a failure, toasted.
+   */
+  async function run(action: () => Promise<unknown>, failure: string, chatId?: string) {
+    let done = true;
     try {
       await action();
-      await queryClient.invalidateQueries({ queryKey: queryKeys.chats });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.workspaces });
     } catch (err) {
+      done = false;
       showToast(err instanceof Error ? err.message : failure, 'error');
     }
+    await queryClient.invalidateQueries({ queryKey: queryKeys.chats });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.workspaces });
+    // The open chat's own page (its title, its workspace) reads the chat itself, not the list.
+    if (chatId) await queryClient.invalidateQueries({ queryKey: queryKeys.chat(chatId) });
+    return done;
   }
 
   function menuItems(target: Target): MenuEntry[] {
@@ -59,6 +70,7 @@ export function ChatMenuProvider({ children }: { children: ReactNode }) {
             void run(
               () => chatsApi.patch(chat.id, { workspace_id: w.id }),
               'The chat could not be moved. Try again.',
+              chat.id,
             ),
         }));
       const submenu: MenuEntry[] = [...destinations];
@@ -73,6 +85,7 @@ export function ChatMenuProvider({ children }: { children: ReactNode }) {
             void run(
               () => chatsApi.patch(chat.id, { workspace_id: null }),
               'The chat could not be moved. Try again.',
+              chat.id,
             ),
         });
       }
@@ -129,10 +142,14 @@ export function ChatMenuProvider({ children }: { children: ReactNode }) {
         label: 'Move all chats out',
         icon: 'close',
         onSelect: () =>
-          void run(async () => {
-            for (const c of (chats.data ?? []).filter((x) => x.workspace_id === workspace.id))
-              await chatsApi.patch(c.id, { workspace_id: null });
-          }, 'The chats could not be moved out. Try again.'),
+          void run(
+            async () => {
+              for (const c of (chats.data ?? []).filter((x) => x.workspace_id === workspace.id))
+                await chatsApi.patch(c.id, { workspace_id: null });
+            },
+            'The chats could not be moved out. Try again.',
+            openChatId.current,
+          ),
       },
       { type: 'separator', id: 'sep-danger' },
       {
@@ -152,15 +169,21 @@ export function ChatMenuProvider({ children }: { children: ReactNode }) {
   async function confirmDelete(t: Target) {
     if (t.kind === 'chat') {
       // A chat that is generating is stopped first (the server's delete does not stop its turn).
-      await run(async () => {
+      const deleted = await run(async () => {
         await stopIfStreaming(t.chat.id, Boolean(t.chat.is_running));
         return chatsApi.remove(t.chat.id);
       }, 'It could not be deleted. Try again.');
-      if (activeChat?.params.chatId === t.chat.id) navigate('/', { replace: true });
+      // The chat is gone, so its own query is not refreshed (it would only ask for a 404).
+      // Only a chat that is gone gives way to Home, and only if it is still the one on screen.
+      if (deleted && openChatId.current === t.chat.id) {
+        navigate('/', { replace: true });
+      }
     } else {
       await run(
         () => chatsApi.deleteWorkspace(t.workspace.id),
         'It could not be deleted. Try again.',
+        // Its chats move out of it, the open one too.
+        openChatId.current,
       );
     }
   }
@@ -172,6 +195,7 @@ export function ChatMenuProvider({ children }: { children: ReactNode }) {
       await run(
         () => chatsApi.patch(t.chat.id, { title: name }),
         'The name could not be changed. Try again.',
+        t.chat.id,
       );
     else
       await run(
@@ -222,10 +246,14 @@ export function ChatMenuProvider({ children }: { children: ReactNode }) {
           const t = pending?.target;
           setPending(null);
           if (t?.kind === 'chat' && v.trim()) {
-            void run(async () => {
-              const ws = await chatsApi.createWorkspace(v.trim());
-              await chatsApi.patch(t.chat.id, { workspace_id: ws.id });
-            }, 'The chat could not be moved. Try again.');
+            void run(
+              async () => {
+                const ws = await chatsApi.createWorkspace(v.trim());
+                await chatsApi.patch(t.chat.id, { workspace_id: ws.id });
+              },
+              'The chat could not be moved. Try again.',
+              t.chat.id,
+            );
           }
         }}
       />

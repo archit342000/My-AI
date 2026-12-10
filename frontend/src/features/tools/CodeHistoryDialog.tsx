@@ -1,7 +1,7 @@
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { useMatch } from 'react-router';
 import { codeExecApi } from '../../api/filesystem';
-import { EmptyState, Notice, Window } from '@archit342000/console-react';
+import { EmptyState, Notice, Skeleton, Window } from '@archit342000/console-react';
 import { RunCard } from './RunCard';
 
 /** The code runs of the chat that is open, newest first: each folds open to its code and output. */
@@ -41,7 +41,7 @@ export function CodeHistoryDialog({ open, onClose }: { open: boolean; onClose: (
         ) : history.isPending ? (
           <div className="loglist" role="status" aria-label="Loading the runs">
             {Array.from({ length: 4 }, (_, i) => (
-              <div key={i} className="log-row log-row--placeholder" aria-hidden="true" />
+              <Skeleton key={i} className="code-history__skel" />
             ))}
           </div>
         ) : runs.length === 0 ? (
