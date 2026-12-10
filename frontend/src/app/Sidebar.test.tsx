@@ -176,6 +176,16 @@ describe('Sidebar by role', () => {
     expect(screen.getByText('admin@test.io')).toBeInTheDocument();
   });
 
+  it("the app's mark is the library's, beside the name, and says nothing itself", () => {
+    renderWithProviders(withProbe);
+    const brand = screen.getByRole('button', { name: 'My AI' });
+    const mark = brand.querySelector('svg.ui-app-mark');
+    expect(mark).not.toBeNull();
+    expect(mark).toHaveAttribute('aria-hidden', 'true');
+    expect(mark).toHaveAttribute('width', '26');
+    expect(brand.querySelectorAll('svg')).toHaveLength(1);
+  });
+
   it('pressing the app mark sends a ripple through the sphere', () => {
     const seen: string[] = [];
     const off = subscribeSphere((signal) => seen.push(signal.type));

@@ -28,7 +28,7 @@ A React build missing from `dist/` returns 503 with the build command.
 | `src/components/` | `icons/`, `markdown/`, `background/` (the app's own sphere and, until MA-142, its own `DeadEnd`). The controls (Button, Field, Select, Modal, Window, Toast and the rest) come from `@archit342000/console-react` |
 | `src/features/` | `chat/`, `composer/`, `sidebar/`, `artifacts/`, `workspace/`, `settings/`, `tools/`, `logs/`, `home/`, `dev/` |
 | `src/lib/` | Pure logic with unit tests: markdown pipeline, chat model, scroll, particles, theme |
-| `public/` | Files copied as-is to the `dist/` root: `theme-init.js`, loaded from `index.html` before the app |
+| `public/` | Files copied as-is to the `dist/` root: `theme-init.js` (loaded before the app) and the seven icon files (`frontend/README.md`, "The icon and the mark") |
 | `src/state/` | Zustand stores: UI, settings, stream, modal, current user |
 | `src/styles/` | `fonts.css`, and `ds/` (the app's own sheets, one per area: frame, home, chat, content, files, workspace, settings, logs, tools, phone, dev). Values and the controls' styles come from the packages |
 | `scripts/` | Generators for icon and tool-label data from `static/js/` |

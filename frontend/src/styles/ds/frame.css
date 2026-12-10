@@ -97,10 +97,6 @@
   letter-spacing: -0.01em;
   cursor: pointer;
 }
-.sidebar-brand svg {
-  flex: none;
-  color: var(--accent);
-}
 .sidebar-text {
   overflow: hidden;
   text-overflow: ellipsis;
