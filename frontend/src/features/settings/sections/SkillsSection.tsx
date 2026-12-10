@@ -52,6 +52,7 @@ export function SkillsSection() {
           await refresh();
         }}
       />
+      <p className="ui-hint">Type a skill’s /name in the message box to run it.</p>
     </SettingsSection>
   );
 }

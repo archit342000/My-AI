@@ -187,7 +187,7 @@ export function AgentsSection() {
       <SettingsGroup label="The AI's browser">
         <SettingRow
           label="Browser stealth"
-          hint="How hard the AI's browser tries to pass as a person's. Advanced gets into more sites, and is slower."
+          hint="How hard the AI’s browser works to look like a person’s."
           wide
         >
           {() => (

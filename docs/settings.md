@@ -44,7 +44,7 @@ The list of parts sits beside one scrolling column that holds every part, the tw
 
 - Agents: the GitHub token is write-only (sent once, never read back); "Token saved" is a brief message.
 - Chat: Temperature and Top P are sliders; until one is moved the model's own setting is used, and "Use the model's own" puts it back.
-- Speed test (in Models; on a phone a row opens it as its own screen, `SpeedTestEntry`): one main button (Run, then Stop), a bar, three figures and the library's line chart; Run asks first because it unloads the model in use; only models on this server are offered.
+- Speed test (in Models; on a phone a row opens it as its own screen, `SpeedTestEntry`): a plain number box for how far to fill the model's memory, one main button (Run, then Stop), a bar, three figures and the library's line chart; Run asks first because it unloads the model in use; only models on this server are offered.
 - Memory has a text search, a tag filter and a sort; skills have a text search (`lib/list-filter.ts`).
 - Signed-in devices (`sections/DevicesSection.tsx`) lists the caller's phones with Sign out (after a confirmation); a phone signs in on the phone itself, so there is no add action and no secret (`docs/standards/security.md`).
 - Providers (admin) adds and edits providers, enables or disables them and their models, sets or removes a key, tests, refreshes models and edits each model's window and capabilities; a key is write-only. Every write to an existing provider goes through `useProviderWrite`, which holds the provider until the list is read again. The model picker (`lib/model-options.ts`) groups by provider with window and capabilities; Load and Unload are llama.cpp only.
