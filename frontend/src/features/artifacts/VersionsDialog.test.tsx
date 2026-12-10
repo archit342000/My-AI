@@ -12,6 +12,8 @@ const versions = [
 function setup(over: Partial<Parameters<typeof VersionsDialog>[0]> = {}) {
   vi.spyOn(artifactsApi, 'versions').mockResolvedValue(versions as never);
   vi.spyOn(artifactsApi, 'currentVersion').mockResolvedValue(2);
+  // The newest earlier version is picked at once, so it is read at once.
+  vi.spyOn(artifactsApi, 'version').mockResolvedValue({ content: 'old content' });
   const props = {
     open: true,
     onClose: vi.fn(),
@@ -27,7 +29,7 @@ function setup(over: Partial<Parameters<typeof VersionsDialog>[0]> = {}) {
 afterEach(() => vi.restoreAllMocks());
 
 const pick = async (n: number) =>
-  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^Version ${n}`) }));
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`Version ${n}\\b`) }));
 const confirmRestore = async () =>
   fireEvent.click(
     within(await screen.findByRole('dialog', { name: 'Restore this version?' })).getByRole(
@@ -39,16 +41,21 @@ const confirmRestore = async () =>
   );
 
 describe('VersionsDialog', () => {
-  it('is a window that lists the versions, marks the current one and names the file', async () => {
-    setup({ fileName: 'notes.md' });
+  it('is a window that lists the versions, marks the current one Now and picks the newest earlier one', async () => {
+    setup();
     const window = await screen.findByRole('dialog', { name: 'Version history' });
-    expect(within(window).getByText('notes.md')).toBeTruthy();
     const rows = await within(window).findAllByRole('listitem');
     expect(rows).toHaveLength(2);
-    expect(rows[1]?.textContent).toContain('Current');
-    expect(rows[1]?.textContent).toContain('My AI · fix typo');
-    expect(rows[0]?.textContent).not.toContain('Current');
-    expect(screen.getByText('Pick a version to read it.')).toBeTruthy();
+    // Newest first: the current version leads the list.
+    expect(rows[0]?.textContent).toContain('Now');
+    expect(rows[0]?.textContent).toContain('Current');
+    expect(rows[0]?.textContent).toContain('fix typo');
+    expect(rows[0]?.textContent).toMatch(/Saved/);
+    expect(rows[1]?.textContent).toContain('Version 1');
+    expect(rows[1]?.textContent).not.toContain('Current');
+    // Version 1 is picked at once, so Restore and Compare wait in the footer.
+    expect(await screen.findByLabelText('Version 1')).toHaveTextContent('old content');
+    expect(screen.getByRole('button', { name: 'Restore' })).toBeEnabled();
   });
 
   it('picking a version shows its content, who made it and when', async () => {
@@ -56,7 +63,7 @@ describe('VersionsDialog', () => {
     vi.spyOn(artifactsApi, 'version').mockResolvedValue({ content: 'old content' });
     await pick(1);
     expect(await screen.findByLabelText('Version 1')).toHaveTextContent('old content');
-    expect(screen.getByRole('button', { name: /^Version 1/ }).getAttribute('aria-current')).toBe(
+    expect(screen.getByRole('button', { name: /Version 1/ }).getAttribute('aria-current')).toBe(
       'true',
     );
     expect(screen.getByText(/^You · 1[45] Nov 2023, \d\d:\d\d$/)).toBeTruthy();
@@ -100,7 +107,6 @@ describe('VersionsDialog', () => {
     const version = vi.spyOn(artifactsApi, 'version').mockRejectedValue(new Error('version gone'));
     vi.spyOn(artifactsApi, 'diff').mockRejectedValue(new Error('cannot compare'));
     vi.spyOn(artifactsApi, 'restore').mockRejectedValue(new Error('cannot restore'));
-    await pick(1);
     expect(await screen.findByRole('alert')).toHaveTextContent('version gone');
     fireEvent.click(screen.getByRole('button', { name: 'Compare with current' }));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('cannot compare'));
@@ -132,12 +138,13 @@ describe('VersionsDialog', () => {
   it('Back returns from a version to the list (the phone view)', async () => {
     setup();
     vi.spyOn(artifactsApi, 'version').mockResolvedValue({ content: 'old content' });
-    await pick(1);
     await screen.findByLabelText('Version 1');
-    expect(document.querySelector('.versions')?.getAttribute('data-view')).toBe('view');
-    fireEvent.click(screen.getByRole('button', { name: 'Back to the versions' }));
+    // The list comes first; pressing the picked version again opens it on a screen of its own.
     expect(document.querySelector('.versions')?.getAttribute('data-view')).toBe('list');
-    expect(screen.queryByLabelText('Version 1')).toBeNull();
+    await pick(1);
+    expect(document.querySelector('.versions')?.getAttribute('data-view')).toBe('view');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(document.querySelector('.versions')?.getAttribute('data-view')).toBe('list');
   });
 
   it('says so when there are no versions', async () => {
@@ -153,6 +160,22 @@ describe('VersionsDialog', () => {
       />,
     );
     expect(await screen.findByText('No earlier versions')).toBeTruthy();
+  });
+
+  it('a file with only its current version says there are no earlier versions', async () => {
+    vi.spyOn(artifactsApi, 'versions').mockResolvedValue([versions[1]] as never);
+    vi.spyOn(artifactsApi, 'currentVersion').mockResolvedValue(2);
+    renderWithProviders(
+      <VersionsDialog
+        open
+        onClose={() => undefined}
+        artifactId="f1"
+        scope={{ chatId: 'c1' }}
+        onRestored={() => undefined}
+      />,
+    );
+    expect(await screen.findByText('No earlier versions')).toBeTruthy();
+    expect(screen.queryByText('Pick a version to read it.')).toBeNull();
   });
 
   it('a failed list load shows its message and can be tried again', async () => {
@@ -174,7 +197,7 @@ describe('VersionsDialog', () => {
     );
     list.mockResolvedValue(versions as never);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('button', { name: /^Version 1/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Version 1/ })).toBeTruthy();
   });
 
   it('when the current version is not known, it says so and Compare is off', async () => {

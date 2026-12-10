@@ -62,6 +62,7 @@ export const UI_ICON_PATHS = {
     '<circle cx="6" cy="6" r="2.400"/><circle cx="18" cy="6" r="2.400"/><circle cx="12" cy="18" r="2.400"/><path d="M7.600 8l3.200 7.800M16.400 8l-3.200 7.800M8.400 6h7.200"/>',
   picture:
     '<rect x="3" y="5" width="18" height="14" rx="2.500"/><circle cx="9" cy="10.500" r="1.600"/><path d="M4 17l5-4.500 3.500 3 3-2.500L20 17"/>',
+  code: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4"/>',
 } as const;
 
 export type UiIconName = keyof typeof UI_ICON_PATHS;

@@ -231,7 +231,8 @@ test('restoring a version asks first and restores nothing until it is confirmed'
   await page.getByRole('button', { name: 'Files', exact: true }).first().click();
   await page.getByRole('button', { name: /^notes.md/ }).click();
   await page.getByRole('button', { name: 'Version history' }).click();
-  await page.getByRole('button', { name: /^Version 1/ }).click();
+  // The newest earlier version (First draft) is picked at once, so Restore waits in the window's foot.
+  await expect(page.getByRole('button', { name: /First draft/ })).toHaveAttribute('aria-current', 'true');
   await page.getByRole('button', { name: 'Restore', exact: true }).click();
   const ask = page.getByRole('dialog', { name: 'Restore this version?' });
   await expect(ask).toBeVisible();

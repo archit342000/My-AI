@@ -215,13 +215,6 @@
   gap: 18px;
   min-height: 0;
 }
-.versions__file {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .versions__list-side {
   display: flex;
   flex: none;
@@ -232,11 +225,6 @@
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--edge-strong) transparent;
-}
-.versions__item-end {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
 }
 .versions__view {
   display: flex;
@@ -254,8 +242,11 @@
   gap: 10px;
   min-height: var(--touch);
 }
-.versions__back {
-  display: none;
+.versions__actions {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 .versions__who {
   display: flex;
@@ -336,8 +327,12 @@
   .versions[data-view='view'] > .versions__list-side {
     display: none;
   }
-  .versions__back {
-    display: inline-flex;
+  /* Restore above Compare with current, both the full width, at the foot of the list. */
+  .versions__actions {
+    flex-direction: column-reverse;
+  }
+  .versions__actions > .ui-button {
+    width: 100%;
   }
 }
 @media (prefers-reduced-motion: reduce) {

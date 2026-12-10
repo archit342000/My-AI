@@ -11,19 +11,23 @@ import {
   Rows,
   showToast,
   Skeleton,
-  TickRule,
+  Window,
 } from '@archit342000/console-react';
 import { useNavigate, useParams } from 'react-router';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { artifactsKey, fetchArtifactList } from '../../api/filesystem';
 import { GonePage } from '../../app/DeadEnds';
 import { PageTitle } from '../../app/PageTitle';
 import { apiRequest } from '../../api/client';
 import { chatsApi, queryKeys } from '../../api/chats';
 import { Icon } from '../../components/icons/Icon';
 import { fullDateTime, whenLabel } from '../../lib/format-time';
+import { languageLabel } from '../../lib/labels';
 import { workspaceEmoji, workspaceIconName } from '../../lib/workspace-icon';
 import { useUiStore } from '../../state/ui-store';
+import { fileIconName, isDirectoryEntry } from '../artifacts/artifact-tree';
 import { ArtifactPanel } from '../artifacts/ArtifactPanel';
+import type { FileBrowserHandle } from '../artifacts/FileBrowser';
 import { IconPickerDialog } from '../sidebar/IconPickerDialog';
 import { useChatList, useWorkspaceList } from '../chat/useChatQueries';
 
@@ -36,12 +40,18 @@ export function WorkspacePage() {
   const queryClient = useQueryClient();
   const workspaces = useWorkspaceList();
   const chats = useChatList();
+  const files = useQuery({
+    queryKey: artifactsKey({ workspaceId }),
+    queryFn: () => fetchArtifactList({ workspaceId }),
+  });
   const workspace = workspaces.data?.find((w) => w.id === workspaceId);
   const members = (chats.data ?? []).filter((c) => c.workspace_id === workspaceId);
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pickingIcon, setPickingIcon] = useState(false);
-  const renameButton = useRef<HTMLButtonElement>(null);
+  const [viewing, setViewing] = useState<{ fileId: string | null } | null>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const panel = useRef<FileBrowserHandle>(null);
   const navigate = useNavigate();
 
   const rename = useMutation({
@@ -126,136 +136,204 @@ export function WorkspacePage() {
   }
 
   const headerIcon = workspaceIconName(workspace.icon);
+  /** Nothing typed is lost: the file is saved first, and the window stays open if that fails. */
+  const closeFiles = async () => {
+    if ((await panel.current?.flush()) !== false) setViewing(null);
+  };
   const startChat = () => {
     useUiStore.getState().setNewChatWorkspaceId(workspaceId);
     navigate('/');
   };
+  // The server's own placeholder folder is not a file.
+  const fileList = (files.data?.files ?? []).filter((a) => !isDirectoryEntry(a));
+  // Nothing at all in the workspace: the page is the empty state and nothing else.
+  const isEmpty =
+    !chats.isPending &&
+    !chats.isError &&
+    !files.isPending &&
+    !files.isError &&
+    members.length === 0 &&
+    fileList.length === 0;
+
+  const more = (
+    <Menu
+      label="This workspace"
+      items={[
+        { id: 'rename', label: 'Rename', icon: 'edit', onSelect: () => setRenaming(true) },
+        {
+          id: 'icon',
+          label: 'Change icon',
+          icon: 'grid',
+          onSelect: () => setPickingIcon(true),
+        },
+        { type: 'separator', id: 'sep' },
+        {
+          id: 'delete',
+          label: 'Delete workspace',
+          icon: 'trash',
+          danger: true,
+          onSelect: () => setConfirming(true),
+        },
+      ]}
+      trigger={(props) => (
+        <IconButton
+          icon="more"
+          label="More for this workspace"
+          {...props}
+          ref={(el) => {
+            props.ref.current = el;
+            moreButton.current = el;
+          }}
+        />
+      )}
+    />
+  );
+
   return (
     <div className="workspace-view">
       <PageTitle>Workspace</PageTitle>
-      <header className="ws-head">
-        <button
-          type="button"
-          className="ui-icon-button ws-head__icon"
-          aria-label="Change the workspace icon"
-          title="Change icon"
-          onClick={() => setPickingIcon(true)}
-        >
-          {workspaceEmoji(workspace.icon) ? (
-            <span className="ws-head__emoji">{workspaceEmoji(workspace.icon)}</span>
-          ) : (
-            <Icon name={headerIcon} size={24} />
-          )}
-        </button>
-        <div className="ws-head__text">
-          <h1 className="ws-head__name" title={workspace.name}>
-            {workspace.name}
-          </h1>
-          <p className="dat keep ws-head__stats">
-            {members.length} {members.length === 1 ? 'chat' : 'chats'}
-          </p>
-        </div>
-        <Menu
-          label="This workspace"
-          items={[
-            { id: 'rename', label: 'Rename', icon: 'edit', onSelect: () => setRenaming(true) },
-            {
-              id: 'icon',
-              label: 'Change icon',
-              icon: 'grid',
-              onSelect: () => setPickingIcon(true),
-            },
-            { type: 'separator', id: 'sep' },
-            {
-              id: 'delete',
-              label: 'Delete workspace',
-              icon: 'trash',
-              danger: true,
-              onSelect: () => setConfirming(true),
-            },
-          ]}
-          trigger={(props) => (
-            <IconButton
-              icon="more"
-              label="More for this workspace"
-              {...props}
-              ref={(el) => {
-                props.ref.current = el;
-                renameButton.current = el;
-              }}
-            />
-          )}
-        />
-        {members.length > 0 ? (
-          <Button variant="primary" className="ws-head__new" onClick={startChat}>
-            <Icon name="plus" size={16} />
-            New chat here
-          </Button>
-        ) : null}
-      </header>
-
-      <section className="ws-block" aria-labelledby="ws-chats-title">
-        <div className="block-head">
-          <h2 id="ws-chats-title" className="sec">
-            Chats
-          </h2>
-          <TickRule />
-        </div>
-        {members.length > 0 ? (
-          <Rows look="boxed" label="Chats in this workspace">
-            {members.map((c) => {
-              const when = whenLabel(c.timestamp);
-              return (
-                <Row
-                  key={c.id}
-                  start={<Icon name="message-square" size={18} />}
-                  title={c.title || 'Untitled chat'}
-                  sub={
-                    when ? (
-                      <time title={fullDateTime(c.timestamp)}>
-                        {/^\d\d:\d\d$/.test(when) ? `Today · ${when}` : when}
-                      </time>
-                    ) : undefined
-                  }
-                  end={<Icon name="chevron-right" size={16} />}
-                  onPress={() => navigate(`/chat/${c.id}`)}
-                />
-              );
-            })}
-          </Rows>
-        ) : chats.isPending ? null : chats.isError ? (
-          <Notice tone="bad" actionLabel="Try again" onAction={() => void chats.refetch()}>
-            The chats here could not be loaded.
-          </Notice>
-        ) : (
+      {isEmpty ? (
+        <>
+          <div className="ws-empty-tools">
+            <Button variant="ghost" size="sm" onClick={() => setViewing({ fileId: null })}>
+              Open files
+            </Button>
+            {more}
+          </div>
           <EmptyState
             className="workspace-empty"
             title="Nothing in this workspace yet"
             description="Chats you start here are kept together, along with the files they make."
             action={
               <Button variant="primary" onClick={startChat}>
+                <Icon name="plus" size={16} />
                 Start a chat here
               </Button>
             }
           />
-        )}
-      </section>
+        </>
+      ) : (
+        <div className="ws-column">
+          <header className="ws-head">
+            <button
+              type="button"
+              className="ws-head__icon"
+              aria-label="Change the workspace icon"
+              title="Change icon"
+              onClick={() => setPickingIcon(true)}
+            >
+              {workspaceEmoji(workspace.icon) ? (
+                <span className="ws-head__emoji">{workspaceEmoji(workspace.icon)}</span>
+              ) : (
+                <Icon name={headerIcon} size={22} />
+              )}
+            </button>
+            <div className="ws-head__text">
+              <h1 className="ws-head__name" title={workspace.name}>
+                {workspace.name}
+              </h1>
+              <p className="ws-head__stats">
+                {members.length} {members.length === 1 ? 'chat' : 'chats'}
+                {files.data
+                  ? ` \u00b7 ${fileList.length} ${fileList.length === 1 ? 'file' : 'files'}`
+                  : ''}
+              </p>
+            </div>
+            {!chats.isPending && !chats.isError ? (
+              <Button variant="primary" className="ws-head__new" onClick={startChat}>
+                <Icon name="plus" size={16} />
+                New chat here
+              </Button>
+            ) : null}
+            {more}
+          </header>
 
-      <section className="ws-block" aria-labelledby="ws-files-title">
-        <div className="block-head">
-          <h2 id="ws-files-title" className="sec">
-            Files
-          </h2>
-          <TickRule />
+          <section className="ws-block" aria-labelledby="ws-chats-title">
+            <h2 id="ws-chats-title" className="sec">
+              Chats
+            </h2>
+            {members.length > 0 ? (
+              <Rows look="boxed" label="Chats in this workspace">
+                {members.map((c) => {
+                  const when = whenLabel(c.timestamp);
+                  return (
+                    <Row
+                      key={c.id}
+                      start={<Icon name="message-square" size={18} />}
+                      title={c.title || 'Untitled chat'}
+                      sub={
+                        when ? (
+                          <time title={fullDateTime(c.timestamp)}>
+                            {/^\d\d:\d\d$/.test(when) ? `Today \u00b7 ${when}` : when}
+                          </time>
+                        ) : undefined
+                      }
+                      end={<Icon name="chevron-right" size={16} />}
+                      onPress={() => navigate(`/chat/${c.id}`)}
+                    />
+                  );
+                })}
+              </Rows>
+            ) : chats.isPending ? null : chats.isError ? (
+              <Notice tone="bad" actionLabel="Try again" onAction={() => void chats.refetch()}>
+                The chats here could not be loaded.
+              </Notice>
+            ) : (
+              <p className="ws-none">No chats here yet.</p>
+            )}
+          </section>
+
+          <section className="ws-block" aria-labelledby="ws-files-title">
+            <div className="ws-block__head">
+              <h2 id="ws-files-title" className="sec">
+                Files
+              </h2>
+              <Button variant="ghost" size="sm" onClick={() => setViewing({ fileId: null })}>
+                Open files
+              </Button>
+            </div>
+            {fileList.length > 0 ? (
+              <Rows look="boxed" label="Files in this workspace">
+                {fileList.map((a) => (
+                  <Row
+                    key={a.id}
+                    start={<Icon name={fileIconName(a.title)} size={18} />}
+                    title={a.title.split('/').pop() ?? a.title}
+                    sub={a.folder || (a.language ? languageLabel(a.language) : 'File')}
+                    end={<Icon name="chevron-right" size={16} />}
+                    onPress={() => setViewing({ fileId: a.id })}
+                  />
+                ))}
+              </Rows>
+            ) : files.isPending ? null : files.isError ? (
+              <Notice tone="bad" actionLabel="Try again" onAction={() => void files.refetch()}>
+                The files here could not be loaded.
+              </Notice>
+            ) : (
+              <p className="ws-none">No files yet.</p>
+            )}
+          </section>
         </div>
-        <div className="artifact-inline">
-          <ArtifactPanel scope={{ workspaceId }} />
+      )}
+
+      <Window
+        open={viewing !== null}
+        onClose={() => void closeFiles()}
+        title={workspace.name}
+        maxWidth={960}
+      >
+        <div className="ws-files">
+          <ArtifactPanel
+            ref={panel}
+            scope={{ workspaceId }}
+            initialFileId={viewing?.fileId ?? undefined}
+          />
         </div>
-      </section>
+      </Window>
 
       <PromptDialog
         open={renaming}
-        anchorRef={renameButton}
+        anchorRef={moreButton}
         title="Rename workspace"
         message="Workspace name"
         initialValue={workspace.name}

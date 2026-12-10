@@ -17,7 +17,7 @@ export function HomeLink({ primary = true }: { primary?: boolean }) {
 /** An address that leads nowhere. */
 export function NotFoundPage() {
   return (
-    <DeadEnd drawing="not-found" title="This page does not exist." actions={<HomeLink />}>
+    <DeadEnd drawing="gone" title="This page does not exist." actions={<HomeLink />}>
       The link may be old, or the address has a typing mistake.
     </DeadEnd>
   );

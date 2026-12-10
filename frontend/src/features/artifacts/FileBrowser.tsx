@@ -34,6 +34,7 @@ import {
   showToast,
   StatusLight,
   Textarea,
+  TickRule,
 } from '@archit342000/console-react';
 import { nextArtifactTitle } from '../../lib/artifact-names';
 import { useStreamStore } from '../../state/stream-store';
@@ -80,6 +81,10 @@ export interface FileBrowserProps {
   scope: ScopeRef;
   full: boolean;
   onToggleFull: () => void;
+  /** A file to open at once. */
+  initialFileId?: string;
+  /** Adds a close button to the list head and the file head. */
+  onClose?: () => void;
 }
 
 /** What the where-and-name pop-up is doing. */
@@ -94,6 +99,14 @@ const PLACE_TEXT: Record<Place['kind'], { title: string; nameLabel: string; conf
   rename: { title: 'Rename or move', nameLabel: 'File name', confirm: 'Save' },
 };
 
+/** The text as a code block for the preview: the fence is longer than any run of backticks inside. */
+function fenced(text: string, language: string | undefined): string {
+  let longest = 2;
+  for (const run of text.match(/`+/g) ?? []) longest = Math.max(longest, run.length);
+  const fence = '`'.repeat(longest + 1);
+  return `${fence}${language ?? ''}\n${text}\n${fence}`;
+}
+
 function message(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
@@ -103,7 +116,14 @@ function message(error: unknown, fallback: string): string {
  * beside a chat, in a workspace and full screen. Edits save by themselves; anything unsaved is saved
  * before another file opens or the browser goes away.
  */
-export function FileBrowser({ ref, scope, full, onToggleFull }: FileBrowserProps) {
+export function FileBrowser({
+  ref,
+  scope,
+  full,
+  onToggleFull,
+  initialFileId,
+  onClose,
+}: FileBrowserProps) {
   const queryClient = useQueryClient();
   const [, key] = artifactsKey(scope);
   const root = useRef<HTMLDivElement>(null);
@@ -112,7 +132,7 @@ export function FileBrowser({ ref, scope, full, onToggleFull }: FileBrowserProps
   const moreButton = useRef<HTMLButtonElement | null>(null);
   const placeAnchor = useRef<HTMLElement | null>(null);
 
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialFileId ?? null);
   const [draft, setDraft] = useState<{ id: string; text: string } | null>(null);
   const [modeFor, setModeFor] = useState<{ id: string; mode: EditorMode } | null>(null);
   const [history, setHistory] = useState({ undo: false, redo: false });
@@ -141,13 +161,6 @@ export function FileBrowser({ ref, scope, full, onToggleFull }: FileBrowserProps
     placeholderData: keepPreviousData,
   });
   const current = selected ? detail.data : undefined;
-  const isDisk = Boolean(current?.id.startsWith('disk:'));
-  const version = useQuery({
-    queryKey: ['artifact-version', current?.id, key],
-    queryFn: () => artifactsApi.currentVersion(current?.id as string, scope),
-    // Every version endpoint needs a chat: a file opened in a workspace has no history here.
-    enabled: Boolean(current && scope.chatId && !isDisk),
-  });
 
   const saveFile = useCallback(
     async (id: string, content: string, leaving: boolean) => {
@@ -164,7 +177,6 @@ export function FileBrowser({ ref, scope, full, onToggleFull }: FileBrowserProps
       queryClient.setQueryData<Artifact & { content: string }>(['artifact', id, key], (old) =>
         old ? { ...old, content } : old,
       );
-      void queryClient.invalidateQueries({ queryKey: ['artifact-version', id, key] });
     },
     // The scope is identified by its key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -315,8 +327,14 @@ export function FileBrowser({ ref, scope, full, onToggleFull }: FileBrowserProps
   const currentPath = entry ? artifactPath(entry) : (current?.title ?? '');
   const content = current ? (draft?.id === current.id ? draft.text : current.content) : '';
   const kind = current ? previewKind(current.language) : 'code';
-  const mode: EditorMode | null =
-    kind === 'code' ? null : modeFor?.id === current?.id && modeFor ? modeFor.mode : 'preview';
+  // Every file can be shown as code or as a preview; a page or a note opens as its preview.
+  const mode: EditorMode | null = !current
+    ? null
+    : modeFor?.id === current.id
+      ? modeFor.mode
+      : kind === 'code'
+        ? 'code'
+        : 'preview';
   const showEditor = mode !== 'preview';
   /** True while the file on screen is the previous one, waiting for the selected one. */
   const loadingNext = detail.isPlaceholderData;
@@ -585,14 +603,19 @@ export function FileBrowser({ ref, scope, full, onToggleFull }: FileBrowserProps
     });
   });
 
+  /** Nothing typed is lost: it is saved first, and the browser stays open if that fails. */
+  async function closeBrowser() {
+    if (await auto.flush()) onClose?.();
+  }
+
   const empty =
     !list.isPending && !list.isError && (needle ? hits.length === 0 : tree.length === 0);
 
   return (
     <div ref={root} className="fb" data-view={selected ? 'edit' : 'list'}>
       <div className="fb-list">
-        <div className="fb-tools">
-          <FileSearchBox value={filter} onChange={setFilter} />
+        <div className="fb-head">
+          <h2 className="fb-head__title">Files</h2>
           <Menu
             label="New"
             items={[
@@ -621,7 +644,6 @@ export function FileBrowser({ ref, scope, full, onToggleFull }: FileBrowserProps
             trigger={(props) => (
               <IconButton
                 icon="plus"
-                className="fb-new"
                 label="New file or folder"
                 {...props}
                 ref={(el) => {
@@ -631,6 +653,18 @@ export function FileBrowser({ ref, scope, full, onToggleFull }: FileBrowserProps
               />
             )}
           />
+          {onClose ? (
+            <IconButton
+              icon="close"
+              label="Close files"
+              tooltip={false}
+              onClick={() => void closeBrowser()}
+            />
+          ) : null}
+        </div>
+        <TickRule />
+        <div className="fb-tools">
+          <FileSearchBox value={filter} onChange={setFilter} />
         </div>
 
         {needle ? (
@@ -660,6 +694,9 @@ export function FileBrowser({ ref, scope, full, onToggleFull }: FileBrowserProps
             {message(list.error, "Couldn't load the files")}
           </Notice>
         ) : null}
+        {!selected && !empty && !list.isPending ? (
+          <p className="fb-foot">Pick a file to open it.</p>
+        ) : null}
         {empty ? (
           <EmptyState
             drawing={needle ? 'not-found' : 'nothing'}
@@ -675,18 +712,22 @@ export function FileBrowser({ ref, scope, full, onToggleFull }: FileBrowserProps
 
       <div className="fb-edit" aria-busy={loadingNext || undefined}>
         {detail.isError && !current ? (
-          <Notice tone="bad" actionLabel="Try again" onAction={() => void detail.refetch()}>
-            {message(detail.error, "Couldn't open the file")}
-          </Notice>
+          <>
+            <Notice tone="bad" actionLabel="Try again" onAction={() => void detail.refetch()}>
+              {message(detail.error, "Couldn't open the file")}
+            </Notice>
+            <Button variant="ghost" onClick={() => void openFile(null)}>
+              Back to the files
+            </Button>
+          </>
         ) : null}
         {current ? (
           <>
             <EditorToolbar
               path={currentPath}
-              language={current.language}
-              version={typeof version.data === 'number' ? version.data : null}
               saveState={auto.state}
               onBack={() => void openFile(null)}
+              onClose={onClose ? () => void closeBrowser() : undefined}
               mode={mode}
               onMode={(next) => setModeFor({ id: current.id, mode: next })}
               canUndo={history.undo}
@@ -726,6 +767,13 @@ export function FileBrowser({ ref, scope, full, onToggleFull }: FileBrowserProps
                     }
                   />
                 </Suspense>
+              </div>
+            ) : kind === 'code' ? (
+              <div ref={preview} className="fb-prev fb-prev--code" data-keep-scroll>
+                <Markdown
+                  text={fenced(content, current.language)}
+                  className="message-content raw-text-content"
+                />
               </div>
             ) : kind === 'html' ? (
               <div className="fb-prev fb-prev--page">
@@ -815,12 +863,10 @@ export function FileBrowser({ ref, scope, full, onToggleFull }: FileBrowserProps
           open={showVersions}
           onClose={() => setShowVersions(false)}
           artifactId={current.id}
-          fileName={current.title}
           scope={scope}
           onRestored={() => {
             setDraft(null);
             void queryClient.invalidateQueries({ queryKey: ['artifact', current.id, key] });
-            void queryClient.invalidateQueries({ queryKey: ['artifact-version', current.id, key] });
           }}
         />
       ) : null}

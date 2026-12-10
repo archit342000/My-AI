@@ -13,6 +13,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { discardTemporaryChat, shouldDiscardTemporaryChat } from '../features/chat/temporary-chat';
 import { Outlet, useLocation } from 'react-router';
+import { Icon } from '../components/icons/Icon';
 import { usePlatformClass } from '../hooks/usePlatformClass';
 import { useThemeSync } from '../hooks/useThemeSync';
 import { useModalStore } from '../state/modal-store';
@@ -73,6 +74,7 @@ export function RootLayout() {
   const sessionExpired = useUserStore((s) => s.sessionExpired);
   const reloadButton = (
     <Button variant="primary" onClick={() => window.location.reload()}>
+      <Icon name="refresh-cw" size={16} />
       Reload
     </Button>
   );

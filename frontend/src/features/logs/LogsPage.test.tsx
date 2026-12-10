@@ -84,15 +84,18 @@ describe('LogsPage expanded rows', () => {
     const table = inTable();
     const row = await table.findByRole('button', { name: /POST/ });
     const line = row.closest('tr') as HTMLElement;
-    expect(line).toHaveTextContent('14:01');
-    expect(line).toHaveTextContent('/v1/chat · 200 · c9');
+    expect(line).toHaveTextContent('14:01:31');
+    expect(line).toHaveTextContent('POST');
+    // The method is the source; the chat is a link in the row, so neither repeats in the line.
+    expect(line).toHaveTextContent('/v1/chat · 200');
+    expect(line).not.toHaveTextContent('c9');
     expect(line).toHaveTextContent('OK');
-    expect(screen.queryByRole('link', { name: 'Open the chat' })).toBeNull();
-    fireEvent.click(row);
-    expect(document.querySelector('.logs-json')?.textContent).toContain('"a": 1');
     expect(table.getByRole('link', { name: 'Open the chat' }).getAttribute('href')).toBe(
       '/chat/c9',
     );
+    expect(document.querySelector('.logs-json')).toBeNull();
+    fireEvent.click(row);
+    expect(document.querySelector('.logs-json')?.textContent).toContain('"a": 1');
     fireEvent.click(row);
     expect(document.querySelector('.logs-json')).toBeNull();
   });
@@ -125,12 +128,37 @@ describe('LogsPage filter, count and states', () => {
     renderWithProviders(<LogsPage />);
     fireEvent.click(await screen.findByRole('radio', { name: 'App' }));
     await screen.findByText('3 entries');
+    // Info, Warning and Error are on and Debug is off, as drawn.
     const error = screen.getByRole('button', { name: 'Error' });
-    fireEvent.click(error);
     expect(error.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('1 of 3 entries')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Warning' }));
+    expect(screen.getByRole('button', { name: 'Debug' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    fireEvent.click(error);
+    expect(error.getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByText('2 of 3 entries')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Warning' }));
+    expect(screen.getByText('1 of 3 entries')).toBeTruthy();
+  });
+
+  it('the events log has the level chips too; an entry that names no level always shows; info has a word and no light', async () => {
+    signInAs(ADMIN);
+    vi.spyOn(logsApi, 'stream').mockResolvedValue([
+      { timestamp: '2026-11-10T14:02:11', level: 'INFO', event: 'chat', message: 'Reply finished' },
+      { timestamp: '2026-11-10T14:01:02', level: 'DEBUG', event: 'models', message: 'Cache hit' },
+      { timestamp: '2026-11-10T13:58:40', event: 'browser', message: 'No level here' },
+    ]);
+    renderWithProviders(<LogsPage />);
+    fireEvent.click(await screen.findByRole('radio', { name: 'Events' }));
+    await screen.findByText('2 of 3 entries');
+    const table = inTable();
+    expect(table.queryByText('Cache hit')).toBeNull();
+    expect(table.getByText('No level here')).toBeTruthy();
+    const info = table.getByText('Reply finished').closest('tr') as HTMLElement;
+    expect(info.querySelector('.logs-level-cell .led')).toBeNull();
+    expect(info).toHaveTextContent('Info');
+    fireEvent.click(screen.getByRole('button', { name: 'Debug' }));
+    expect(table.getByText('Cache hit')).toBeTruthy();
   });
 
   it('shows placeholder rows while loading, then says so when nothing is logged', async () => {

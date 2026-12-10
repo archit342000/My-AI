@@ -92,11 +92,11 @@ describe('ArtifactPanel', () => {
   });
 
   describe('the list', () => {
-    it('shows files and folders nested, with how many files a folder holds', async () => {
+    it('shows files and folders nested, a name each, and a folder can be folded', async () => {
       renderWithProviders(<ArtifactPanel scope={{ chatId: 'c' }} />);
       expect(await file(/^notes.md/)).toBeTruthy();
       const folder = screen.getByRole('button', { name: /^src/ });
-      expect(folder).toHaveTextContent('1');
+      expect(folder.textContent?.trim()).toBe('src');
       expect(folder.getAttribute('aria-expanded')).toBe('true');
       expect(screen.getByRole('button', { name: /^util.py/ })).toBeTruthy();
       fireEvent.click(folder);
@@ -227,15 +227,20 @@ describe('ArtifactPanel', () => {
       expect(screen.getByRole('radio', { name: 'Preview' }).getAttribute('aria-checked')).toBe(
         'true',
       );
-      expect(screen.getByText('Markdown')).toBeTruthy();
-      expect(await screen.findByText('v3')).toBeTruthy();
+      // The file's name is the title of its head; the tags and the version number are not.
+      expect(screen.getByRole('heading', { name: 'notes.md' })).toBeTruthy();
+      expect(screen.queryByText('Markdown')).toBeNull();
       expect(screen.getByText('Saved')).toBeTruthy();
     });
 
-    it('a code file opens in the editor and has no preview', async () => {
+    it('a code file opens in the editor, and Preview shows the same text in a code block', async () => {
       renderWithProviders(<ArtifactPanel scope={{ chatId: 'c' }} />);
       await openApp();
-      expect(screen.queryByRole('radio', { name: 'Preview' })).toBeNull();
+      expect(screen.getByRole('radio', { name: 'Code' }).getAttribute('aria-checked')).toBe('true');
+      fireEvent.click(screen.getByRole('radio', { name: 'Preview' }));
+      expect(document.querySelector('.fb-prev--code pre')?.textContent).toContain('print(1)');
+      fireEvent.click(screen.getByRole('radio', { name: 'Code' }));
+      await waitFor(() => expect(editorText()).toBe('print(1)'));
     });
 
     it('selects the file a transcript link asked for once the list is in', async () => {

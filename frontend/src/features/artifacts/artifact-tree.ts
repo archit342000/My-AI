@@ -119,13 +119,6 @@ export function parentFolder(path: string): string {
   return at === -1 ? '' : path.slice(0, at);
 }
 
-/** How many files a folder holds, counting the folders inside it. */
-export function countFiles(folder: TreeFolder): number {
-  let n = 0;
-  for (const child of folder.children) n += child.kind === 'file' ? 1 : countFiles(child);
-  return n;
-}
-
 /** File endings the code runner accepts (`CODE_EXTENSION_MAP` in backend/config.py). */
 const RUNNABLE = new Set([
   'py',
@@ -185,4 +178,16 @@ export function languageForName(name: string): string {
     yaml: 'yaml',
   };
   return known[ext] ?? (ext || 'markdown');
+}
+
+const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp']);
+const TEXT_EXT = new Set(['md', 'markdown', 'txt', 'text']);
+
+/** The icon a file gets in a list: a picture, a page for writing, or the code brackets for the rest. */
+export function fileIconName(name: string): 'picture' | 'file' | 'code' {
+  const dot = name.lastIndexOf('.');
+  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+  if (IMAGE_EXT.has(ext)) return 'picture';
+  if (ext === '' || TEXT_EXT.has(ext)) return 'file';
+  return 'code';
 }

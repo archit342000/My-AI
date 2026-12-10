@@ -20,16 +20,9 @@ import {
   SegmentedControl,
   Select,
 } from '@archit342000/console-react';
-import { clockTime, fullDateTime, toDate } from '../../lib/format-time';
+import { clockTimeSeconds, fullDateTime, toDate } from '../../lib/format-time';
 import { useIsAdmin } from '../../state/user-store';
-import {
-  LOG_LEVELS,
-  levelOf,
-  logSummary,
-  rowKeys,
-  type LogLevel,
-  type LogTone,
-} from './log-levels';
+import { levelOf, logSummary, rowKeys, type LogLevel, type LogTone } from './log-levels';
 import { logsApi, toEntries, type LogStream } from './logsApi';
 
 const LIMITS = [50, 100, 200, 500];
@@ -41,6 +34,9 @@ const STREAMS: Array<{ value: LogStream; label: string }> = [
   { value: 'app', label: 'App' },
   { value: 'database', label: 'Database' },
 ];
+
+/** The chips in the order they are drawn: the ordinary levels first, the chatty one last. */
+const CHIP_ORDER: LogLevel[] = ['INFO', 'WARNING', 'ERROR', 'DEBUG'];
 
 const LEVEL_NAME: Record<LogLevel, string> = {
   DEBUG: 'Debug',
@@ -64,31 +60,40 @@ const TONE_WORD: Record<LogTone, string> = {
   bad: 'Failed',
 };
 
-/** A level as a light and a word. */
+/** The word for a level: its name when the entry has one, else what its tone says. */
+function levelWord(tone: LogTone, level: LogLevel | null): string {
+  return level ? LEVEL_NAME[level] : TONE_WORD[tone];
+}
+
+/** A level as a light and a word. Nothing to flag (info) is a word alone, as drawn. */
 function Level({ tone, level }: { tone: LogTone; level: LogLevel | null }) {
   return (
     <span className="logs-level-cell">
-      <span className={`led ${TONE_CLASS[tone] ?? ''}`} aria-hidden="true" />
-      {level ? LEVEL_NAME[level] : TONE_WORD[tone]}
+      {tone === 'neutral' ? null : (
+        <span className={`led ${TONE_CLASS[tone] ?? ''}`} aria-hidden="true" />
+      )}
+      {levelWord(tone, level)}
     </span>
   );
 }
 
-/** The whole entry, cut when it is huge, and a way to the chat it belongs to. */
-function EntryBody({ text, chatId }: { text: string; chatId: string | null }) {
+/** The whole entry, cut when it is huge. */
+function EntryBody({ text }: { text: string }) {
   return (
-    <>
-      <pre className="logs-json" tabIndex={0}>
-        {text.length > MAX_CHARS
-          ? `${text.slice(0, MAX_CHARS)}\n… (${Math.round(text.length / 1024)} KB in all)`
-          : text}
-      </pre>
-      {chatId ? (
-        <Link className="ui-button ui-button--link" to={`/chat/${encodeURIComponent(chatId)}`}>
-          Open the chat
-        </Link>
-      ) : null}
-    </>
+    <pre className="logs-json" tabIndex={0}>
+      {text.length > MAX_CHARS
+        ? `${text.slice(0, MAX_CHARS)}\n\u2026 (${Math.round(text.length / 1024)} KB in all)`
+        : text}
+    </pre>
+  );
+}
+
+/** The way to the chat an entry belongs to. */
+function ChatLink({ chatId }: { chatId: string }) {
+  return (
+    <Link className="ui-button ui-button--link" to={`/chat/${encodeURIComponent(chatId)}`}>
+      Open the chat
+    </Link>
   );
 }
 
@@ -111,7 +116,8 @@ function LogsContent() {
   const [filter, setFilter] = useState('');
   const [table, setTable] = useState('chats');
   const [chatId, setChatId] = useState('');
-  const [levels, setLevels] = useState<Set<LogLevel>>(new Set());
+  // The levels shown: all but the chatty debug lines, as drawn.
+  const [levels, setLevels] = useState<Set<LogLevel>>(new Set(['INFO', 'WARNING', 'ERROR']));
   // Rows are open by their stable key, not their position: the list refreshes every few seconds.
   const [open, setOpen] = useState<Set<string>>(new Set());
 
@@ -133,16 +139,19 @@ function LogsContent() {
   // The database log waits until a chat id is typed; that is not a loading state.
   const awaitingChatId = stream === 'database' && !chatId;
   const entries = useMemo(() => toEntries(data.data), [data.data]);
+  // Events and the app log carry levels; network calls and database rows do not.
+  const hasLevels = stream === 'events' || stream === 'app';
   const visible = useMemo(() => {
     const q = filter.trim().toLowerCase();
     return entries.filter((e) => {
-      if (stream === 'app' && levels.size > 0) {
+      if (hasLevels && levels.size > 0) {
+        // An entry that names no level cannot be filtered by one: it always shows.
         const level = levelOf(e);
-        if (!level || !levels.has(level)) return false;
+        if (level && !levels.has(level)) return false;
       }
       return !q || (typeof e === 'string' ? e : JSON.stringify(e)).toLowerCase().includes(q);
     });
-  }, [entries, filter, levels, stream]);
+  }, [entries, filter, levels, hasLevels]);
   const rows = useMemo(() => rowKeys(visible), [visible]);
   const entryRows = rows.map(({ entry, key }) => {
     const summary = logSummary(entry);
@@ -160,7 +169,7 @@ function LogsContent() {
           ? entry
           : (JSON.stringify(entry, null, 2) ?? ''),
       toggleLabel:
-        `${isOpen ? 'Hide' : 'Show'} the entry: ${summary.what} ${summary.detail}`.trim(),
+        `${isOpen ? 'Hide' : 'Show'} the entry: ${summary.source || summary.what} ${summary.detail}`.trim(),
     };
   });
 
@@ -170,8 +179,6 @@ function LogsContent() {
     else next.add(value);
     return next;
   }
-
-  const filtering = filter.trim() !== '' || (stream === 'app' && levels.size > 0);
 
   return (
     <div className="logs-page">
@@ -188,7 +195,7 @@ function LogsContent() {
         />
         <SearchBox
           label="Filter entries"
-          placeholder="A word, a path, a status"
+          placeholder="Filter entries"
           value={filter}
           onChange={setFilter}
           className="logs-filter"
@@ -202,12 +209,15 @@ function LogsContent() {
         />
         <Button
           variant="secondary"
+          size="sm"
+          className="logs-refresh"
+          aria-label="Refresh"
           disabled={awaitingChatId}
           loading={data.isRefetching && !data.isPending}
           onClick={() => void data.refetch()}
         >
           <Icon name="refresh-cw" size={16} />
-          Refresh
+          <span className="logs-refresh__text">Refresh</span>
         </Button>
       </div>
 
@@ -233,9 +243,9 @@ function LogsContent() {
         </div>
       ) : null}
 
-      {stream === 'app' ? (
+      {hasLevels ? (
         <FilterChips label="Show only these levels" className="logs-levels">
-          {LOG_LEVELS.map((level) => (
+          {CHIP_ORDER.map((level) => (
             <FilterChip
               key={level}
               selected={levels.has(level)}
@@ -281,7 +291,9 @@ function LogsContent() {
             <table className="ui-table">
               <thead>
                 <tr>
-                  <th scope="col">When</th>
+                  <th scope="col">
+                    When <Icon name="chevron-down" size={12} className="logs-sort" />
+                  </th>
                   <th scope="col">Level</th>
                   <th scope="col">From</th>
                   <th scope="col">What happened</th>
@@ -297,16 +309,17 @@ function LogsContent() {
                       <td>
                         {date ? (
                           <time className="dat keep" title={fullDateTime(summary.when)}>
-                            {clockTime(date)}
+                            {clockTimeSeconds(date)}
                           </time>
                         ) : null}
                       </td>
                       <td>
                         <Level tone={summary.tone} level={level} />
                       </td>
-                      <td className="logs-from">{summary.what}</td>
-                      <td className="logs-what">{summary.detail}</td>
+                      <td className="logs-from">{summary.source}</td>
+                      <td className="logs-what">{summary.detail || summary.what}</td>
                       <td className="logs-end">
+                        {summary.chatId ? <ChatLink chatId={summary.chatId} /> : null}
                         <IconButton
                           icon="chevron-right"
                           size="sm"
@@ -321,7 +334,7 @@ function LogsContent() {
                     {isOpen ? (
                       <tr>
                         <td colSpan={5} className="logs-body">
-                          <EntryBody text={text} chatId={summary.chatId} />
+                          <EntryBody text={text} />
                         </td>
                       </tr>
                     ) : null}
@@ -338,12 +351,16 @@ function LogsContent() {
                     <span className={`led ${TONE_CLASS[summary.tone] ?? ''}`} aria-hidden="true" />
                   }
                   title={summary.detail || summary.what}
-                  sub={
-                    <>
-                      {date ? clockTime(date) : null} · {summary.what} ·{' '}
-                      {level ? LEVEL_NAME[level] : TONE_WORD[summary.tone]}
-                    </>
-                  }
+                  sub={[
+                    date ? clockTimeSeconds(date) : null,
+                    summary.source || null,
+                    // A light never says it alone: a warning or an error also says its word.
+                    summary.tone === 'warn' || summary.tone === 'bad'
+                      ? levelWord(summary.tone, level)
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' \u00b7 ')}
                   end={
                     <IconButton
                       icon="chevron-right"
@@ -358,7 +375,8 @@ function LogsContent() {
                 />
                 {isOpen ? (
                   <div className="logs-body" role="listitem">
-                    <EntryBody text={text} chatId={summary.chatId} />
+                    <EntryBody text={text} />
+                    {summary.chatId ? <ChatLink chatId={summary.chatId} /> : null}
                   </div>
                 ) : null}
               </Fragment>
@@ -369,7 +387,7 @@ function LogsContent() {
 
       {!awaitingChatId && !data.isError && !data.isPending && entries.length > 0 ? (
         <p className="ui-hint logs-count" role="status">
-          {filtering
+          {visible.length !== entries.length
             ? `${visible.length} of ${entries.length} entries`
             : `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`}
         </p>

@@ -9,7 +9,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-4);
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-5) max(var(--pad), calc((100% - 60rem) / 2)) 28px;
@@ -36,6 +36,13 @@
 .logs-limit {
   flex: none;
   width: 8.5rem;
+}
+.logs-refresh {
+  flex: none;
+}
+.logs-sort {
+  margin-left: 2px;
+  vertical-align: -1px;
 }
 .logs-table-pick {
   flex: none;
@@ -64,7 +71,7 @@
 }
 /* A wide table scrolls in its own box, never the page (rule book 7.8). */
 .logs-table > .ui-table {
-  min-width: 64rem;
+  min-width: 48rem;
 }
 .logs-rows {
   display: none;
@@ -91,9 +98,24 @@
 .logs-what {
   overflow-wrap: anywhere;
 }
+.logs-table .ui-table :is(th, td) {
+  padding-block: var(--space-2);
+}
 .logs-end {
-  text-align: right;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
   white-space: nowrap;
+}
+.logs-end .ui-button--link {
+  font-family: var(--mono);
+  font-size: var(--text-small);
+}
+.logs-end .logs-toggle {
+  width: 28px;
+  height: 28px;
+  min-height: 0;
 }
 .logs-toggle[aria-expanded='true'] {
   transform: rotate(90deg);
@@ -159,12 +181,30 @@ td.logs-body > * + * {
   .logs-page {
     padding: var(--space-4) var(--pad) var(--space-5);
   }
+  /* The log pick and Refresh share the first line; the filter has the next one to itself. */
   .logs-tools > .ui-segmented {
-    flex: 1 0 100%;
+    flex: 0 1 auto;
   }
   .logs-tools > .ui-segmented > .ui-segmented__item {
-    flex: 1;
     min-height: var(--touch);
+    padding-inline: 10px;
+  }
+  .logs-refresh {
+    order: 2;
+    margin-left: auto;
+    width: var(--touch);
+    height: var(--touch);
+    padding: 0;
+  }
+  .logs-refresh__text {
+    display: none;
+  }
+  .logs-filter {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .logs-limit {
+    display: none;
   }
   /* The search box's field is the library's own size; on a phone it is a touch target. */
   .logs-filter .ui-searchbox__input {

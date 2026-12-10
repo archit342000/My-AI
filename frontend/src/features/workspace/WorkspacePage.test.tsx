@@ -87,6 +87,7 @@ describe('WorkspacePage', () => {
   it('shows the empty state when the workspace has no chats', async () => {
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue(ws as never);
     vi.spyOn(chatsApi, 'list').mockResolvedValue([] as never);
+    vi.spyOn(artifactsApi, 'list').mockResolvedValue([] as never);
     renderWithProviders(<WorkspacePage />, {
       route: '/workspace/w1',
       path: '/workspace/:workspaceId',
@@ -101,6 +102,7 @@ describe('WorkspacePage', () => {
   it('chats that cannot be loaded are a problem to retry, not an empty workspace', async () => {
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue(ws as never);
     const list = vi.spyOn(chatsApi, 'list').mockRejectedValue(new Error('down'));
+    vi.spyOn(artifactsApi, 'list').mockResolvedValue([] as never);
     renderWithProviders(<WorkspacePage />, {
       route: '/workspace/w1',
       path: '/workspace/:workspaceId',
@@ -229,7 +231,7 @@ describe('WorkspacePage', () => {
       route: '/workspace/w1',
       path: '/workspace/:workspaceId',
     });
-    expect(await screen.findByText('1 chat')).toBeTruthy();
+    expect(await screen.findByText('1 chat \u00b7 0 files')).toBeTruthy();
   });
 
   it('rename uses the shared input and carries no inline style', async () => {
@@ -308,39 +310,68 @@ describe('WorkspacePage', () => {
     expect(await screen.findByTestId('elsewhere')).toBeTruthy();
   });
 
+  it('an empty workspace still has its More menu and a way to open its files', async () => {
+    vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue(ws as never);
+    vi.spyOn(chatsApi, 'list').mockResolvedValue([] as never);
+    vi.spyOn(artifactsApi, 'list').mockResolvedValue([] as never);
+    renderWithProviders(<WorkspacePage />, {
+      route: '/workspace/w1',
+      path: '/workspace/:workspaceId',
+    });
+    await screen.findByText('Nothing in this workspace yet');
+    expect(screen.getByRole('button', { name: 'More for this workspace' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open files' }));
+    expect(await screen.findByRole('dialog', { name: 'Research' })).toBeTruthy();
+  });
+
   describe('files section', () => {
-    const renderPage = () => {
+    const files = [
+      {
+        id: 'f1',
+        type: 'file',
+        filename: 'login.spec.ts',
+        title: 'login.spec.ts',
+        language: 'typescript',
+      },
+      { id: 'f2', type: 'file', filename: 'plan.md', title: 'plan.md', language: 'markdown' },
+    ];
+    const renderPage = (list: unknown[] = files) => {
       vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue(ws as never);
       vi.spyOn(chatsApi, 'list').mockResolvedValue(chats as never);
-      vi.spyOn(artifactsApi, 'list').mockResolvedValue([] as never);
+      vi.spyOn(artifactsApi, 'list').mockResolvedValue(list as never);
       return renderWithProviders(<WorkspacePage />, {
         route: '/workspace/w1',
         path: '/workspace/:workspaceId',
       });
     };
 
-    it('is always there, once, whatever the Files toggle says', async () => {
+    it('lists the files as boxed rows, counted beside the chats', async () => {
       renderPage();
-      expect(await screen.findByRole('region', { name: 'Files' })).toBeTruthy();
+      const rows = await screen.findByRole('list', { name: 'Files in this workspace' });
+      expect(within(rows).getByText('login.spec.ts')).toBeTruthy();
+      expect(within(rows).getByText('plan.md')).toBeTruthy();
+      expect(screen.getByText('1 chat \u00b7 2 files')).toBeTruthy();
       expect(screen.getAllByRole('heading', { name: 'Files' })).toHaveLength(1);
-      expect(screen.queryByRole('button', { name: 'Close files panel' })).toBeNull();
     });
 
-    it("a workspace whose list holds only the server's placeholder folder shows the empty state", async () => {
-      vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue(ws as never);
-      vi.spyOn(chatsApi, 'list').mockResolvedValue([] as never);
+    it('pressing a file opens it in the file window; the window can be closed', async () => {
+      vi.spyOn(artifactsApi, 'get').mockResolvedValue({
+        ...files[0],
+        content: 'test()',
+      } as never);
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: /login\.spec\.ts/ }));
+      const dialog = await screen.findByRole('dialog', { name: 'Research' });
+      expect(await within(dialog).findByRole('heading', { name: 'login.spec.ts' })).toBeTruthy();
+    });
+
+    it("a workspace whose list holds only the server's placeholder folder has no files", async () => {
       const placeholderOnly = Object.assign(
         [{ id: '', type: 'directory', filename: 'workspace', title: 'workspace' }],
         { root: 'workspace/' },
       );
-      const list = vi.spyOn(artifactsApi, 'list').mockResolvedValue(placeholderOnly as never);
-      renderWithProviders(<WorkspacePage />, {
-        route: '/workspace/w1',
-        path: '/workspace/:workspaceId',
-      });
-      await screen.findByRole('region', { name: 'Files' });
-      await waitFor(() => expect(list).toHaveBeenCalled());
-      expect(await screen.findByText('No files yet')).toBeTruthy(); // the empty state, once the list has loaded
+      renderPage(placeholderOnly);
+      expect(await screen.findByText('No files yet.')).toBeTruthy();
       expect(screen.queryByText('workspace')).toBeNull();
     });
   });

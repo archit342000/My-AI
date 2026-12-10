@@ -15,7 +15,7 @@ export function RunOutput({ run, onClose }: { run: RunResult; onClose: () => voi
           <IconButton icon="close" size="sm" label="Close the output" onClick={onClose} />
         </span>
       </div>
-      <p className="dat keep fb-out__label">Output</p>
+      <p className="sec fb-out__label">Output</p>
       {/* Focusable so a long output can be scrolled from the keyboard. */}
       <pre className="fb-out__text" tabIndex={0} data-keep-scroll>
         {run.state === 'running' ? '' : run.text || 'It printed nothing.'}

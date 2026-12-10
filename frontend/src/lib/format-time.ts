@@ -23,6 +23,11 @@ export function clockTime(date: Date): string {
   return `${two(date.getHours())}:${two(date.getMinutes())}`;
 }
 
+/** 14:02:11 */
+export function clockTimeSeconds(date: Date): string {
+  return `${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`;
+}
+
 /** 3 Nov, or 3 Nov 2025 when it is not this year. */
 export function shortDate(date: Date, now: Date = new Date()): string {
   const base = `${date.getDate()} ${MONTHS[date.getMonth()]}`;
