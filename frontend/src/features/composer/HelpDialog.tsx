@@ -1,4 +1,4 @@
-import { Window } from '@archit342000/console-react';
+import { Row, Rows, Window } from '@archit342000/console-react';
 import type { SlashCommand } from './slash';
 
 /** What `/help` shows: the built-in commands and the user's skills, each with its description. */
@@ -13,14 +13,11 @@ export function HelpDialog({
 }) {
   return (
     <Window open={open} onClose={onClose} title="Commands and skills" maxWidth={560}>
-      <ul className="help-list">
+      <Rows look="ruled" label="Commands and skills" className="help-list">
         {commands.map((c) => (
-          <li key={c.name} className="help-list__item">
-            <span className="help-list__name font-mono">{c.name}</span>
-            <span className="help-list__desc">{c.description}</span>
-          </li>
+          <Row key={c.name} className="help-list__row" title={c.name} sub={c.description} />
         ))}
-      </ul>
+      </Rows>
       <p className="help-list__note">
         Type a command in the message box and press Enter; a skill runs with its /name.
       </p>

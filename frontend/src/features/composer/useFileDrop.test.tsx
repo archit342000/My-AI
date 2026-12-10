@@ -3,12 +3,20 @@ import { useRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { filesIn, useFileDrop } from './useFileDrop';
 
-function Harness({ onFiles }: { onFiles: (files: File[]) => void }) {
+function Harness({
+  onFiles,
+  anchored = true,
+  alwaysMounted = false,
+}: {
+  onFiles: (files: File[]) => void;
+  anchored?: boolean;
+  alwaysMounted?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
-  const { dragging } = useFileDrop(ref, onFiles);
+  const { dragging } = useFileDrop(ref, onFiles, anchored);
   return (
     <main data-testid="zone">
-      <div ref={ref} />
+      {anchored || alwaysMounted ? <div ref={ref} /> : null}
       {dragging ? <span>drop here</span> : null}
     </main>
   );
@@ -28,6 +36,31 @@ describe('useFileDrop', () => {
     expect(onFiles).toHaveBeenCalledTimes(1);
     expect(onFiles.mock.calls[0]?.[0].map((f: File) => f.name)).toEqual(['a.txt', 'b.txt']);
     expect(screen.queryByText('drop here')).toBeNull();
+  });
+
+  it('binds the zone when the anchor appears later, once, and lets go when it goes away', () => {
+    const onFiles = vi.fn();
+    const view = render(<Harness onFiles={onFiles} anchored={false} />);
+    const zone = screen.getByTestId('zone');
+    fireEvent.drop(zone, withFiles(file('a.txt')));
+    expect(onFiles).not.toHaveBeenCalled(); // nothing drawn, nothing bound
+    view.rerender(<Harness onFiles={onFiles} anchored />);
+    fireEvent.dragEnter(zone, withFiles(file('a.txt')));
+    expect(screen.getByText('drop here')).toBeTruthy();
+    fireEvent.drop(zone, withFiles(file('a.txt')));
+    expect(onFiles).toHaveBeenCalledTimes(1);
+    fireEvent.dragEnter(zone, withFiles(file('b.txt')));
+    view.rerender(<Harness onFiles={onFiles} anchored={false} />);
+    expect(screen.queryByText('drop here')).toBeNull(); // not stuck in the drop state
+    fireEvent.drop(zone, withFiles(file('b.txt')));
+    expect(onFiles).toHaveBeenCalledTimes(1);
+  });
+
+  it('binds nothing while it is told the anchor is not drawn, even if the element exists', () => {
+    const onFiles = vi.fn();
+    render(<Harness onFiles={onFiles} anchored={false} alwaysMounted />);
+    fireEvent.drop(screen.getByTestId('zone'), withFiles(file('a.txt')));
+    expect(onFiles).not.toHaveBeenCalled();
   });
 
   it('a drag that carries no files (text, a link) shows no drop state and drops nothing', () => {

@@ -513,6 +513,10 @@ export function stopTurn(): Promise<void> {
   const { chatId, controller } = useStreamStore.getState();
   if (!chatId) return Promise.resolve();
   if (stopRequest && stopChat === chatId) return stopRequest; // already stopping this chat
+  // The server has answered but the turn has not ended yet: a second press has nothing to ask. This
+  // is a deliberate app-side mitigation: the library message box cannot disable its Stop button, as
+  // the old button was while stopping. The store's `finish()` clears `stopping`.
+  if (useStreamStore.getState().stopping) return Promise.resolve();
   useStreamStore.getState().setStopping(true);
   const request = (async () => {
     try {

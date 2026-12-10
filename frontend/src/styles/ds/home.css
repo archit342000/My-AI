@@ -42,14 +42,13 @@
     opacity: 1;
   }
 }
-.greeting-text {
-  margin: 0;
-  font-family: var(--display);
-  font-size: var(--text-greeting);
-  font-weight: 700;
-  letter-spacing: -0.05em;
-  line-height: 1.1;
-  text-wrap: balance;
+/*
+ * The library's Greeting rises 20px as it enters; the sphere measures bare words only when their
+ * box changes size, so a move would leave dots under the settled words. The block above fades both
+ * lines instead and the words stay where they stand.
+ */
+.greeting .ui-greeting {
+  animation: none;
 }
 .greeting-sub {
   margin: 0;
@@ -75,105 +74,40 @@
   margin: 0 auto;
   padding: 10px var(--pad) 18px;
 }
+/*
+ * Holds the message box: the anchor for the drop hint and the slash list. The box is the library's;
+ * the radius is the drop hint's (it takes its corners from this block).
+ */
 .input-container {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px var(--space-3) 10px var(--space-4);
-  border: 1px solid var(--edge);
   border-radius: var(--r-panel);
-  background: var(--glass-strong);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  box-shadow: var(--shadow);
-  transition:
-    border-color var(--t-base) var(--ease-spring),
-    box-shadow var(--t-base) var(--ease-spring);
 }
-.input-container:focus-within {
-  border-color: var(--accent);
-  box-shadow:
-    var(--shadow),
-    0 0 0 3px var(--accent-soft);
-}
-.input-container--drop {
-  border-style: solid;
+.input-container--drop .ui-composer {
   border-color: var(--accent);
   background: var(--accent-soft);
-}
-#chat-textarea {
-  display: block;
-  width: 100%;
-  max-height: 40dvh;
-  min-height: 24px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  line-height: 1.6;
-  outline: 0;
-  resize: none;
-  field-sizing: content;
-}
-#chat-textarea::placeholder {
-  color: var(--muted);
-}
-.composer-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.composer-left {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  margin-left: calc(var(--space-2) * -1);
 }
 #tools-container {
   display: flex;
 }
-.composer-tools {
-  display: flex;
-  gap: 6px;
-  min-width: 0;
-  margin-left: 6px;
+/*
+ * The chips of the tools that are on and of the files waiting sit in the box's second row, beside
+ * Attach and the Tools button. They keep their size and the row scrolls sideways when they do not
+ * all fit.
+ */
+.ui-composer__tools {
   overflow-x: auto;
   scrollbar-width: none;
 }
-.composer-tools .ui-chip {
+.composer-tools {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.ui-composer__tools > .composer-chip {
   flex: none;
 }
 .composer-file-input {
   display: none;
-}
-#send-btn-wrapper {
-  display: flex;
-  flex: none;
-}
-.send-btn {
-  width: var(--touch);
-  height: var(--touch);
-  min-height: 0;
-  padding: 0;
-}
-.send-btn:hover:not(:disabled) {
-  transform: scale(1.05);
-}
-/* While a reply is being written the same button stops it: a filled square. */
-.send-btn__stop {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px 3px 3px 1px;
-  background: currentColor;
-}
-.composer-hint {
-  align-self: center;
-  font-size: var(--text-small);
-  color: var(--muted);
 }
 .composer-drop-hint {
   position: absolute;
@@ -189,11 +123,6 @@
 }
 
 /* Files waiting to be sent: a pill each, with progress and failure. */
-.composer-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
 .composer-chip {
   display: flex;
   align-items: center;
@@ -339,15 +268,23 @@
   }
 }
 
-/* A temporary chat: a strip across the top of the page, and a dashed edge round the panel. */
+/* A temporary chat: a notice above the message box, and a dashed edge round the panel. */
 .temp-chat-banner {
-  position: relative;
-  z-index: var(--z-page);
   flex: none;
-  margin: var(--space-3) var(--pad) 0;
 }
 @media (min-width: 600px) {
-  :root main:has(> .temp-chat-banner) {
+  :root main:has(.temp-chat-banner) {
     border: 1px dashed var(--edge-strong);
   }
+}
+
+/* Commands and skills: the library's ruled rows, the command in mono. */
+.help-list__row .ui-row__title {
+  color: var(--accent-text);
+  font-family: var(--mono);
+}
+.help-list__note {
+  margin: var(--space-3) 0 0;
+  color: var(--muted);
+  font-size: var(--text-small);
 }

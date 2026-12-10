@@ -25,7 +25,6 @@ import { ChatMenuProvider } from '../features/sidebar/ChatMenuProvider';
 import { DialogHost } from '../features/settings/DialogHost';
 import { useHomeBeneath } from '../hooks/useHomeBeneath';
 import { SettingsPage } from '../features/settings/SettingsPage';
-import { TemporaryNote } from '../features/composer/TemporaryNote';
 import { sectionFromSearch } from '../features/settings/settings-nav';
 import { Composer } from '../features/composer/Composer';
 
@@ -120,7 +119,6 @@ export function RootLayout() {
             </OnOpenSphere>
           </header>
           <TickRule className="main-rule" />
-          <TemporaryNote />
           <PageTitleSlot.Provider value={titleSlot}>
             <Outlet />
           </PageTitleSlot.Provider>

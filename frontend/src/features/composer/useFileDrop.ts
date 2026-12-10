@@ -17,10 +17,16 @@ function carriesFiles(data: DataTransfer | null): boolean {
 export function useFileDrop(
   anchor: RefObject<HTMLElement | null>,
   onFiles: (files: File[]) => void,
+  /**
+   * False while the anchor is not drawn (a chat that failed to load): nothing is bound. True again
+   * binds the zone.
+   */
+  anchored = true,
 ): { dragging: boolean } {
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
+    if (!anchored) return undefined;
     const zone = anchor.current?.closest('main');
     if (!zone) return undefined;
     let depth = 0;
@@ -59,6 +65,7 @@ export function useFileDrop(
     zone.addEventListener('dragleave', leave);
     zone.addEventListener('drop', drop);
     return () => {
+      setDragging(false);
       zone.removeEventListener('dragenter', enter);
       zone.removeEventListener('dragover', over);
       zone.removeEventListener('dragleave', leave);
@@ -66,7 +73,7 @@ export function useFileDrop(
       window.removeEventListener('dragend', reset);
       window.removeEventListener('drop', reset);
     };
-  }, [anchor, onFiles]);
+  }, [anchor, onFiles, anchored]);
 
   return { dragging };
 }

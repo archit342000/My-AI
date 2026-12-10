@@ -227,7 +227,7 @@ test('a brief message appears above the message box, not on it', async ({ page }
     route.fulfill({ status: 500, json: { error: 'The model is unavailable' } }),
   );
   await page.goto('/');
-  await page.locator('#chat-textarea').fill('hello');
+  await page.getByLabel('Message', { exact: true }).fill('hello');
   await page.keyboard.press('Enter');
   const toast = page.locator('.ui-toast').first();
   await expect(toast).toBeVisible();
@@ -318,7 +318,7 @@ const smallTargets = (page: Page) =>
       if (style.visibility === 'hidden' || style.pointerEvents === 'none') continue;
       if (el.closest('[inert], [aria-hidden="true"]')) continue;
       // The message box is pressed as a whole: the field inside it is not a target of its own.
-      if (el.id === 'chat-textarea') continue;
+      if (el.classList.contains('ui-composer__input')) continue;
       // A link in a sentence of an answer keeps its line; a tick box's whole line is its target.
       if (
         el.closest('.message-content') &&
@@ -419,7 +419,7 @@ test('opened straight on a chat, Back goes Home before it leaves the app', async
   );
   await page.goto('/chat/phone1');
   await expect(page).toHaveURL(/\/chat\/phone1$/);
-  await expect(page.locator('#chat-textarea')).toBeVisible();
+  await expect(page.getByLabel('Message', { exact: true })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('#welcome-hero')).toBeVisible();

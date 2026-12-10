@@ -68,7 +68,7 @@ test('a box opened while the turn streams stays open on the saved reply, and the
   page.on('pageerror', (e) => errors.push(String(e)));
   await persistedDetail(page, 'List the files');
   await page.goto('/');
-  await page.locator('#chat-textarea').fill('List the files');
+  await page.getByLabel('Message', { exact: true }).fill('List the files');
   await page.keyboard.press('Enter');
 
   // Live: the header says Thinking… until the stream ends; open the box now.

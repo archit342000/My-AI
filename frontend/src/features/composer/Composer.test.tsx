@@ -21,7 +21,7 @@ import { subscribeSphere } from '@archit342000/console-sphere';
 
 const textarea = () => screen.getByPlaceholderText('Start a conversation…') as HTMLTextAreaElement;
 const sendBtn = () =>
-  screen.getByRole('button', { name: /Send message|Stop generating/ }) as HTMLButtonElement;
+  screen.getByRole('button', { name: /Send message|Stop the reply/ }) as HTMLButtonElement;
 
 describe('Composer', () => {
   beforeEach(() => {
@@ -41,18 +41,17 @@ describe('Composer', () => {
     useSettingsStore.setState({ model: null, modelName: null });
   });
 
-  it('with an empty box the send button stays blue (aria-disabled, not disabled) and a click sends nothing', () => {
+  it('with an empty box Send is off and a click sends nothing; typing turns it on', () => {
     const send = vi.spyOn(sendTurnModule, 'sendTurn').mockResolvedValue(true);
     renderWithProviders(<Composer />);
-    expect(sendBtn().disabled).toBe(false);
-    expect(sendBtn().getAttribute('aria-disabled')).toBe('true');
+    expect(sendBtn().disabled).toBe(true);
     fireEvent.click(sendBtn());
     expect(send).not.toHaveBeenCalled();
     fireEvent.change(textarea(), { target: { value: 'hi' } });
-    expect(sendBtn().getAttribute('aria-disabled')).toBeNull();
+    expect(sendBtn().disabled).toBe(false);
   });
 
-  it('uses the legacy placeholder', () => {
+  it('shows the placeholder of a connected, empty box', () => {
     renderWithProviders(<Composer />);
     expect(screen.getByPlaceholderText('Start a conversation…')).toBeTruthy();
   });
@@ -60,7 +59,6 @@ describe('Composer', () => {
   it('the attach and tools buttons are the shared icon button', () => {
     renderWithProviders(<Composer />);
     const attach = screen.getByRole('button', { name: 'Attach files' });
-    expect(attach.id).toBe('attach-btn');
     expect(attach.className).toBe('ui-icon-button');
     expect(document.getElementById('tools-button')?.className).toBe('ui-icon-button');
   });
@@ -400,7 +398,7 @@ describe('Composer', () => {
     await waitFor(() => expect(useSettingsStore.getState().model).toBe('m1'));
   });
 
-  it('while the server is stopping, the button is disabled and says Stopping', () => {
+  it('while the store says stopping, Stop stays and pressing it asks the server nothing', () => {
     useStreamStore.setState({
       chatId: 'c1',
       live: null,
@@ -410,8 +408,13 @@ describe('Composer', () => {
       stopping: true,
     });
     renderWithProviders(<Composer />, { route: '/chat/c1', path: '/chat/:chatId' });
-    const button = screen.getByRole('button', { name: 'Stopping' }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
+    const stop = vi.spyOn(chatsApi, 'stop').mockResolvedValue(undefined as never);
+    const button = screen.getByRole('button', { name: 'Stop the reply' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    fireEvent.click(button);
+    // The server has answered the stop and the turn has not ended yet: pressing sends nothing.
+    expect(stop).not.toHaveBeenCalled();
     useStreamStore.setState({ chatId: null, stopping: false });
   });
 
@@ -530,7 +533,7 @@ describe('Composer', () => {
     });
     renderWithProviders(<Composer />, { route: '/chat/c1', path: '/chat/:chatId' });
     fireEvent.change(textarea(), { target: { value: 'hi' } });
-    expect(screen.queryByRole('button', { name: 'Stop generating' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Stop the reply' })).toBeNull();
     expect(sendBtn().disabled).toBe(false);
   });
 
@@ -544,7 +547,7 @@ describe('Composer', () => {
     });
     const stop = vi.spyOn(sendTurnModule, 'stopTurn').mockResolvedValue(undefined);
     renderWithProviders(<Composer />, { route: '/chat/c1', path: '/chat/:chatId' });
-    fireEvent.click(screen.getByRole('button', { name: 'Stop generating' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop the reply' }));
     expect(stop).toHaveBeenCalled();
   });
 
@@ -552,11 +555,42 @@ describe('Composer', () => {
     const { container } = renderWithProviders(<Composer />);
     const input = container.querySelector('input[type=file]') as HTMLInputElement;
     const click = vi.spyOn(input, 'click');
-    fireEvent.click(
-      screen.getByRole('button', { name: /Attach files|attach/i }).closest('button') ??
-        document.getElementById('attach-btn')!,
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Attach files' }));
     expect(click).toHaveBeenCalled();
+  });
+});
+
+describe('Composer second row', () => {
+  it('holds Attach, Tools and the chip of a staged file in its second row', async () => {
+    vi.spyOn(files, 'uploadFile').mockResolvedValue({
+      file_id: 'f1',
+      name: 'a.txt',
+      size: 3,
+      mime_type: 'text/plain',
+    });
+    const { container } = renderWithProviders(<Composer />);
+    const row = document.querySelector('.ui-composer__tools') as HTMLElement;
+    expect(row.querySelector('button[aria-label="Attach files"]')).not.toBeNull();
+    expect(row.querySelector('#tools-button')).not.toBeNull();
+    const input = container.querySelector('input[type=file]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(['x'], 'a.txt')] } });
+    // The file's chip is in the same row, and there is no chips row of its own above the box.
+    await waitFor(() => expect(row.querySelector('.composer-chip')).not.toBeNull());
+    expect(document.querySelector('.composer-chips')).toBeNull();
+  });
+
+  it('puts the slash list on the text area as a combobox, and takes it off when the list closes', () => {
+    renderWithProviders(<Composer />);
+    const box = textarea();
+    expect(box.getAttribute('role')).toBe('combobox');
+    expect(box.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.change(box, { target: { value: '/' } });
+    expect(box.getAttribute('aria-expanded')).toBe('true');
+    expect(box.getAttribute('aria-controls')).toBe('slash-command-listbox');
+    expect(box.getAttribute('aria-activedescendant')).toBe('slash-command-listbox-0');
+    fireEvent.change(box, { target: { value: 'hello' } });
+    expect(box.getAttribute('aria-expanded')).toBe('false');
+    expect(box.getAttribute('aria-activedescendant')).toBeNull();
   });
 });
 
@@ -648,8 +682,8 @@ describe('Composer staged files per chat', () => {
         error: null,
       },
     ]);
-    await waitFor(() => expect(sendBtn().disabled).toBe(false));
     fireEvent.change(textarea(), { target: { value: 'go' } });
+    await waitFor(() => expect(sendBtn().disabled).toBe(false));
     fireEvent.click(sendBtn());
     await waitFor(() => expect(send).toHaveBeenCalled());
     expect(useAttachmentStore.getState().lists['a']).toBeUndefined();

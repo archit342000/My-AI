@@ -785,6 +785,23 @@ describe('stop waits for the server', () => {
     expect(useStreamStore.getState().interrupted).toMatchObject({ kind: 'stopped' });
   });
 
+  it('a second Stop press, before or after the server answers, asks for nothing more', async () => {
+    const server = slowStopServer();
+    const sent = sendTurn(args());
+    await vi.waitFor(() =>
+      expect(turnText(useStreamStore.getState().live?.steps ?? [])).toBe('Half of '),
+    );
+    const first = stopTurn();
+    const second = stopTurn(); // while the request is in flight: the same request
+    server.releaseStop();
+    await Promise.all([first, second]);
+    // The server has answered; the turn has not ended yet (the store still says stopping).
+    await stopTurn();
+    await sent;
+    expect(server.calls.filter((c) => c.endsWith('/api/chats/chat-1/stop'))).toHaveLength(1);
+    expect(useStreamStore.getState()).toMatchObject({ chatId: null, stopping: false });
+  });
+
   it('a stop request that fails says so and still ends idle', async () => {
     const server = slowStopServer({ stopFails: true });
     const sent = sendTurn(args());

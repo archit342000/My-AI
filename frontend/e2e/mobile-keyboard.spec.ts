@@ -66,7 +66,7 @@ test('with a keyboard over the page the composer rises and the last message stay
   await openLongChat(page);
   // The composer follows the keyboard only on a touch screen: the emulated phone must report a coarse pointer.
   expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(true);
-  await page.locator('#chat-textarea').focus();
+  await page.getByLabel('Message', { exact: true }).focus();
   await openKeyboard(page);
   // The composer is raised to the top of the keyboard; the reader at the bottom is scrolled to the end again.
   await expect

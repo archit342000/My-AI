@@ -178,7 +178,7 @@ test('a thinking profile set in Settings away from a chat is what the next new c
   await page.keyboard.press('Escape');
   await expect(page.getByRole('region', { name: 'Settings' })).toHaveCount(0);
   await page.getByRole('button', { name: 'New chat' }).click();
-  await page.locator('#chat-textarea').fill('hello');
+  await page.getByLabel('Message', { exact: true }).fill('hello');
   await page.keyboard.press('Enter');
   await expect.poll(() => bodies.length).toBeGreaterThan(0);
   expect(bodies[0]).toMatchObject({ thinking_profile: 'none', enable_thinking: false });

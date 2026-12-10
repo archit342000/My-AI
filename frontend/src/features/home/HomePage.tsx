@@ -3,7 +3,7 @@ import { toTurns } from '../../lib/chat-model';
 import { useChatDetail } from '../chat/useChatQueries';
 import { useStreamStore } from '../../state/stream-store';
 import { useUiStore } from '../../state/ui-store';
-import { OnSphere, useSphereDim } from '@archit342000/console-react';
+import { Greeting, OnSphere, useSphereDim } from '@archit342000/console-react';
 import { useLocation } from 'react-router';
 import { sectionFromSearch } from '../settings/settings-nav';
 
@@ -32,7 +32,7 @@ export function HomePage() {
           <div id="welcome-hero">
             <OnSphere className="greeting-area">
               <div className="greeting">
-                <h1 className="greeting-text">Hello there</h1>
+                <Greeting>Hello there</Greeting>
                 <p className="greeting-sub">How can I help you today?</p>
               </div>
             </OnSphere>
