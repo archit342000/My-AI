@@ -60,7 +60,7 @@ export function SpeedTestPanel({ models }: { models: ModelLike[] }) {
               searchable
               searchPlaceholder="Search models"
               value={target}
-              options={modelSelectOptions(models)}
+              options={modelSelectOptions(models, { detail: false })}
               onChange={setTarget}
             />
           )}

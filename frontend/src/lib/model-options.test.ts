@@ -38,15 +38,29 @@ describe('model picker options (F-25)', () => {
     expect(options[0]!.group).toBeUndefined();
   });
 
-  it('maps status to a dot tone', () => {
+  it('gives a model on this server a status light and word, and no dot or hint', () => {
     const [loaded, loading, unloaded] = modelSelectOptions([
       { id: 'a', status: { value: 'loaded' } },
       { id: 'b', status: { value: 'loading' } },
       { id: 'c', status: { value: 'unloaded' } },
     ]);
-    expect(loaded!.dot).toBe('success');
-    expect(loading!.dot).toBe('warning');
-    expect(unloaded!.dot).toBe('off');
+    expect(loaded!.status).toEqual({ label: 'Loaded', tone: 'ok' });
+    expect(loading!.status).toEqual({ label: 'Loading', busy: true });
+    expect(unloaded!.status).toEqual({ label: 'Not loaded', tone: 'off' });
+    for (const o of [loaded!, loading!, unloaded!]) {
+      expect('dot' in o).toBe(false);
+      expect('hint' in o).toBe(false);
+    }
+  });
+
+  it('claims nothing for a model whose state the server did not report', () => {
+    const [unknown] = modelSelectOptions([{ id: 'a' }]);
+    expect('status' in unknown!).toBe(false);
+    const [grouped] = modelSelectOptions([
+      { id: 'b', provider: { name: 'llamacpp', kind: 'llamacpp' } },
+      openai('openai/x'),
+    ]);
+    expect('status' in grouped!).toBe(false);
   });
 });
 
@@ -144,10 +158,36 @@ describe('model picker grouped by provider', () => {
       value: 'a',
       label: 'a',
       group: undefined,
-      dot: 'success',
-      hint: 'Loaded',
+      status: { label: 'Loaded', tone: 'ok' },
     });
     expect('detail' in options[0]!).toBe(false);
+  });
+
+  it("a provider's model has no status, and a model of this server keeps its own in the grouped list", () => {
+    const [local, remote] = modelSelectOptions([
+      llama('a-local', 'unloaded'),
+      openai('openai/x', { status: { value: 'available' } }),
+    ]);
+    expect(local!.status).toEqual({ label: 'Not loaded', tone: 'off' });
+    expect('status' in remote!).toBe(false);
+    expect('dot' in remote!).toBe(false);
+    expect('hint' in remote!).toBe(false);
+  });
+
+  it('a non-chat model of this server keeps its status under Other', () => {
+    const options = modelSelectOptions([openai('openai/x'), llama('embeddinggemma', 'loaded')]);
+    const emb = options.find((o) => o.value === 'embeddinggemma');
+    expect(emb!.group).toBe('Other');
+    expect(emb!.status).toEqual({ label: 'Loaded', tone: 'ok' });
+  });
+
+  it('leaves the second line out when asked (the Speed test keeps one line)', () => {
+    const [o] = modelSelectOptions(
+      [llama('a', 'loaded', { context_window: 262144, capabilities: { vision: true } })],
+      { detail: false },
+    );
+    expect('detail' in o!).toBe(false);
+    expect(o!.status).toEqual({ label: 'Loaded', tone: 'ok' });
   });
 
   it('shows the window and capabilities as the detail line', () => {
@@ -158,7 +198,6 @@ describe('model picker grouped by provider', () => {
       }),
     ]);
     expect(full!.detail).toBe('262k context · vision · tools · thinking');
-    expect(full!.hint).toBeUndefined();
   });
 
   it('modelDetail leaves out what is unknown', () => {

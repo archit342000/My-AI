@@ -79,15 +79,27 @@ export function isChatModel(id: string): boolean {
   return !NON_CHAT.some((pattern) => pattern.test(id));
 }
 
-/** Status dot: loaded is green, loading is amber, anything else is muted. */
 function statusOf(m: ModelLike): string | undefined {
   return m.status?.value;
 }
 
-function dotFor(status: string | undefined): SelectOption['dot'] {
-  if (status === 'loaded') return 'success';
-  if (status === 'loading') return 'warning';
-  return 'off';
+/**
+ * The light and word at the end of a picker option: only a model on this server has one, because choosing
+ * one that is not loaded means a wait. A provider's model has none, and neither has a model whose state
+ * the server did not report (nothing is known, so nothing is claimed).
+ */
+function statusFor(m: ModelLike): SelectOption['status'] {
+  const status = statusOf(m);
+  if (!isLlamaCppModel(m) || status === undefined) return undefined;
+  if (status === 'loaded') return { label: 'Loaded', tone: 'ok' };
+  if (status === 'loading') return { label: 'Loading', busy: true };
+  return { label: 'Not loaded', tone: 'off' };
+}
+
+/** `{ status }` for an option that has one, nothing otherwise (no `status` key on a provider's model). */
+function withStatus(m: ModelLike): Pick<SelectOption, 'status'> {
+  const status = statusFor(m);
+  return status ? { status } : {};
 }
 
 /** Loaded models first, then loading, then the rest; ties sort by id. */
@@ -103,19 +115,23 @@ function isChatEntry(m: ModelLike): boolean {
 /**
  * Options for the model picker. An older server's list (no provider on any entry) keeps the flat
  * shape: chat models first, loaded ones before the rest, non-chat models under "Other". With
- * providers, chat models are grouped under their provider, providers in the order the server listed them and
- * loaded models first within one (a model without a provider counts as llamacpp), each with a detail line for its window and capabilities,
- * and every non-chat model goes last under "Other".
+ * providers, chat models are grouped under their provider, providers in the order the server
+ * listed them and loaded models first within one (a model without a provider counts as llamacpp).
+ * Each has a detail line for its window and capabilities (unless `detail` is false), and every
+ * non-chat model goes last under "Other". A model on this server ends in a status (Loaded,
+ * Loading, Not loaded); a provider's model has none.
  */
-export function modelSelectOptions(models: ModelLike[]): SelectOption[] {
+export function modelSelectOptions(
+  models: ModelLike[],
+  { detail = true }: { detail?: boolean } = {},
+): SelectOption[] {
   const withProviders = models.some((m) => m.provider);
   if (!withProviders) {
     return sortModels(models).map((m) => ({
       value: m.id,
       label: m.id,
       group: isChatModel(m.id) ? undefined : 'Other',
-      dot: dotFor(statusOf(m)),
-      hint: statusOf(m) === 'loaded' ? 'Loaded' : statusOf(m) === 'loading' ? 'Loading' : undefined,
+      ...withStatus(m),
     }));
   }
   // Grouped by provider, in the order the server listed them (llamacpp first); every non-chat model
@@ -136,9 +152,8 @@ export function modelSelectOptions(models: ModelLike[]): SelectOption[] {
     value: m.id,
     label: m.id,
     group: isChatEntry(m) ? providerOf(m) : 'Other',
-    detail: modelDetail(m),
-    dot: dotFor(statusOf(m)),
-    hint: statusOf(m) === 'loaded' ? 'Loaded' : statusOf(m) === 'loading' ? 'Loading' : undefined,
+    ...(detail ? { detail: modelDetail(m) } : {}),
+    ...withStatus(m),
   }));
 }
 

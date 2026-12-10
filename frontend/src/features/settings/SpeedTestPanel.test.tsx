@@ -30,6 +30,25 @@ const tile = (label: string) => screen.getByText(label).closest('.ui-tile') as H
 describe('SpeedTestPanel', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it('lists each model on one line with its status', () => {
+    renderWithProviders(
+      <SpeedTestPanel
+        models={[
+          {
+            id: 'A',
+            status: { value: 'loaded' },
+            provider: { name: 'llamacpp', kind: 'llamacpp' },
+            context_window: 262144,
+          },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('combobox', { name: 'Model to test' }));
+    const option = screen.getByRole('option', { name: /^A\b/ });
+    expect(within(option).getByText('Loaded')).toBeTruthy();
+    expect(within(option).queryByText(/context/)).toBeNull();
+  });
+
   it('asks for confirmation, then runs with the chosen model and context and shows the figures', async () => {
     const fetchMock = vi.fn(async () =>
       sseResponse(sseText([...turn, { test_status: 'Completed: done' }])),
