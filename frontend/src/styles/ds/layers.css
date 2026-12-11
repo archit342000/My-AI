@@ -1,0 +1,31 @@
+/*
+ * Layers are solid, as drawn (rule book 3.3): a menu, sheet, drawer, dialog or tip never lets the page
+ * show through. The library fills them with --pop, which is nearly but not fully opaque, so the page
+ * is laid under it here. (Open item for the library: make --pop opaque.)
+ */
+
+.ui-popover,
+.ui-sheet,
+.ui-drawer,
+.ui-tooltip,
+.ui-toast,
+.ui-calendar,
+.modal-content {
+  background: linear-gradient(var(--pop), var(--pop)), var(--bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* The small tool windows (browser, code runs) take the height of what they hold; only a phone fills the screen. */
+@media (min-width: 600px) {
+  .ui-modal--window .modal-content {
+    height: auto;
+    max-height: min(80dvh, 640px);
+  }
+}
+
+/* A rule in a menu is a plain line (the library draws it dotted). */
+.ui-menu__separator {
+  height: 1px;
+  background: var(--edge);
+}

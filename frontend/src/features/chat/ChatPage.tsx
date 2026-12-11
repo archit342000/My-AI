@@ -1,15 +1,18 @@
 import { GonePage } from '../../app/DeadEnds';
+import { PageActions } from '../../app/PageActions';
 import { PageTitle } from '../../app/PageTitle';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
+import type { ChatSummary } from '../../api/types';
 import { chatsApi, queryKeys } from '../../api/chats';
 import { Notice, showToast, Skeleton } from '@archit342000/console-react';
 import { toTurns } from '../../lib/chat-model';
 import { useStreamStore } from '../../state/stream-store';
 import { useUiStore } from '../../state/ui-store';
 import { ArtifactDrawer } from '../artifacts/ArtifactDrawer';
+import { ChatMenuButton } from './ChatMenuButton';
 import { ForkOrigin } from './ForkOrigin';
 import { MessageList } from './MessageList';
 import { reattachTurn } from './send-turn';
@@ -104,17 +107,16 @@ function ChatTitle({
   );
 }
 
-/** The shape of a conversation while it loads: what was asked on the right, an answer below it. */
+/** The shape of a conversation while it loads: what was asked on the right, then the lines of an answer in the order drawn. */
 function ChatSkeleton() {
   return (
     <div className="chat-loading" role="status" aria-label="Loading the chat" aria-busy="true">
-      <Skeleton className="chat-loading__asked" width="56%" height="48px" />
-      {['30%', '92%', '97%', '84%', '58%'].map((w) => (
+      <div className="chat-loading__asked">
+        <Skeleton />
+      </div>
+      {['92%', '97%', '64%', '88%', '40%'].map((w) => (
         <Skeleton key={w} width={w} />
       ))}
-      <Skeleton width="100%" height="120px" />
-      <Skeleton width="88%" />
-      <Skeleton width="64%" />
     </div>
   );
 }
@@ -125,8 +127,19 @@ export function ChatPage() {
   const { data, error, isPending, refetch } = useChatDetail(chatId);
   useChatSettings(chatId);
   const queryClient = useQueryClient();
+  // While the chat loads, its name is already known from the list: the header says it at once. The list is
+  // read from the cache and not watched, so opening a chat never asks the server for the list again.
+  const listed = queryClient
+    .getQueryData<ChatSummary[]>(queryKeys.chats)
+    ?.find((c) => c.id === chatId);
   const streaming = useStreamStore((s) => s.chatId);
   const artifactsOpen = useUiStore((s) => s.artifactsOpen);
+
+  // The header's Files button waits for the chat: a loading chat has the title alone, as drawn.
+  useLayoutEffect(() => {
+    useUiStore.getState().setChatLoading(isPending);
+    return () => useUiStore.getState().setChatLoading(false);
+  }, [isPending]);
 
   // A file request belongs to the chat it was made in: leaving the chat drops it.
   useEffect(() => () => useUiStore.getState().clearRequestedArtifact(), [chatId]);
@@ -150,7 +163,14 @@ export function ChatPage() {
   const gone = error instanceof ApiError && error.status === 404;
   const starting = gone && streaming === chatId;
   const notFound = gone && !starting;
-  if (!data && (isPending || !error || starting)) return <ChatSkeleton />;
+  if (!data && (isPending || !error || starting)) {
+    return (
+      <>
+        {listed?.title ? <PageTitle>{listed.title}</PageTitle> : null}
+        <ChatSkeleton />
+      </>
+    );
+  }
   if (notFound) return <GonePage what="chat" />;
   if (!data) {
     return (
@@ -166,12 +186,17 @@ export function ChatPage() {
   return (
     <>
       <PageTitle>
-        <ChatTitle
-          chatId={data.id}
-          title={data.title || 'Untitled chat'}
-          after={<ForkOrigin forkedFrom={data.forked_from} forkedFromId={data.forked_from_id} />}
-        />
+        <div className="chat-title-bar">
+          <ChatTitle
+            chatId={data.id}
+            title={data.title || 'Untitled chat'}
+            after={<ForkOrigin forkedFrom={data.forked_from} forkedFromId={data.forked_from_id} />}
+          />
+        </div>
       </PageTitle>
+      <PageActions>
+        <ChatMenuButton chat={data} />
+      </PageActions>
       <MessageList
         turns={turns}
         chatId={data.id}

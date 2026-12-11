@@ -18,7 +18,7 @@ export function HeaderStatus() {
   ) : busy ? (
     <StatusLight label="Thinking" busy />
   ) : (
-    <StatusLight label="Ready" />
+    <StatusLight label="Ready" tone="ok" />
   );
   return <div className="main-status">{light}</div>;
 }

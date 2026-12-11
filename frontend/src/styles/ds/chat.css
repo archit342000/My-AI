@@ -61,7 +61,13 @@
   overflow-wrap: anywhere;
 }
 .user-message[data-pending='true'] > .message-content {
-  opacity: 0.7;
+  color: var(--muted);
+}
+/*
+ * A message still being sent is muted words with the working dots after them: nothing see-through.
+ */
+.message-content--sending .sending-dots {
+  margin-top: var(--space-2);
 }
 .user-message:has(.edit-box) {
   width: min(30rem, 100%);
@@ -99,12 +105,7 @@
   gap: var(--space-2);
 }
 .message-image {
-  max-width: min(100%, 15rem);
-  max-height: 15rem;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-sm);
-  object-fit: cover;
-  cursor: zoom-in;
+  width: min(100%, 15rem);
 }
 .lightbox-img {
   cursor: zoom-in;
@@ -235,113 +236,29 @@
   color: var(--fg);
 }
 .action-btn:disabled {
-  opacity: 0.5;
+  background: var(--well);
+  color: var(--muted);
   cursor: not-allowed;
 }
 
-/* ── Thought process: one fold, steps along a line in the order they happened ── */
+/*
+ * ── Thought process: the library's fold, its steps along a line in order ──
+ */
 
-.thought-container {
-  border: 1px solid var(--edge);
-  border-radius: var(--r-ctl);
-  background: color-mix(in srgb, var(--glass-strong) 55%, transparent);
-}
-.thought-header {
-  display: flex;
-  align-items: center;
-}
-.thought-toggle {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  min-height: var(--touch);
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: var(--r-ctl);
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--t-base) var(--ease-spring);
-}
-.thought-toggle:hover {
-  background: var(--well);
-}
-.thought-chevron,
+/* The turning arrow of a tool row. */
 .activity-chevron {
   flex: none;
   color: var(--muted);
   transition: transform var(--t-base) var(--ease-spring);
 }
-.thought-container.expanded .thought-chevron,
 .activity-item.expanded .activity-chevron {
   transform: rotate(90deg);
-}
-.thought-header-title {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  font-weight: 500;
-}
-.thought-status-line {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* "Open bigger" sits at the top right of the open box, clear of the line of steps. */
 .thought-actions {
   display: flex;
   justify-content: flex-end;
   margin-bottom: calc(var(--space-2) * -1);
-}
-@keyframes thought-dot {
-  0%,
-  80%,
-  100% {
-    opacity: 0.25;
-  }
-  40% {
-    opacity: 1;
-  }
-}
-.thought-progress-dots {
-  display: inline-flex;
-  gap: 3px;
-}
-.thought-progress-dots > span {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--led);
-  animation: thought-dot 1.2s ease-in-out infinite;
-}
-.thought-progress-dots > span:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.thought-progress-dots > span:nth-child(3) {
-  animation-delay: 0.3s;
-}
-.reasoning-active {
-  border-color: color-mix(in srgb, var(--led) 45%, var(--edge));
-}
-.thought-timeline-wrapper {
-  min-width: 0;
-}
-.thought-body {
-  padding: 4px 14px var(--space-4) 18px;
-  animation: ds-fade var(--t-base) ease-out;
-}
-@keyframes ds-fade {
-  from {
-    opacity: 0;
-  }
 }
 .activity-feed {
   display: flex;
@@ -498,26 +415,33 @@
   margin-bottom: 0;
 }
 
-/* ── A question back to the user, and the resume offer: one card ── */
+/* ── A question back to the user: one card ── */
 
-.clarify,
-.resume-banner {
+/* The question is a solid card docked above the message box (rule book 14.5). */
+.clarify {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  max-height: 55dvh;
   padding: var(--space-4) 18px;
+  overflow-y: auto;
   border: 1px solid var(--edge);
   border-radius: var(--r-panel);
-  background: color-mix(in srgb, var(--glass-strong) 55%, transparent);
+  background: var(--pop);
+  box-shadow: var(--shadow);
 }
-.resume-banner {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+.clarify__head {
+  margin: 0;
+  font-size: var(--text-small);
+  font-weight: 400;
 }
 .clarify__question {
   min-width: 0;
+  font-weight: 500;
+}
+/* Two options sit side by side where there is room; a phone stacks them. */
+.clarify .ui-radio-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
 }
 .clarify__custom {
   width: 100%;
@@ -528,33 +452,32 @@
   background: var(--glass-strong);
   color: var(--fg);
   font: inherit;
-  resize: vertical;
+  resize: none;
 }
 .clarify__custom:focus-visible {
   border-color: var(--accent);
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-.clarify__actions,
-.resume-banner-actions {
+.clarify__actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
 }
-.resume-banner-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-.resume-confirm,
-.resume-dismiss {
-  flex: none;
-}
-
 /* ── Notices inside the thread ── */
 
+/*
+ * What arrived of a reply that did not finish: muted words, and the line that says it is not saved.
+ */
+.partial-reply {
+  color: var(--muted);
+}
+.partial-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
 .turn-notice {
   display: inline-flex;
   flex-wrap: wrap;
@@ -562,39 +485,6 @@
   gap: var(--space-2) var(--space-3);
   color: var(--muted);
   font-size: 14px;
-}
-.chat-error {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--edge));
-  border-radius: var(--r-ctl);
-  background: color-mix(in srgb, var(--bad) 8%, transparent);
-}
-main > .chat-error {
-  margin: var(--space-5) auto;
-  max-width: min(var(--measure), calc(100% - var(--pad) * 2));
-}
-.chat-error__message {
-  flex: 1;
-  min-width: 12rem;
-  overflow-wrap: anywhere;
-}
-.chat-error__action {
-  min-height: 36px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--edge-strong);
-  border-radius: var(--r-ctl);
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
-.chat-error__action:hover {
-  background: var(--well);
 }
 .chat-jump-latest {
   position: sticky;
@@ -610,9 +500,6 @@ main > .chat-error {
     gap: 18px;
     padding: var(--space-4) var(--pad);
   }
-  .thought-body {
-    padding: 4px 10px 14px 12px;
-  }
   .activity-feed {
     padding-left: var(--space-3);
   }
@@ -622,9 +509,115 @@ main > .chat-error {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .message-row,
-  .thought-body,
-  .thought-progress-dots > span {
+  .message-row {
     animation: none;
   }
+}
+
+/* Text for a screen reader only: who wrote a reply and when (nothing is drawn above a reply). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The thought process in its small window: the steps, then a short note. */
+.thought-full-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.thought-full-view__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ── The chat while it loads: flat rounded bars, and what was asked as a bubble holding one bar (as drawn) ── */
+
+.chat-loading {
+  gap: 10px;
+}
+.chat-loading .skel {
+  height: 14px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  animation: none;
+}
+.chat-loading .chat-loading__asked {
+  align-self: flex-end;
+  box-sizing: border-box;
+  width: 62%;
+  margin-bottom: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--edge);
+  border-radius: 14px 14px 14px 3px;
+  background: var(--glass-strong);
+}
+.chat-loading__asked .skel {
+  width: 100%;
+}
+
+/* The thought box and its window share one wrapper (for the focus that returns to the box); it adds no box. */
+.thought-wrap {
+  display: contents;
+}
+
+/* The notices of a chat keep their action inline at the right, also on a phone (the library puts it under the words). */
+.chat-notice--resume .ui-notice__actions {
+  flex-direction: row-reverse;
+}
+@media (max-width: 599px) {
+  .chat-notice {
+    flex-wrap: nowrap;
+  }
+  .chat-notice .ui-notice__text {
+    flex: 1 1 auto;
+  }
+  .chat-notice .ui-notice__actions {
+    flex: none;
+    padding-left: 0;
+  }
+  /* The thought window on a phone lists the steps without their times. */
+  .thought-full-view .ui-steps__figure {
+    display: none;
+  }
+  /* A question put to the person stands alone: the thought row above it is hidden. */
+  main:has(.clarify) #messages .message-row:last-child .thought-wrap {
+    display: none;
+  }
+}
+/*
+ * On a computer the conversation column is 664 wide, as drawn. The text stays 15 px: the rule book's Body size
+ * (2.2) is fixed at 15, and where the drawing's 14 px differs the rule book wins.
+ */
+@media (min-width: 600px) {
+  .messages-list,
+  #chat-input-area {
+    --measure: 664px;
+  }
+}
+/* The running step of the thought window, as drawn: the working dots stand before its words and there is no ring. */
+.thought-full-view .ui-steps [data-state='now'] .ui-steps__mark {
+  display: none;
+}
+.thought-full-view .ui-steps [data-state='now'] > span:nth-child(2) {
+  display: flex;
+  align-items: center;
+}
+.thought-full-view .ui-steps__dots {
+  order: -1;
+  margin-right: var(--space-2);
+  margin-left: 0;
 }

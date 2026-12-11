@@ -21,7 +21,9 @@ describe('stream store', () => {
       stopping: true,
     });
     const controller = new AbortController();
-    useStreamStore.getState().start('c1', { text: 'hi', images: [], files: [], ordinal: 1 }, controller);
+    useStreamStore
+      .getState()
+      .start('c1', { text: 'hi', images: [], files: [], ordinal: 1 }, controller);
     expect(useStreamStore.getState()).toMatchObject({
       chatId: 'c1',
       pending: { text: 'hi' },
@@ -51,6 +53,20 @@ describe('stream store', () => {
     const live = { ...emptyLiveTurn(), model: 'm' };
     useStreamStore.getState().update(live);
     expect(useStreamStore.getState().live).toBe(live);
+  });
+
+  it('interrupt closes a question the turn was waiting on, so nothing can answer it afterwards', () => {
+    const asking = {
+      ...emptyLiveTurn(),
+      pendingRequest: { id: 'q1', question: 'Which?', options: ['A'] },
+    };
+    useStreamStore.setState({ chatId: 'c1', live: asking });
+    useStreamStore
+      .getState()
+      .interrupt({ chatId: 'c1', live: asking, kind: 'stopped', message: null });
+    expect(useStreamStore.getState().live?.pendingRequest).toBeNull();
+    expect(useStreamStore.getState().interrupted?.live.pendingRequest).toBeNull();
+    expect(useStreamStore.getState().interrupted?.chatId).toBe('c1');
   });
 
   it('interrupt keeps the partial reply while the turn is still in flight', () => {

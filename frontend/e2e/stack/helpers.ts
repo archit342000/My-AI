@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 
 /** Types a message on the open page and sends it. */
 export async function send(page: Page, text: string) {
-  const box = page.locator('#chat-textarea');
+  const box = page.getByLabel('Message', { exact: true });
   await box.fill(text);
   await box.press('Enter');
 }
@@ -10,7 +10,7 @@ export async function send(page: Page, text: string) {
 /** Waits until no reply is being generated (the live row is gone and the button offers Send again). */
 export async function waitIdle(page: Page) {
   await expect(page.locator('[data-live="true"]')).toHaveCount(0, { timeout: 60_000 });
-  await expect(page.locator('#send-btn[aria-label="Send message"]')).toBeVisible({
+  await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible({
     timeout: 60_000,
   });
 }

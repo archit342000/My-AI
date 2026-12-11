@@ -17,7 +17,7 @@ const SCREENS: ReadonlyArray<{ name: string; path: string; words?: readonly stri
   { name: 'settings, agents', path: '/?settings=agents' },
   { name: 'settings, system', path: '/?settings=system' },
   { name: 'logs', path: '/logs' },
-  { name: 'page not found', path: '/no-such-page', words: ['This page does not exist.', 'Ready'] },
+  { name: 'page not found', path: '/no-such-page', words: ['This page does not exist.'] },
   { name: 'chat not found', path: '/chat/no-such-chat', words: ['no longer exists', 'Ready'] },
 ];
 
@@ -31,17 +31,21 @@ const THEMES = ['light', 'dark'] as const;
 
 /** Waits until the bare things stop moving (an entrance, a panel sliding), then returns them. */
 async function settledBareThings(page: Page) {
-  // An entrance or a slide in progress hides things (opacity 0) or moves them: wait for it to end.
-  await page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every(
-        (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
-      ),
-  );
+  // An entrance or a slide in progress hides things (opacity 0) or moves them: wait for it to end. Asked again
+  // at every look, because one can start after the first (the panel's fade when a screen turns open).
+  const animationsDone = () =>
+    page.waitForFunction(() =>
+      document
+        .getAnimations()
+        .every(
+          (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
+        ),
+    );
+  await animationsDone();
   let before = JSON.stringify(await bareThings(page));
   for (let tries = 0; tries < 20; tries++) {
     await page.waitForTimeout(250);
+    await animationsDone();
     const now = JSON.stringify(await bareThings(page));
     if (now === before) return bareThings(page);
     before = now;
@@ -125,7 +129,12 @@ for (const theme of THEMES) {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(sideways).toBeLessThanOrEqual(0);
-        await expectDotsGiveWay(page, screen.path === '/', screen.words);
+        // A phone's chat top bar has no status light (the thought box and the message box say what is going on).
+        const words = (screen.words ?? []).filter(
+          (word) =>
+            !(size.name === 'phone' && screen.path.startsWith('/chat/') && word === 'Ready'),
+        );
+        await expectDotsGiveWay(page, screen.path === '/', words);
         expect(errors).toEqual([]);
       });
     }

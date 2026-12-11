@@ -1,4 +1,4 @@
-import { PHONE_MAX_WIDTH } from '@archit342000/console-react';
+import { PHONE_MAX_WIDTH, TABLET_MAX_WIDTH } from '@archit342000/console-react';
 import { create } from 'zustand';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
@@ -13,6 +13,9 @@ interface UiState {
   artifactsOpen: boolean;
   /** True while a page that has a files drawer is open (a file link can be followed there). */
   filesAvailable: boolean;
+  /** The chat page is still loading its chat: the header's Files button waits. */
+  chatLoading: boolean;
+  setChatLoading: (loading: boolean) => void;
   setFilesAvailable: (available: boolean) => void;
   /** A file the transcript asked the files panel to select (by title or file name), or null. */
   requestedArtifactPath: string | null;
@@ -43,7 +46,7 @@ const SIDEBAR_COLLAPSED_KEY = 'my_ai_sidebar_collapsed';
 
 export const SIDEBAR_MIN_WIDTH = 200;
 export const SIDEBAR_MAX_WIDTH = 480;
-export const SIDEBAR_DEFAULT_WIDTH = 252;
+export const SIDEBAR_DEFAULT_WIDTH = 237;
 
 export function clampSidebarWidth(width: number): number {
   return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(width)));
@@ -60,10 +63,19 @@ function readSidebarWidth(): number {
   return Number.isFinite(stored) && stored > 0 ? clampSidebarWidth(stored) : SIDEBAR_DEFAULT_WIDTH;
 }
 
-/** The drawer always starts closed on a phone; elsewhere the remembered state wins. */
-function readSidebarCollapsed(): boolean {
-  if (isPhone()) return true;
-  return typeof localStorage !== 'undefined' && localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+/**
+ * Whether the panel starts collapsed. The drawer always starts closed on a phone; elsewhere the
+ * remembered choice wins, and with nothing remembered a tablet starts as the rail and a computer
+ * as the panel.
+ */
+export function readSidebarCollapsed(phone: boolean = isPhone()): boolean {
+  if (phone) return true;
+  const stored =
+    typeof localStorage === 'undefined' ? null : localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
+  if (stored === '1') return true;
+  if (stored === '0') return false;
+  // Nothing chosen yet: a tablet is a slim rail beside one column (rule book 5.1).
+  return typeof window !== 'undefined' && window.innerWidth <= TABLET_MAX_WIDTH;
 }
 
 function rememberCollapsed(collapsed: boolean) {
@@ -94,6 +106,8 @@ export const useUiStore = create<UiState>((set) => ({
   },
   artifactsOpen: false,
   filesAvailable: false,
+  chatLoading: false,
+  setChatLoading: (loading) => set({ chatLoading: loading }),
   setFilesAvailable: (available) => set({ filesAvailable: available }),
   requestedArtifactPath: null,
   openArtifact: (path) => set({ artifactsOpen: true, requestedArtifactPath: path }),

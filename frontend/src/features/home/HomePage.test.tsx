@@ -8,7 +8,11 @@ describe('HomePage', () => {
 
   it('shows the welcome hero (the composer lives in the layout)', () => {
     renderWithProviders(<HomePage />);
-    expect(screen.getByText('Hello there')).toBeTruthy();
+    // The greeting is the library's Greeting component (an h1 with the `ui-greeting` class), not
+    // the app's own markup.
+    expect(screen.getByRole('heading', { level: 1, name: 'Hello there' })).toHaveClass(
+      'ui-greeting',
+    );
     expect(screen.getByText('How can I help you today?')).toBeTruthy();
     expect(screen.queryByPlaceholderText('Start a conversation…')).toBeNull();
   });
