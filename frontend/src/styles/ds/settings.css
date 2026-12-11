@@ -449,6 +449,11 @@
 .prov-page .set-sub {
   margin: var(--space-2) 0 0;
 }
+/* The page's own gap spaces its parts: a heading with no figure at its right, and the empty-list line, add no margins of their own. */
+.prov-page .set-sub > .sec,
+.prov-page > .ui-hint {
+  margin: 0;
+}
 .prov-none {
   color: var(--muted);
 }
