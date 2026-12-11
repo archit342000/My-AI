@@ -28,9 +28,9 @@ describe('RunOutput', () => {
     expect(runWord({ state: 'done', text: 'request timed out, retrying' }).word).toBe('Passed');
   });
 
-  it('writes a quick run in milliseconds', () => {
-    expect(runTime(420)).toBe('420 ms');
-    // rounded before it is compared, so a hair under a second never reads "1000 ms"
+  it('writes a quick run in seconds with a decimal, never milliseconds', () => {
+    expect(runTime(300)).toBe('0.3 s');
+    expect(runTime(420)).toBe('0.4 s');
     expect(runTime(999.6)).toBe('1.0 s');
   });
 

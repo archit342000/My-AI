@@ -1,6 +1,6 @@
 import { StatusLight } from '@archit342000/console-react';
 import type { CodeRun } from '../../api/filesystem';
-import { fullDateTime } from '../../lib/format-time';
+import { fullDateTime, runDurationLabel } from '../../lib/format-time';
 import { languageLabel } from '../../lib/labels';
 
 type Tone = 'ok' | 'bad' | 'warn';
@@ -10,11 +10,6 @@ function outcome(run: CodeRun): { label: string; tone: Tone } {
   if (run.timed_out) return { label: 'Timed out', tone: 'warn' };
   if (run.exit_code === 0) return { label: 'Passed', tone: 'ok' };
   return { label: 'Errors', tone: 'bad' };
-}
-
-/** How long a run took: milliseconds under a second, seconds above. */
-function took(ms: number): string {
-  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
 }
 
 /** SQLite times have no zone and are UTC; a value that already names a zone is used as it is. */
@@ -61,7 +56,7 @@ export function RunCard({ run }: { run: CodeRun }) {
       <div className="code-run__metas visually-hidden">
         <span className="code-run__language">{languageLabel(run.language)}</span>
         {run.execution_time_ms !== null ? (
-          <span className="dat keep code-run__meta">{took(run.execution_time_ms)}</span>
+          <span className="dat keep code-run__meta">{runDurationLabel(run.execution_time_ms)}</span>
         ) : null}
         {run.created_at ? <RunTime value={run.created_at} /> : null}
       </div>

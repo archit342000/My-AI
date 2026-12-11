@@ -5,6 +5,7 @@ import {
   dayGroup,
   daysAgo,
   durationLabel,
+  runDurationLabel,
   fullDateTime,
   shortDate,
   toDate,
@@ -69,5 +70,16 @@ describe('durationLabel', () => {
     expect(durationLabel(3780)).toBe('1 h 3 min');
     expect(durationLabel(7200)).toBe('2 h');
     expect(durationLabel(-4)).toBe('0 s');
+    expect(durationLabel(0.3)).toBe('0.3 s');
+    expect(durationLabel(0.04)).toBe('0 s');
+    expect(durationLabel(0.96)).toBe('1 s');
+  });
+});
+
+describe('runDurationLabel', () => {
+  it('writes a run from milliseconds in Part 9 form', () => {
+    expect(runDurationLabel(300)).toBe('0.3 s');
+    expect(runDurationLabel(2500)).toBe('2.5 s');
+    expect(runDurationLabel(100000)).toBe('1 min 40 s');
   });
 });
