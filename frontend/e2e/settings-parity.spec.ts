@@ -201,8 +201,11 @@ test('the memory list can be searched, filtered by tag and sorted', async ({ pag
       },
     }),
   );
-  await page.goto('/');
-  await openSystemSettings(page);
+  // Open the Memory part by its address, so it is the part Settings pins at the top of the column. Reaching it
+  // through the System row leaves it far above the pinned part, and the click on Order scrolls it into view
+  // while the column is still being re-pinned as the other parts fill in: the list then opens off screen.
+  await page.goto('/?settings=memory');
+  await expect(page.getByRole('region', { name: 'Settings' })).toBeVisible();
   const titles = page.locator('#settings-memory .crud-clamp');
   await expect(titles).toHaveText([
     'The project is called Atlas',
