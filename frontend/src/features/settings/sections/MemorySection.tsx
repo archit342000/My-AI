@@ -71,6 +71,8 @@ export function MemorySection() {
           all.length > 0 ? (
             <>
               <SearchBox
+                flat
+                line
                 label="Search memory"
                 placeholder="Search memory"
                 value={query}
