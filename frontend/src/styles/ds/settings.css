@@ -552,9 +552,6 @@
 .model-search > .ui-button {
   flex: none;
 }
-.model-row__id.font-mono {
-  font-size: 12.5px;
-}
 .model-providers {
   margin-top: var(--space-4);
 }
@@ -698,8 +695,16 @@
     grid-column: 1 / -1;
     justify-self: start;
     min-height: 0;
+    padding-bottom: 12px;
     font-size: var(--text-small);
     text-align: left;
+  }
+  /* The drawing's facts box is tight: Address sits close under Enabled and the box ends at the Key row. */
+  .prov-facts--stack > div:first-child > dt {
+    min-height: 32px;
+  }
+  .set-group > .prov-box__facts {
+    padding-block: 0;
   }
   .setpage {
     position: fixed;
@@ -744,6 +749,10 @@
   /* The part's first line is its top bar's name, and a part carries no lead sentence of its own. */
   .set-part .set-lead {
     display: none;
+  }
+  /* Providers keeps its lead on the list (as drawn). */
+  .set-part .set-lead.set-lead--keep {
+    display: block;
   }
   .set-row {
     gap: var(--space-3);

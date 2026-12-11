@@ -251,7 +251,7 @@ export function SettingsFrame() {
               onClick={head.action.onPress}
             />
           ) : null}
-          <SavedLight />
+          {phone && !onList && !sub && head?.action ? null : <SavedLight />}
         </header>
         {phone ? null : <TickRule className="set-rule" />}
         {phone ? (

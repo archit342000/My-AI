@@ -110,6 +110,7 @@ export function ProvidersSection() {
     <SettingsSection
       id="providers"
       title="Providers"
+      leadOnPhone
       lead={onList ? 'Where models come from. A key is sent once and never shown.' : undefined}
     >
       {phone || !trailSteps ? null : <ProviderTrail steps={trailSteps} onUp={up} />}

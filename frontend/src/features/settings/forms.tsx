@@ -6,12 +6,15 @@ export function SettingsSection({
   id,
   title,
   lead,
+  leadOnPhone = false,
   children,
 }: {
   id: string;
   title: string;
   /** One line under the title saying what this part is. */
   lead?: ReactNode;
+  /** Keep the lead on a phone, where a part drops it by default (the drawing of Providers keeps it). */
+  leadOnPhone?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -24,7 +27,7 @@ export function SettingsSection({
       <h2 id={`settings-${id}-title`} className="set-section__title">
         {title}
       </h2>
-      {lead ? <p className="ui-hint set-lead">{lead}</p> : null}
+      {lead ? <p className={leadOnPhone ? 'ui-hint set-lead set-lead--keep' : 'ui-hint set-lead'}>{lead}</p> : null}
       {children}
     </section>
   );

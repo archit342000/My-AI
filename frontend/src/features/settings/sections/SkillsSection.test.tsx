@@ -21,6 +21,7 @@ describe('SkillsSection', () => {
     renderWithProviders(<SkillsSection />);
     expect(await screen.findByText('/summarise')).toBeTruthy();
     expect(screen.getByText('Short summary')).toBeTruthy();
+    expect(screen.getByText('Type a skill’s /name in the message box to run it.')).toBeTruthy();
   });
 
   it('shows the empty-state copy', async () => {

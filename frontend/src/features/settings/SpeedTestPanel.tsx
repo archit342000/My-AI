@@ -3,11 +3,11 @@ import {
   Button,
   Card,
   ConfirmDialog,
+  Input,
   Line,
   Notice,
   Progress,
   Select,
-  Slider,
   StatusLight,
   Tile,
   type StatusTone,
@@ -40,18 +40,33 @@ const failedRun = (message: string) => `${message.replace(/[.\s]+$/, '')}. Try a
 export function SpeedTestPanel({ models }: { models: ModelLike[] }) {
   const [target, setTarget] = useState('');
   const [context, setContext] = useState(DEFAULT_CONTEXT);
+  const [amount, setAmount] = useState(String(DEFAULT_CONTEXT));
   const [confirming, setConfirming] = useState(false);
   const [tested, setTested] = useState('');
-  // The amount the running test was started with: the bar measures against it, whatever the slider says now.
+  // The amount the running test was started with: the bar measures against it, whatever the box says now.
   const [ranTo, setRanTo] = useState(DEFAULT_CONTEXT);
   const { phase, state, error, run, stop } = useSpeedTest();
+  // The box keeps what is typed until it is left; then the amount is rounded and held to the range.
+  const commitAmount = () => {
+    const n = Number(amount);
+    const next =
+      Number.isFinite(n) && amount.trim() !== ''
+        ? Math.min(MAX_CONTEXT, Math.max(MIN_CONTEXT, Math.round(n)))
+        : context;
+    setContext(next);
+    setAmount(String(next));
+  };
   const running = phase === 'running';
   const done = Math.min(1, state.contextTokens / ranTo);
 
   return (
     <>
       <SettingsGroup label="Speed test">
-        <SettingRow label="Model to test" hint="Loads this model alone and times its answers." wide>
+        <SettingRow
+          label="Model to test"
+          hint="A model on this server. It is loaded alone and its answers are timed."
+          wide
+        >
           {({ id }) => (
             <Select
               id={id}
@@ -70,15 +85,19 @@ export function SpeedTestPanel({ models }: { models: ModelLike[] }) {
           hint="In tokens. The test stops when it gets there."
           wide
         >
-          {() => (
-            <Slider
-              label="Fill its memory to"
-              value={context}
-              onChange={setContext}
+          {({ id, hintId }) => (
+            <Input
+              id={id}
+              aria-describedby={hintId}
+              className="set-num"
+              type="number"
               min={MIN_CONTEXT}
               max={MAX_CONTEXT}
               step={1000}
-              decimals={0}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              onBlur={commitAmount}
+              onKeyDown={(e) => e.key === 'Enter' && commitAmount()}
             />
           )}
         </SettingRow>

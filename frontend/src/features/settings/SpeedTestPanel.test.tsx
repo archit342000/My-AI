@@ -56,8 +56,8 @@ describe('SpeedTestPanel', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderWithProviders(<SpeedTestPanel models={models} />);
     chooseModel();
-    // The number box beside the slider commits on blur.
-    const box = screen.getByRole('spinbutton', { name: 'Fill its memory to value' });
+    // The number box commits on blur.
+    const box = screen.getByRole('spinbutton', { name: 'Fill its memory to' });
     fireEvent.change(box, { target: { value: '8000' } });
     fireEvent.blur(box);
     fireEvent.click(screen.getByRole('button', { name: 'Run' }));
@@ -103,7 +103,7 @@ describe('SpeedTestPanel', () => {
     expect(screen.queryByRole('button', { name: 'Run' })).toBeNull();
   });
 
-  it('the bar keeps the memory the run was started with, whatever the slider is moved to', async () => {
+  it('the bar keeps the memory the run was started with, whatever the box is changed to', async () => {
     // A second turn begins at 1,100 tokens: that is how far the run is.
     const events = [...turn, { test_status: 'Starting Turn 2 (Current Context: 1100/8000)' }];
     vi.stubGlobal(
@@ -114,7 +114,7 @@ describe('SpeedTestPanel', () => {
     );
     renderWithProviders(<SpeedTestPanel models={models} />);
     chooseModel();
-    const box = screen.getByRole('spinbutton', { name: 'Fill its memory to value' });
+    const box = screen.getByRole('spinbutton', { name: 'Fill its memory to' });
     fireEvent.change(box, { target: { value: '8000' } });
     fireEvent.blur(box);
     fireEvent.click(screen.getByRole('button', { name: 'Run' }));
