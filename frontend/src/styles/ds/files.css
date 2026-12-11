@@ -600,9 +600,10 @@
   .fb-state .dat {
     display: none;
   }
+  /* The drawn Code/Preview tile is 80 px tall: two 38 px items. */
   .fb-acts .ui-segmented__item {
     flex: 1;
-    min-height: var(--touch);
+    min-height: 38px;
   }
   /* A tick box's whole line is its target. */
   .fb-prev .task-list-item {

@@ -241,17 +241,18 @@ export function VersionsDialog({
                   key={v.version_number}
                   title={versionTitle(v, current)}
                   sub={
+                    // The drawn row says when it was saved; the number, the name and the author stay for a reader of the row.
                     <time title={fullDateTime(v.timestamp)}>
-                      {[
-                        versionTitle(v, current) === `Version ${v.version_number}`
-                          ? null
-                          : `Version ${v.version_number}`,
-                        v.comment && v.comment !== versionTitle(v, current) ? v.comment : null,
-                        saved(v),
-                        authorLabel(v.author),
-                      ]
-                        .filter(Boolean)
-                        .join(' \u00b7 ')}
+                      {saved(v)}
+                      <span className="versions__more">
+                        {[
+                          ` \u00b7 Version ${v.version_number}`,
+                          v.comment && v.comment !== versionTitle(v, current) ? v.comment : null,
+                          authorLabel(v.author),
+                        ]
+                          .filter(Boolean)
+                          .join(' \u00b7 ')}
+                      </span>
                     </time>
                   }
                   selected={picked === v.version_number}

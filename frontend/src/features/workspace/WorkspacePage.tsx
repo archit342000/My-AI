@@ -11,13 +11,15 @@ import {
   Rows,
   showToast,
   Skeleton,
+  useMediaQuery,
+  PHONE_QUERY,
   Window,
 } from '@archit342000/console-react';
 import { useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { artifactsKey, fetchArtifactList } from '../../api/filesystem';
 import { GonePage } from '../../app/DeadEnds';
-import { PageTitle } from '../../app/PageTitle';
+import { PageActions, PageTitle } from '../../app/PageTitle';
 import { apiRequest } from '../../api/client';
 import { chatsApi, queryKeys } from '../../api/chats';
 import { Icon } from '../../components/icons/Icon';
@@ -51,6 +53,7 @@ export function WorkspacePage() {
   const [pickingIcon, setPickingIcon] = useState(false);
   const [viewing, setViewing] = useState<{ fileId: string | null } | null>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
+  const phone = useMediaQuery(PHONE_QUERY);
   const panel = useRef<FileBrowserHandle>(null);
   const navigate = useNavigate();
 
@@ -245,7 +248,7 @@ export function WorkspacePage() {
                 New chat here
               </Button>
             ) : null}
-            {more}
+            {phone ? <PageActions>{more}</PageActions> : more}
           </header>
 
           <section className="ws-block" aria-labelledby="ws-chats-title">

@@ -217,12 +217,9 @@
     width: var(--touch);
     height: var(--touch);
   }
-  /* One line for the tile, the name, the button and More: the button gives up its plus and the name its size. */
+  /* More is in the app header on a phone, so the tile, the name and the button (plus included) share the line. */
   .ws-head__new {
     padding-inline: var(--space-3);
-  }
-  .ws-head__new > svg {
-    display: none;
   }
   .ws-head__name {
     font-size: var(--text-heading);

@@ -125,13 +125,21 @@
   font-family: var(--mono);
   font-size: var(--text-small);
 }
-.logs-end .logs-toggle {
-  width: 28px;
-  height: 28px;
-  min-height: 0;
+.logs-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
-.logs-toggle[aria-expanded='true'] {
-  transform: rotate(90deg);
+.logs-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .logs-body {
   display: flex;

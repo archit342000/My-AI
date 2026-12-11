@@ -11,7 +11,6 @@ import {
   EmptyState,
   FilterChip,
   FilterChips,
-  IconButton,
   Input,
   Notice,
   Row,
@@ -317,18 +316,19 @@ function LogsContent() {
                         <Level tone={summary.tone} level={level} />
                       </td>
                       <td className="logs-from">{summary.source}</td>
-                      <td className="logs-what">{summary.detail || summary.what}</td>
+                      <td className="logs-what">
+                        <button
+                          type="button"
+                          className="logs-open"
+                          aria-label={toggleLabel}
+                          aria-expanded={isOpen}
+                          onClick={() => setOpen((o) => toggle(o, key))}
+                        >
+                          {summary.detail || summary.what}
+                        </button>
+                      </td>
                       <td className="logs-end">
                         {summary.chatId ? <ChatLink chatId={summary.chatId} /> : null}
-                        <IconButton
-                          icon="chevron-right"
-                          size="sm"
-                          label={toggleLabel}
-                          tooltip={false}
-                          aria-expanded={isOpen}
-                          className="logs-toggle"
-                          onClick={() => setOpen((o) => toggle(o, key))}
-                        />
                       </td>
                     </tr>
                     {isOpen ? (
@@ -351,16 +351,20 @@ function LogsContent() {
                     <span className={`led ${TONE_CLASS[summary.tone] ?? ''}`} aria-hidden="true" />
                   }
                   title={summary.detail || summary.what}
-                  sub={[
-                    date ? clockTimeSeconds(date) : null,
-                    summary.source || null,
-                    // A light never says it alone: a warning or an error also says its word.
-                    summary.tone === 'warn' || summary.tone === 'bad'
-                      ? levelWord(summary.tone, level)
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' \u00b7 ')}
+                  sub={
+                    <>
+                      {[date ? clockTimeSeconds(date) : null, summary.source || null]
+                        .filter(Boolean)
+                        .join(' \u00b7 ')}
+                      {/* The drawing shows the level as the light alone; the word stays for a reader who cannot see it. */}
+                      {summary.tone === 'warn' || summary.tone === 'bad' ? (
+                        <span className="logs-vh">
+                          {' '}
+                          {`\u00b7 ${levelWord(summary.tone, level)}`}
+                        </span>
+                      ) : null}
+                    </>
+                  }
                   onPress={() => setOpen((o) => toggle(o, key))}
                 />
                 {isOpen ? (

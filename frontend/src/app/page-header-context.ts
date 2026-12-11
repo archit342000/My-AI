@@ -6,3 +6,6 @@ import { createContext } from 'react';
  * is rendered in place. `null`: the header exists but is not mounted yet.
  */
 export const PageTitleSlot = createContext<HTMLElement | null | undefined>(undefined);
+
+/** The place in the app header, before the status, where a page puts its own buttons. Same states as the title slot. */
+export const PageActionsSlot = createContext<HTMLElement | null | undefined>(undefined);

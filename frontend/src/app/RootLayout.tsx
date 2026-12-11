@@ -24,7 +24,7 @@ import { useDraftCleanup } from '../features/composer/useDraftCleanup';
 import { FilesButton } from './FilesButton';
 import { HeaderStatus } from './HeaderStatus';
 import { OnOpenSphere } from './OnOpenSphere';
-import { PageTitleSlot } from './page-header-context';
+import { PageActionsSlot, PageTitleSlot } from './page-header-context';
 import { Sidebar } from './Sidebar';
 import { DialogHost } from '../features/settings/DialogHost';
 import { useHomeBeneath } from '../hooks/useHomeBeneath';
@@ -41,6 +41,7 @@ export function RootLayout() {
   usePlatformClass();
   // The place in the header where the open page puts its title.
   const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
   const queryClient = useQueryClient();
   // Unsent files are deleted when the page closes, whichever route is open.
   useDraftCleanup();
@@ -127,6 +128,7 @@ export function RootLayout() {
                 />
                 <div className="main-title" ref={setTitleSlot} />
                 <div className="main-head__right">
+                  <div className="main-head__actions" ref={setActionsSlot} />
                   <HeaderStatus />
                   <FilesButton />
                 </div>
@@ -135,7 +137,9 @@ export function RootLayout() {
             <TickRule className="main-rule" />
             <TemporaryNote />
             <PageTitleSlot.Provider value={titleSlot}>
-              <Outlet />
+              <PageActionsSlot.Provider value={actionsSlot}>
+                <Outlet />
+              </PageActionsSlot.Provider>
             </PageTitleSlot.Provider>
             {/* One composer for the landing page and chats, so a route change never remounts it. */}
             {path === '/' || path.startsWith('/chat/') ? <Composer /> : null}

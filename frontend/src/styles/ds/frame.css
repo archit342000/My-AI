@@ -407,6 +407,10 @@ main {
   gap: 6px;
   margin-left: auto;
 }
+.main-head__actions {
+  display: flex;
+  align-items: center;
+}
 .main-status {
   display: flex;
   align-items: center;
