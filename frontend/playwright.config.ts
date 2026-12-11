@@ -3,8 +3,6 @@ import { defineConfig, devices } from '@playwright/test';
 // Uses the system Chrome (see plans/frontend-react-migration notes); no browser download.
 export default defineConfig({
   testDir: 'e2e',
-  // The stack suite has its own config (playwright.stack.config.ts): it starts the real backend.
-  testIgnore: 'stack/**',
   timeout: 60_000,
   fullyParallel: false,
   workers: 1,
@@ -18,7 +16,10 @@ export default defineConfig({
     {
       name: 'desktop',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
-      testIgnore: /mobile-(layout|keyboard)\.spec\.ts/,
+      // The stack suite has its own config (playwright.stack.config.ts): it starts the real backend and must
+      // start from an empty data directory, so it does not run here against whatever stack the dev server proxies to.
+      // (A project's own testIgnore replaces the top-level one, so it is listed here.)
+      testIgnore: [/mobile-(layout|keyboard)\.spec\.ts/, '**/e2e/stack/**'],
     },
     {
       // A 390px phone screen in Chrome (touch, mobile viewport): the layout rules at 768px and below, and the
