@@ -12,6 +12,7 @@ import { renderWithDataRouter } from '../../test/render';
 import { resetViewport, setPhone } from '../../test/viewport';
 import { SettingsPage } from './SettingsPage';
 import { sectionFromSearch, searchWithSection, useOpenSettings } from './settings-nav';
+import { makeModel, makeProvider } from '../../test/providers';
 
 /** A page with a button that opens the settings, and the settings page over it when the address says so. */
 function Under() {
@@ -348,6 +349,68 @@ describe('SettingsPage on a phone', () => {
     act(() => setPhone(false));
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await waitFor(() => expect(address()).toBe('/chat/c1'));
+  });
+
+  describe('a provider on a phone', () => {
+    const provider = makeProvider({ models: [makeModel()] });
+    beforeEach(() => {
+      vi.mocked(providersApi.list).mockResolvedValue([provider]);
+    });
+
+    it('is a screen of its own: its name and Edit provider in the top bar, Back one level at a time', async () => {
+      renderAt('/?settings=list');
+      fireEvent.click(within(rows()).getByRole('button', { name: 'Providers' }));
+      fireEvent.click(await screen.findByRole('button', { name: /openai/ }));
+      await waitFor(() => expect(address()).toBe('/?settings=providers&provider=p1'));
+      expect(how()).toBe('PUSH');
+      expect(within(page()).getByRole('heading', { level: 1, name: 'openai' })).toBeTruthy();
+      fireEvent.click(within(page()).getByRole('button', { name: 'Edit provider' }));
+      await waitFor(() => expect(address()).toBe('/?settings=providers&provider=p1&form=edit'));
+      expect(within(page()).getByRole('heading', { level: 1, name: 'Edit openai' })).toBeTruthy();
+      expect(within(page()).queryByRole('button', { name: 'Edit provider' })).toBeNull();
+      // Back: the form, the provider, the Providers list, the list of parts.
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      await waitFor(() => expect(address()).toBe('/?settings=providers&provider=p1'));
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      await waitFor(() => expect(address()).toBe('/?settings=providers'));
+      expect(within(page()).getByRole('heading', { level: 1, name: 'Providers' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      await waitFor(() => expect(address()).toBe('/?settings=list'));
+    });
+
+    it('the top-bar Edit provider is off while the provider is busy and on again after', async () => {
+      renderAt('/?settings=providers&provider=p1');
+      const edit = () => within(page()).getByRole('button', { name: 'Edit provider' });
+      await within(page()).findByRole('heading', { level: 1, name: 'openai' });
+      expect(edit()).toBeEnabled();
+      let finish: (value: never) => void = () => undefined;
+      vi.spyOn(providersApi, 'update').mockReturnValue(
+        new Promise((resolve) => (finish = resolve)),
+      );
+      fireEvent.click(within(page()).getByRole('switch', { name: 'Enabled' }));
+      await waitFor(() => expect(edit()).toBeDisabled());
+      finish(provider as never);
+      await waitFor(() => expect(edit()).toBeEnabled());
+    });
+
+    it('reached by its address, Back and Escape go up one level, then to the list of parts', async () => {
+      renderAt('/?settings=providers&provider=p1');
+      expect(await within(page()).findByRole('heading', { level: 1, name: 'openai' })).toBeTruthy();
+      fireEvent.keyDown(document, { key: 'Escape' });
+      await waitFor(() => expect(address()).toBe('/?settings=providers'));
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      await waitFor(() => expect(address()).toBe('/?settings=list'));
+    });
+
+    it('a changed form asks before Back, and Discard goes up one level with no second question', async () => {
+      renderAt('/?settings=providers&form=new');
+      fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: 'work' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Discard your changes?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Discard changes' }));
+      await waitFor(() => expect(address()).toBe('/?settings=providers'));
+      expect(screen.queryByRole('dialog', { name: 'Discard your changes?' })).toBeNull();
+    });
   });
 
   it('a part the person may not see falls back to Chat', () => {

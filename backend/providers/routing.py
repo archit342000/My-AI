@@ -20,6 +20,8 @@ from backend.providers.url_check import check_provider_url
 
 PROXY_CHAT_PATH = "/api/models/v1/chat/completions"
 KEY_UNREADABLE = "{name}: the API key is missing or cannot be read. Ask an admin to set it again."
+# The administrator's page (test and refresh) says what to do instead of asking an admin.
+KEY_UNREADABLE_ADMIN = "The key is missing or cannot be read. Set it again."
 NOT_AVAILABLE = "{name}: this provider type is not available yet."
 
 
@@ -143,24 +145,26 @@ class OpenAITarget(ChatTarget):
 TargetFactory = Callable[[dict, dict, str, Dict[str, str]], Awaitable[ChatTarget]]
 
 
-def read_provider_key(provider: dict, required: bool = False) -> Optional[str]:
+def read_provider_key(provider: dict, required: bool = False, admin: bool = False) -> Optional[str]:
     """
     The provider's plaintext key, checked to be usable in a header, for the factory of a provider kind.
+
+    `admin` selects the administrator's sentence (test and refresh); chat keeps "Ask an admin".
 
     Raises a `ProviderError` (fixed sentence, `from None`, no cause text) when the stored key cannot be decrypted, is not
     printable ASCII without whitespace, or is missing while `required`.
     """
-    name = provider["name"]
+    unreadable = KEY_UNREADABLE_ADMIN if admin else KEY_UNREADABLE.format(name=provider["name"])
     try:
         key = crypto.get_provider_key(provider["id"])
     except crypto.ProviderKeyError:
-        raise ProviderError(KEY_UNREADABLE.format(name=name)) from None
+        raise ProviderError(unreadable) from None
     if key is None:
         if required:
-            raise ProviderError(KEY_UNREADABLE.format(name=name))
+            raise ProviderError(unreadable)
         return None
     if not key or not all(33 <= ord(c) <= 126 for c in key):
-        raise ProviderError(KEY_UNREADABLE.format(name=name))
+        raise ProviderError(unreadable)
     return key
 
 

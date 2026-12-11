@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Icon } from '../../components/icons/Icon';
-import { Button, pushModal, TickRule } from '@archit342000/console-react';
+import { Button, IconButton, pushModal, TickRule } from '@archit342000/console-react';
 import { resetSaveLight } from '../../lib/save-light';
 import { useIsAdmin } from '../../state/user-store';
+import { PartHeadContext } from './PartHeadContext';
 import { SavedLight } from './SavedLight';
 import { SubScreenContext, type SubScreen } from './SubScreenContext';
 import { SettingsPartsList } from './SettingsPartsList';
 import { useLeaveGuard } from './useLeaveGuard';
+import { useProviderRoute } from './useProviderRoute';
 import { AgentsSection } from './sections/AgentsSection';
 import { ChatSection } from './sections/ChatSection';
 import { DevicesSection } from './sections/DevicesSection';
@@ -53,6 +55,10 @@ export function SettingsFrame() {
   const location = useLocation();
   const guard = useLeaveGuard();
   const phone = guard.phone;
+  const providerRoute = useProviderRoute();
+  const inProvider = providerRoute.level.provider !== null || providerRoute.level.form !== null;
+  // What the open part asks the phone's top bar to show instead of its own name (a provider's name and Edit).
+  const { head } = useContext(PartHeadContext);
   const view = viewFromSearch(location.search) ?? 'chat';
   const asked: SettingsSectionId = view === SETTINGS_LIST ? 'chat' : view;
   // Agent, model and browser settings are process-wide: the server refuses them for anyone but the admin.
@@ -108,8 +114,11 @@ export function SettingsFrame() {
       moving.current = true;
       // A move the router's blocker holds back never changes the address: let the next one through soon.
       window.setTimeout(() => (moving.current = false), 300);
-      if (phone && !onList) toList();
-      else close();
+      // Inside a provider (its page or a form) Back goes up one level before it goes to the list of parts.
+      if (phone && !onList) {
+        if (wanted === 'providers' && inProvider) providerRoute.up();
+        else toList();
+      } else close();
     });
   };
   const backRef = useRef(goBack);
@@ -232,9 +241,17 @@ export function SettingsFrame() {
             </Button>
           )}
           <h1 className="set-head__title">
-            {sub?.title ?? (phone && !onList ? partLabel : 'Settings')}
+            {sub?.title ?? (phone && !onList ? (head?.title ?? partLabel) : 'Settings')}
           </h1>
-          <SavedLight />
+          {phone && !onList && !sub && head?.action ? (
+            <IconButton
+              icon={head.action.icon}
+              label={head.action.label}
+              disabled={head.action.disabled}
+              onClick={head.action.onPress}
+            />
+          ) : null}
+          {phone && !onList && !sub && head?.action ? null : <SavedLight />}
         </header>
         {phone ? null : <TickRule className="set-rule" />}
         {phone ? (

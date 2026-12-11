@@ -4,16 +4,31 @@ import { bareThings, litPixels } from './bare-things';
 // The screens that need no saved data (home, every part of settings, logs, the two dead ends), at
 // computer, tablet and phone widths, day and night: the page never scrolls sideways, nothing is
 // logged as an error, and the sphere's dots give way to everything that stands bare on it (rule book
-// 3.3): no lit pixel of its canvas inside the box of any bare thing, which is told to the sphere.
+// 3.3): no lit pixel of its canvas inside the box of any bare thing, which is told to the sphere. The
+// devices part is drawn from a list this spec answers itself.
 
-const SCREENS: ReadonlyArray<{ name: string; path: string; words?: readonly string[] }> = [
+const SCREENS: ReadonlyArray<{
+  name: string;
+  path: string;
+  words?: readonly string[];
+  providers?: boolean;
+}> = [
   { name: 'home', path: '/', words: ['Hello there', 'How can I help you today?', 'Ready'] },
   { name: 'settings, list of parts', path: '/?settings=list' },
   { name: 'settings', path: '/?settings=chat' },
   { name: 'settings, models', path: '/?settings=models' },
+  { name: 'settings, providers', path: '/?settings=providers', providers: true },
+  { name: 'settings, a provider', path: '/?settings=providers&provider=p1', providers: true },
+  { name: 'settings, new provider', path: '/?settings=providers&form=new' },
+  {
+    name: 'settings, edit provider',
+    path: '/?settings=providers&provider=p1&form=edit',
+    providers: true,
+  },
   { name: 'settings, personas', path: '/?settings=personas' },
   { name: 'settings, skills', path: '/?settings=skills' },
   { name: 'settings, memory', path: '/?settings=memory' },
+  { name: 'settings, devices', path: '/?settings=devices' },
   { name: 'settings, agents', path: '/?settings=agents' },
   { name: 'settings, system', path: '/?settings=system' },
   { name: 'logs', path: '/logs' },
@@ -120,6 +135,69 @@ for (const theme of THEMES) {
         });
         page.on('pageerror', (error) => errors.push(error.message));
         await page.addInitScript((mode) => localStorage.setItem('my_ai_theme_mode', mode), theme);
+        // The devices part draws what the server lists: a signed-in device, one never used, one signed out.
+        await page.route(/\/api\/devices$/, (route) =>
+          route.fulfill({
+            json: [
+              {
+                id: 'a',
+                name: 'Pixel 9',
+                created_at: Date.now(),
+                last_seen_at: Date.now(),
+                revoked_at: null,
+              },
+              {
+                id: 'b',
+                name: 'Galaxy Tab S9',
+                created_at: Date.now(),
+                last_seen_at: null,
+                revoked_at: null,
+              },
+              {
+                id: 'c',
+                name: 'Pixel 7',
+                created_at: Date.now(),
+                last_seen_at: null,
+                revoked_at: Date.now(),
+              },
+            ],
+          }),
+        );
+        if (screen.providers) {
+          // One provider with two models, answered in the browser (no real provider, no key).
+          await page.route('**/api/providers', (route) =>
+            route.fulfill({
+              json: {
+                providers: [
+                  {
+                    id: 'p1',
+                    name: 'openai',
+                    kind: 'openai',
+                    base_url: 'https://api.openai.com/v1',
+                    enabled: true,
+                    has_key: true,
+                    models: [
+                      {
+                        provider_id: 'p1',
+                        model_id: 'gpt-4o',
+                        context_window: 128000,
+                        capabilities: { vision: true, tools: true },
+                        enabled: true,
+                      },
+                      {
+                        provider_id: 'p1',
+                        model_id: 'gpt-4.1',
+                        context_window: null,
+                        capabilities: null,
+                        enabled: false,
+                      },
+                    ],
+                  },
+                ],
+              },
+            }),
+          );
+        }
         await page.setViewportSize({ width: size.width, height: size.height });
         await page.goto(screen.path);
         await expect(page.locator('#app-root')).toBeVisible();

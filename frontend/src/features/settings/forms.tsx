@@ -6,12 +6,15 @@ export function SettingsSection({
   id,
   title,
   lead,
+  leadOnPhone = false,
   children,
 }: {
   id: string;
   title: string;
   /** One line under the title saying what this part is. */
   lead?: ReactNode;
+  /** Keep the lead on a phone, where a part drops it by default (the hand-off draws it on Providers and the signed-in devices). */
+  leadOnPhone?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -24,17 +27,32 @@ export function SettingsSection({
       <h2 id={`settings-${id}-title`} className="set-section__title">
         {title}
       </h2>
-      {lead ? <p className="ui-hint set-lead">{lead}</p> : null}
+      {lead ? (
+        <p className={leadOnPhone ? 'ui-hint set-lead set-lead--keep' : 'ui-hint set-lead'}>
+          {lead}
+        </p>
+      ) : null}
       {children}
     </section>
   );
 }
 
-/** A small heading inside a section: a typewriter label, grey, with no rule after it (as drawn). */
-export function SubHead({ children }: { children: ReactNode }) {
+/**
+ * A small heading inside a section: a typewriter label, grey, with no rule after it (as drawn). `end` is a
+ * figure or a note at the right of the same line. `rule` is accepted for older callers and ignored.
+ */
+export function SubHead({
+  children,
+  end,
+}: {
+  children: ReactNode;
+  end?: ReactNode;
+  rule?: boolean;
+}) {
   return (
-    <div className="set-sub">
+    <div className={end === undefined ? 'set-sub' : 'set-sub set-sub--plain'}>
       <h3 className="sec">{children}</h3>
+      {end === undefined ? null : <span className="set-sub__end">{end}</span>}
     </div>
   );
 }

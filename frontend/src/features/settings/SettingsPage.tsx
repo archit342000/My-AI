@@ -1,4 +1,5 @@
 import { LeaveGuardProvider } from './LeaveGuardProvider';
+import { PartHead } from './PartHead';
 import { SettingsFrame } from './SettingsFrame';
 
 /**
@@ -10,7 +11,9 @@ import { SettingsFrame } from './SettingsFrame';
 export function SettingsPage() {
   return (
     <LeaveGuardProvider>
-      <SettingsFrame />
+      <PartHead>
+        <SettingsFrame />
+      </PartHead>
     </LeaveGuardProvider>
   );
 }

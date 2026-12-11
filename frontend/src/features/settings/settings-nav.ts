@@ -11,7 +11,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'personas', label: 'Personas', icon: 'user', admin: false },
   { id: 'skills', label: 'Skills', icon: 'zap', admin: false },
   { id: 'memory', label: 'Memory', icon: 'bookmark', admin: false },
-  { id: 'devices', label: 'Signed-in devices', icon: 'panel', admin: false },
+  { id: 'devices', label: 'Signed-in devices', icon: 'device', admin: false },
   { id: 'agents', label: 'Agents', icon: 'nodes', admin: true },
   { id: 'system', label: 'System', icon: 'sliders', admin: false },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; icon: IconName; admin: boolean }>;
@@ -41,9 +41,53 @@ export function viewFromSearch(search: string): SettingsView | null {
   return value === SETTINGS_LIST ? SETTINGS_LIST : sectionFromSearch(search);
 }
 
+/** The address values that say which provider the Providers part has opened, and which form. */
+export const PROVIDER_PARAM = 'provider';
+export const FORM_PARAM = 'form';
+
+/**
+ * Where the Providers part is: the list (nothing set), one provider's page (`provider`), its edit form
+ * (`provider` and `form=edit`) or the new-provider form (`form=new`).
+ */
+export interface ProviderLevel {
+  provider: string | null;
+  form: 'new' | 'edit' | null;
+}
+
+/** The level an address asks for; a form that does not fit (an edit with no provider) is dropped. */
+export function providerLevelFromSearch(search: string): ProviderLevel {
+  const params = new URLSearchParams(search);
+  const provider = params.get(PROVIDER_PARAM) || null;
+  const form = params.get(FORM_PARAM);
+  if (form === 'new') return { provider: null, form: 'new' };
+  if (form === 'edit' && provider) return { provider, form: 'edit' };
+  return { provider, form: null };
+}
+
+/** The same address at another level of the Providers part. */
+export function searchWithProviderLevel(search: string, level: ProviderLevel): string {
+  const params = new URLSearchParams(search);
+  params.delete(PROVIDER_PARAM);
+  params.delete(FORM_PARAM);
+  if (level.provider) params.set(PROVIDER_PARAM, level.provider);
+  if (level.form) params.set(FORM_PARAM, level.form);
+  const text = params.toString();
+  return text ? `?${text}` : '';
+}
+
+/** The level one step up (a form to its provider or the list, a provider to the list); null on the list. */
+export function parentProviderLevel(level: ProviderLevel): ProviderLevel | null {
+  if (level.form === 'edit') return { provider: level.provider, form: null };
+  if (level.form === 'new' || level.provider) return { provider: null, form: null };
+  return null;
+}
+
 /** The same address with the settings page open at a part or the list (or closed, for null). */
 export function searchWithSection(search: string, section: SettingsView | null): string {
   const params = new URLSearchParams(search);
+  // Another part, or none, is never inside a provider.
+  params.delete(PROVIDER_PARAM);
+  params.delete(FORM_PARAM);
   if (section === null) params.delete(SETTINGS_PARAM);
   else params.set(SETTINGS_PARAM, section);
   const text = params.toString();

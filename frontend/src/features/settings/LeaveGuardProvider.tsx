@@ -39,6 +39,10 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
   // Every form that holds changes, by name: the page is changed while any of them is.
   const [sources, setSources] = useState<ReadonlySet<string>>(new Set());
   const dirty = sources.size > 0;
+  // The same set, readable in the very tick a form changes or closes (the router's blocker reads it).
+  const sourcesRef = useRef<ReadonlySet<string>>(sources);
+  const [moving, setMoving] = useState(false);
+  const movingRef = useRef(false);
   const [held, setHeld] = useState<boolean | null>(null);
   const [pending, setPending] = useState<{ run: () => void } | null>(null);
   const phone = held ?? live;
@@ -50,13 +54,14 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
     liveRef.current = live;
   }, [live]);
   const setDirty = useCallback((source: string, next: boolean) => {
-    setSources((prev) => {
-      if (prev.has(source) === next) return prev;
+    const prev = sourcesRef.current;
+    if (prev.has(source) !== next) {
       const copy = new Set(prev);
       if (next) copy.add(source);
       else copy.delete(source);
-      return copy;
-    });
+      sourcesRef.current = copy;
+      setSources(copy);
+    }
     // The layout keeps the viewport it had when the first form changed.
     if (next) setHeld((h) => h ?? liveRef.current);
   }, []);
@@ -64,8 +69,12 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
     if (!dirty) setHeld(null);
   }, [dirty]);
 
-  // A computer: the router's blocker.
-  const blocker = useBlocker(dirty && !phone);
+  // A computer: the router's blocker. It reads refs, so a form that has just been cleared is not held back.
+  const phoneRef = useRef(phone);
+  phoneRef.current = phone;
+  const blocker = useBlocker(
+    useCallback(() => sourcesRef.current.size > 0 && !phoneRef.current, []),
+  );
 
   /** Lets go of the layer, waits for its history step to settle, then runs the move. */
   const releaseThen = useCallback(async (move: () => void) => {
@@ -111,18 +120,39 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('beforeunload', onUnload);
   }, [dirty]);
 
+  const proceedOwn = useCallback(
+    (source: string, move: () => void) => {
+      if (movingRef.current) return;
+      movingRef.current = true;
+      setMoving(true);
+      setDirty(source, false);
+      void releaseThen(move).finally(() => {
+        movingRef.current = false;
+        setMoving(false);
+      });
+    },
+    [setDirty, releaseThen],
+  );
+
   const guard = useMemo<LeaveGuard>(
     () => ({
       dirty,
       setDirty,
       phone,
-      ask: (proceed) => (dirty ? setPending({ run: proceed }) : proceed()),
+      moving,
+      proceed: proceedOwn,
+      ask: (proceed) => {
+        if (movingRef.current) return;
+        if (dirty) setPending({ run: proceed });
+        else proceed();
+      },
       leave: (proceed) => {
+        if (movingRef.current) return;
         if (!dirty || !phone) return proceed();
         setPending({ run: () => void releaseThen(proceed) });
       },
     }),
-    [dirty, phone, setDirty, releaseThen],
+    [dirty, phone, moving, setDirty, proceedOwn, releaseThen],
   );
 
   const blocked = blocker.state === 'blocked';
@@ -145,7 +175,12 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
           if (move) {
             move.run();
             if (blocked) blocker.reset();
-          } else if (blocked) blocker.proceed();
+          } else if (blocked) {
+            // The move leaves every changed form behind: none of them holds changes any more.
+            sourcesRef.current = new Set();
+            setSources(sourcesRef.current);
+            blocker.proceed();
+          }
         }}
       />
     </LeaveGuardContext.Provider>

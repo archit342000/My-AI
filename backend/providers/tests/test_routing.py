@@ -292,3 +292,12 @@ def test_the_proxy_target_removes_anthropic_thinking_and_keeps_the_rest():
     assert proxy.prepare(plain) is plain
 
 
+def test_the_admin_sentence_for_an_unreadable_key_says_what_to_do_and_the_chat_one_still_asks_an_admin(provider_db):
+    provider = _openai(provider_db)
+    with patch("backend.config.PROVIDER_KEY_SECRET", "another-" + "z" * 40):
+        with pytest.raises(ProviderError) as admin:
+            routing.read_provider_key(provider, admin=True)
+        with pytest.raises(ProviderError) as chat:
+            routing.read_provider_key(provider)
+    assert admin.value.message == "The key is missing or cannot be read. Set it again."
+    assert chat.value.message == "Acme: the API key is missing or cannot be read. Ask an admin to set it again."
