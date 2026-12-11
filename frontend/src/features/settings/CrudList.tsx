@@ -162,7 +162,7 @@ export function CrudList<T>({
             onClick={() => show({ item: null, key: 'new' })}
           >
             <Icon name="plus" size={18} />
-            New {noun}
+            New <span className="crud-new__noun">{noun}</span>
           </Button>
         </div>
       )}

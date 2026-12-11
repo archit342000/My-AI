@@ -112,7 +112,7 @@ export function MemorySection() {
           await refresh();
         }}
       />
-      <SubHead danger>Danger zone</SubHead>
+      <SubHead>Danger zone</SubHead>
       <SettingsGroup label="Danger zone">
         <ActionRow
           title="Reset memory"
