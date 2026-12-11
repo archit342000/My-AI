@@ -115,6 +115,43 @@ test('edits save by themselves, a file can be renamed, and two versions can be c
   await expect(page.getByText('1 added, 1 removed')).toBeVisible();
 });
 
+test('the whole resize handle can be grabbed, and keyboard focus shows its bar', async ({
+  page,
+}) => {
+  await mockFiles(page);
+  await page.goto('/chat/fa1');
+  await page.getByRole('button', { name: 'Files', exact: true }).click();
+  const handle = page.getByRole('separator', { name: 'Drag to resize the files panel' });
+  const box = await handle.boundingBox();
+  if (!box) throw new Error('no handle');
+  // Every pixel of its 12 across is the handle, not just the part inside the panel.
+  for (const dx of [0.5, 3, 6, 9, 11.5]) {
+    const hit = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.className ?? '',
+      [box.x + dx, box.y + box.height / 2],
+    );
+    expect(String(hit)).toContain('artifact-drawer__handle');
+  }
+  // A drag that starts at the outer edge resizes the panel.
+  const panel = page.getByRole('complementary', { name: 'Files' });
+  const before = (await panel.boundingBox())?.width ?? 0;
+  await page.mouse.move(box.x + 1, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 59, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  expect((await panel.boundingBox())?.width ?? 0).toBeGreaterThan(before + 40);
+  // The focus bar is drawn outside the panel's clip, so it can be seen.
+  await handle.focus();
+  await expect
+    .poll(() => handle.evaluate((el) => getComputedStyle(el, '::after').opacity))
+    .toBe('1');
+  const barWidth = await handle.evaluate((el) => getComputedStyle(el, '::after').width);
+  expect(barWidth).toBe('4px');
+  const handleBox = await handle.boundingBox();
+  const drawerBox = await panel.boundingBox();
+  expect(handleBox && drawerBox && handleBox.x).toBeLessThan((drawerBox?.x ?? 0) - 3);
+});
+
 test('full screen fills the window and returns exactly where it was', async ({ page }) => {
   await mockFiles(page);
   await page.goto('/chat/fa1');

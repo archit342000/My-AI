@@ -14,7 +14,8 @@
   width: var(--artifact-width, 400px);
   min-height: 0;
   padding: 0;
-  overflow: hidden;
+  /* Not clipped: the resize handle reaches out past the left edge (the panel's own content is clipped below). */
+  overflow: visible;
   border: 1px solid var(--edge);
   border-radius: var(--r-panel);
   background: var(--glass-open);
@@ -66,6 +67,8 @@
 
 .artifact-panel {
   display: flex;
+  overflow: hidden;
+  border-radius: inherit;
   flex: 1;
   flex-direction: column;
   min-width: 0;
