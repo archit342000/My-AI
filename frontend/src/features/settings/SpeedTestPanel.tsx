@@ -126,14 +126,22 @@ export function SpeedTestPanel({ models }: { models: ModelLike[] }) {
 
       {phase !== 'idle' ? (
         <div className="speed-panel">
-          <div className="speed-panel__head">
+          {/* While it runs the button row and the tiles say it all; the words stay for assistive tech. */}
+          <div className={`speed-panel__head${running ? ' speed-panel__quiet' : ''}`}>
             <StatusLight
               label={`${PHASE[phase].word} · ${tested}`}
               tone={PHASE[phase].tone}
               busy={running}
             />
           </div>
-          {state.status ? <p className="ui-hint speed-panel__status">{state.status}</p> : null}
+          {state.status ? (
+            <p
+              className={`ui-hint speed-panel__status${running ? ' speed-panel__quiet' : ''}`}
+              role="status"
+            >
+              {state.status}
+            </p>
+          ) : null}
           <div className="speed-tiles">
             <Tile label="First word after" value={`${(state.avgTtftMs / 1000).toFixed(1)} s`} />
             <Tile

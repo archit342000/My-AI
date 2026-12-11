@@ -147,13 +147,13 @@ test('an admin saves a GitHub token (status only) and chooses allowed git comman
   });
   await page.goto('/');
   await openSystemSettings(page);
-  await expect(page.getByText(/^None set\./)).toBeVisible();
+  await expect(page.getByText('Kept on the server. Shown once, then hidden.')).toBeVisible();
   const field = page.getByLabel('GitHub token');
   await field.fill('ghp_secret_value');
   await page.getByRole('button', { name: 'Save token' }).click();
   await expect(page.getByText('Token saved')).toBeVisible();
   await expect(field).toHaveValue('');
-  await expect(page.getByText(/^One is set\./)).toBeVisible();
+  await expect(field).toHaveAttribute('placeholder', '••••••••');
   // the token is sent once and never shown again
   expect(posts.filter((p) => 'github_pat' in p)).toHaveLength(1);
   await expect(page.locator('body')).not.toContainText('ghp_secret_value');

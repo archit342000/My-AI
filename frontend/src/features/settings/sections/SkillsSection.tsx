@@ -30,6 +30,8 @@ export function SkillsSection() {
         toolbar={
           (list.data ?? []).length > 0 ? (
             <SearchBox
+              flat
+              line
               label="Search skills"
               placeholder="Search skills"
               value={query}

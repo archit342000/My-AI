@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { settingsApi, settingsKeys, type SystemSettings } from '../../api/settings';
-import { Button, Checkbox, Field, Input, Notice, showToast } from '@archit342000/console-react';
+import { Button, Checkbox, Field, Notice, SecretInput, showToast } from '@archit342000/console-react';
 import { failedSave, trackSave } from '../../lib/save-light';
 
 /**
@@ -71,18 +71,12 @@ export function GitSettings({ system }: { system: SystemSettings }) {
       >
         <Field
           label="GitHub token"
-          hint={
-            system.github_pat_configured
-              ? 'One is set. Enter a new token to replace it; it is never shown again.'
-              : 'None set. It is sent once and never shown again.'
-          }
+          hint="Kept on the server. Shown once, then hidden."
         >
           {(c) => (
             <div className="set-token__line">
-              <Input
+              <SecretInput
                 {...c}
-                type="password"
-                autoComplete="off"
                 placeholder={system.github_pat_configured ? '••••••••' : 'ghp_…'}
                 value={token}
                 onChange={(e) => setToken(e.target.value)}

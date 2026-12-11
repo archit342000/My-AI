@@ -47,7 +47,7 @@ describe('GitSettings', () => {
   it('the admin sees the section with the token status and the allowed commands', async () => {
     vi.spyOn(settingsApi, 'getSystem').mockResolvedValue(gitSystem);
     renderWithProviders(<Host />);
-    expect(await screen.findByText(/^None set\./)).toBeTruthy();
+    expect(await screen.findByText('Kept on the server. Shown once, then hidden.')).toBeTruthy();
     expect(
       (screen.getByRole('checkbox', { name: 'status' }) as HTMLElement).getAttribute(
         'aria-checked',
