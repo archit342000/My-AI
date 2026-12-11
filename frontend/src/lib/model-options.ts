@@ -25,12 +25,15 @@ export function isLlamaCppModel(m: ModelLike): boolean {
   return !m.provider || m.provider.kind === 'llamacpp';
 }
 
-/** A context window as "262k" or "1.5M" (a small k, rule book Part 9); nothing for an unknown or non-positive window. */
+/**
+ * A context window as "32k" or "1.5M" (a small k, rule book Part 9); nothing for an unknown or non-positive
+ * window. A thousand is 1000 and the figure is cut, not rounded, so 32768 reads "32k" and 128000 "128k" as drawn.
+ */
 export function formatContextWindow(n: number | null | undefined): string | undefined {
   if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0) return undefined;
   if (n < 1000) return String(n);
-  if (n >= 999_500) return `${Number((n / 1_000_000).toFixed(1))}M`;
-  return `${Math.round(n / 1000)}k`;
+  if (n >= 1_000_000) return `${Math.floor(n / 100_000) / 10}M`;
+  return `${Math.floor(n / 1000)}k`;
 }
 
 /** "262k context · vision · tools · thinking": only what is known; undefined when nothing is. */
@@ -72,6 +75,9 @@ export function groupModels<T extends ModelLike>(models: T[]): ModelGroup<T>[] {
   return groups;
 }
 
+/** The second line of a model under Other: it is listed, but it cannot answer chat. */
+const NOT_CHAT_DETAIL = 'Cannot answer chat';
+
 /** Ids of models that cannot answer chat: embedding models, placeholders and the `default` alias. */
 const NON_CHAT = [/embedding/i, /^placeholder$/i, /^default$/i];
 
@@ -79,15 +85,27 @@ export function isChatModel(id: string): boolean {
   return !NON_CHAT.some((pattern) => pattern.test(id));
 }
 
-/** Status dot: loaded is green, loading is amber, anything else is muted. */
 function statusOf(m: ModelLike): string | undefined {
   return m.status?.value;
 }
 
-function dotFor(status: string | undefined): SelectOption['dot'] {
-  if (status === 'loaded') return 'success';
-  if (status === 'loading') return 'warning';
-  return 'off';
+/**
+ * The light and word at the end of a picker option: only a model on this server has one, because choosing
+ * one that is not loaded means a wait. A provider's model has none, and neither has a model whose state
+ * the server did not report (nothing is known, so nothing is claimed).
+ */
+function statusFor(m: ModelLike): SelectOption['status'] {
+  const status = statusOf(m);
+  if (!isLlamaCppModel(m) || status === undefined) return undefined;
+  if (status === 'loaded') return { label: 'Loaded', tone: 'ok' };
+  if (status === 'loading') return { label: 'Loading', busy: true };
+  return { label: 'Not loaded', tone: 'off' };
+}
+
+/** `{ status }` for an option that has one, nothing otherwise (no `status` key on a provider's model). */
+function withStatus(m: ModelLike): Pick<SelectOption, 'status'> {
+  const status = statusFor(m);
+  return status ? { status } : {};
 }
 
 /** Loaded models first, then loading, then the rest; ties sort by id. */
@@ -103,19 +121,23 @@ function isChatEntry(m: ModelLike): boolean {
 /**
  * Options for the model picker. An older server's list (no provider on any entry) keeps the flat
  * shape: chat models first, loaded ones before the rest, non-chat models under "Other". With
- * providers, chat models are grouped under their provider, providers in the order the server listed them and
- * loaded models first within one (a model without a provider counts as llamacpp), each with a detail line for its window and capabilities,
- * and every non-chat model goes last under "Other".
+ * providers, chat models are grouped under their provider, providers in the order the server
+ * listed them and loaded models first within one (a model without a provider counts as llamacpp).
+ * Each has a detail line for its window and capabilities (unless `detail` is false), and every
+ * non-chat model goes last under "Other" with the second line "Cannot answer chat" and no status. A
+ * model on this server ends in a status (Loaded, Loading, Not loaded); a provider's model has none.
  */
-export function modelSelectOptions(models: ModelLike[]): SelectOption[] {
+export function modelSelectOptions(
+  models: ModelLike[],
+  { detail = true }: { detail?: boolean } = {},
+): SelectOption[] {
   const withProviders = models.some((m) => m.provider);
   if (!withProviders) {
     return sortModels(models).map((m) => ({
       value: m.id,
       label: m.id,
       group: isChatModel(m.id) ? undefined : 'Other',
-      dot: dotFor(statusOf(m)),
-      hint: statusOf(m) === 'loaded' ? 'Loaded' : statusOf(m) === 'loading' ? 'Loading' : undefined,
+      ...withStatus(m),
     }));
   }
   // Grouped by provider, in the order the server listed them (llamacpp first); every non-chat model
@@ -136,9 +158,10 @@ export function modelSelectOptions(models: ModelLike[]): SelectOption[] {
     value: m.id,
     label: m.id,
     group: isChatEntry(m) ? providerOf(m) : 'Other',
-    detail: modelDetail(m),
-    dot: dotFor(statusOf(m)),
-    hint: statusOf(m) === 'loaded' ? 'Loaded' : statusOf(m) === 'loading' ? 'Loading' : undefined,
+    ...(detail ? { detail: isChatEntry(m) ? modelDetail(m) : NOT_CHAT_DETAIL } : {}),
+    // In the chat picker a model that cannot answer chat is listed last and says so, so its state is not shown.
+    // Where the second line is left out (the Speed test, which tests any model on this server) every row keeps it.
+    ...(isChatEntry(m) || !detail ? withStatus(m) : {}),
   }));
 }
 
