@@ -9,6 +9,7 @@ import markedKatex from 'marked-katex-extension';
 import DOMPurify from 'dompurify';
 import hljs from 'highlight.js/lib/common';
 import { normalizeNewlines, parseContent, preprocessLatex } from './content';
+import { languageLabel } from '../labels';
 
 export function escapeHtml(value: string): string {
   return value
@@ -18,9 +19,6 @@ export function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
-
-const COPY_ICON =
-  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
 
 const ZOOM_ICONS = {
   in: '<line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>',
@@ -61,8 +59,8 @@ const legacyRenderer: RendererObject = {
     const highlighted = hljs.highlight(text, { language }).value;
     return `<div class="code-block-wrapper">
   <div class="code-block-header">
-    <span class="code-block-lang">${language}</span>
-    <button class="action-btn copy-code-btn" data-code="${encodeURIComponent(text)}" title="Copy code">${COPY_ICON}<span>Copy</span></button>
+    <span class="code-block-lang">${languageLabel(language)}</span>
+    <button class="action-btn copy-code-btn" data-code="${encodeURIComponent(text)}" title="Copy code"><span>Copy</span></button>
   </div>
   <pre><code class="hljs language-${language}">${highlighted}</code></pre>
 </div>`;
@@ -184,9 +182,26 @@ const strikethrough = {
   },
 };
 
+/** A citation `[[n]]` in an answer: a small numbered chip, as drawn, that names its source for a screen reader. */
+const citation = {
+  name: 'citation',
+  level: 'inline' as const,
+  start(src: string) {
+    return src.indexOf('[[');
+  },
+  tokenizer(src: string) {
+    const match = /^\[\[(\d{1,3})\]\]/.exec(src);
+    if (match) return { type: 'citation', raw: match[0], text: match[1] };
+    return undefined;
+  },
+  renderer(token: Tokens.Generic) {
+    return `<span class="ui-cite" role="img" aria-label="Source ${token.text}">${token.text}</span>`;
+  },
+};
+
 const marked = new Marked({
   renderer: legacyRenderer,
-  extensions: [subscript, superscript, strikethrough],
+  extensions: [citation, subscript, superscript, strikethrough],
 });
 marked.use(markedFootnote());
 marked.use(markedKatex({ throwOnError: false, nonStandard: true }));

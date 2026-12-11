@@ -98,6 +98,21 @@ describe('toTurns', () => {
     expect(assistant?.kind === 'assistant' && turnText(assistant.steps)).toBe('Let me check.\n\nDone.');
   });
 
+  it('puts how long a tool call took on its step', () => {
+    const messages: StoredMessage[] = [
+      msg({ id: '1', role: 'user', content: 'go' }),
+      msg({
+        id: '2',
+        role: 'assistant',
+        tool_calls: JSON.stringify([{ id: 'call1', function: { name: 'read_file', arguments: '{}' } }]),
+      }),
+      msg({ id: '3', role: 'tool', tool_call_id: 'call1', content: 'ok', duration_ms: 4000 }),
+    ];
+    const assistant = toTurns(messages)[1];
+    const tool = assistant?.kind === 'assistant' ? assistant.steps.find((s) => s.kind === 'tool') : null;
+    expect(tool?.kind === 'tool' && tool.seconds).toBe(4);
+  });
+
   it('moves <think> text and reasoning into thinking and keeps the answer', () => {
     const turns = toTurns([msg({ id: '5', role: 'assistant', content: '<think>x</think>Answer', reasoning_content: 'why' })]);
     const t = turns[0];
@@ -122,6 +137,33 @@ describe('parseToolCalls shapes', () => {
   });
   it('skips null and non-object entries instead of throwing', () => {
     expect(parseToolCalls([null, 3, ...list])).toEqual([{ id: 'x1', name: 'read_file', args: '{"p":1}' }]);
+  });
+});
+
+describe('toTurns: how long a turn took', () => {
+  const took = (messages: StoredMessage[]) => {
+    const turn = toTurns(messages).find((t) => t.kind === 'assistant');
+    return turn?.kind === 'assistant' ? turn.tookSeconds : undefined;
+  };
+
+  it('is the last row of the turn, in seconds', () => {
+    const messages = [
+      msg({ id: '1', role: 'user', content: 'hi' }),
+      msg({ id: '2', role: 'assistant', content: 'first', duration_ms: 3000 }),
+      msg({ id: '3', role: 'assistant', content: 'last', duration_ms: 46000 }),
+    ];
+    expect(took(messages)).toBe(46);
+  });
+
+  it('is null when the last row stored none, even if an earlier one did', () => {
+    const messages = [
+      msg({ id: '1', role: 'user', content: 'hi' }),
+      msg({ id: '2', role: 'assistant', content: 'first', duration_ms: 3000 }),
+      msg({ id: '3', role: 'assistant', content: 'last', duration_ms: null }),
+    ];
+    expect(took(messages)).toBeNull();
+    const noDuration = [msg({ id: '1', role: 'user' }), msg({ id: '2', role: 'assistant' })];
+    expect(took(noDuration)).toBeNull();
   });
 });
 

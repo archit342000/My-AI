@@ -16,10 +16,10 @@ const EDGE_GAP = 16;
 const MIN_CHAT_WIDTH = 360;
 
 function maxWidth(): number {
-  // The navigation panel takes its own room (a rail or the full panel; on a phone it is a drawer on top).
+  // The navigation panel takes its own room (a rail or the full panel). On a phone there is no
+  // panel in the page: the navigation is the library's drawer, on top.
   const nav = document.getElementById('sidebar');
-  const navWidth =
-    nav && getComputedStyle(nav).position !== 'fixed' ? nav.getBoundingClientRect().width : 0;
+  const navWidth = nav ? nav.getBoundingClientRect().width : 0;
   const room = window.innerWidth - navWidth - MIN_CHAT_WIDTH - EDGE_GAP * 4;
   return Math.max(MIN_WIDTH, Math.min(960, room));
 }

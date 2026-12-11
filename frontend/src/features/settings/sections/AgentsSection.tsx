@@ -7,10 +7,10 @@ import {
   type AgentConfig,
   type ThinkingProfile,
 } from '../../../api/settings';
-import { Field, Input, SegmentedControl, Select, showToast } from '@archit342000/console-react';
+import { Input, SegmentedControl, showToast } from '@archit342000/console-react';
 import { agentLabel, thinkingProfileLabel } from '../../../lib/labels';
-import { trackSave } from '../../../lib/save-light';
-import { SettingRow, SettingsSection, SubHead } from '../forms';
+import { failedSave, trackSave } from '../../../lib/save-light';
+import { SettingRow, SettingsGroup, SettingsSection, SubHead } from '../forms';
 import { GitSettings } from '../GitSettingsSection';
 
 const PROFILES: ThinkingProfile[] = ['general', 'precision', 'none'];
@@ -56,13 +56,22 @@ function AgentCard({
   const label = agentLabel(name);
 
   return (
-    <section className="agent" aria-label={label}>
-      <h3 className="set-row__label">{label}</h3>
-      <div className="field-grid">
-        <Field label="Longest answer (tokens)" error={tokensError}>
-          {(c) => (
+    <section aria-label={label}>
+      <SubHead>{label}</SubHead>
+      <SettingsGroup label={label}>
+        <SettingRow
+          wide
+          label="Longest answer (tokens)"
+          hint={
+            tokensError ? <span className="settings-status--error">{tokensError}</span> : undefined
+          }
+        >
+          {({ id, hintId }) => (
             <Input
-              {...c}
+              id={id}
+              aria-describedby={hintId}
+              aria-invalid={tokensError ? true : undefined}
+              className="set-num"
               type="number"
               min={MIN_TOKENS}
               step={256}
@@ -73,11 +82,20 @@ function AgentCard({
               onKeyDown={(e) => e.key === 'Enter' && commit()}
             />
           )}
-        </Field>
-        <Field label="Thinking budget (tokens)" error={budgetError}>
-          {(c) => (
+        </SettingRow>
+        <SettingRow
+          wide
+          label="Thinking budget (tokens)"
+          hint={
+            budgetError ? <span className="settings-status--error">{budgetError}</span> : undefined
+          }
+        >
+          {({ id, hintId }) => (
             <Input
-              {...c}
+              id={id}
+              aria-describedby={hintId}
+              aria-invalid={budgetError ? true : undefined}
+              className="set-num"
               type="number"
               min={0}
               step={256}
@@ -88,19 +106,18 @@ function AgentCard({
               onKeyDown={(e) => e.key === 'Enter' && commit()}
             />
           )}
-        </Field>
-        <Field label="Thinking profile">
-          {(c) => (
-            <Select
-              id={c.id}
-              aria-label={`${label} thinking profile`}
+        </SettingRow>
+        <SettingRow label="Thinking profile" wide>
+          {() => (
+            <SegmentedControl
+              label={`${label} thinking profile`}
               value={saved.thinking_profile}
               options={PROFILES.map((p) => ({ value: p, label: thinkingProfileLabel(p) }))}
               onChange={(v) => onSave({ ...saved, thinking_profile: v as ThinkingProfile })}
             />
           )}
-        </Field>
-      </div>
+        </SettingRow>
+      </SettingsGroup>
     </section>
   );
 }
@@ -139,10 +156,7 @@ export function AgentsSection() {
     onError: (e, { name }, context) => {
       if (context?.before) queryClient.setQueryData(settingsKeys.agents, context.before);
       setResets((n) => n + 1);
-      showToast(
-        e instanceof Error ? e.message : `${agentLabel(name)} could not be saved. Try again.`,
-        'error',
-      );
+      showToast(failedSave(agentLabel(name), e), 'error');
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: settingsKeys.agents }),
   });
@@ -158,10 +172,7 @@ export function AgentsSection() {
     },
     onError: (e, _level, context) => {
       if (context?.before) queryClient.setQueryData(settingsKeys.browser, context.before);
-      showToast(
-        e instanceof Error ? e.message : 'Browser stealth could not be saved. Try again.',
-        'error',
-      );
+      showToast(failedSave('Browser stealth', e), 'error');
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: settingsKeys.browser }),
   });
@@ -172,6 +183,27 @@ export function AgentsSection() {
       title="Agents"
       lead="Limits for the helpers that work on longer tasks."
     >
+      <SubHead>The AI's browser</SubHead>
+      <SettingsGroup label="The AI's browser">
+        <SettingRow
+          label="Browser stealth"
+          hint="How hard the AI’s browser works to look like a person’s."
+          wide
+        >
+          {() => (
+            <SegmentedControl
+              label="Browser stealth"
+              value={browser.data?.stealth_level ?? 'minimal'}
+              options={[
+                { value: 'minimal', label: 'Minimal' },
+                { value: 'advanced', label: 'Advanced' },
+              ]}
+              onChange={(v) => saveStealth.mutate(v as StealthLevel)}
+            />
+          )}
+        </SettingRow>
+      </SettingsGroup>
+
       {Object.entries(agents.data ?? {}).map(([name, config]) => (
         <AgentCard
           key={`${name}:${resets}`}
@@ -191,28 +223,9 @@ export function AgentsSection() {
         </p>
       ) : null}
 
-      <SubHead>The AI's browser</SubHead>
-      <SettingRow
-        label="Browser stealth"
-        hint="How hard the AI's browser tries to pass as a person's. Advanced gets into more sites, and is slower."
-        wide
-      >
-        {() => (
-          <SegmentedControl
-            label="Browser stealth"
-            value={browser.data?.stealth_level ?? 'minimal'}
-            options={[
-              { value: 'minimal', label: 'Minimal' },
-              { value: 'advanced', label: 'Advanced' },
-            ]}
-            onChange={(v) => saveStealth.mutate(v as StealthLevel)}
-          />
-        )}
-      </SettingRow>
-
       {system.data ? (
         <>
-          <SubHead>Git agent</SubHead>
+          <SubHead>Git</SubHead>
           <GitSettings system={system.data} />
         </>
       ) : null}

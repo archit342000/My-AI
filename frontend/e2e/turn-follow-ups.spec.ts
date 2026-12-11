@@ -122,7 +122,7 @@ test('files written during a turn show up in the opened files panel and a file l
   );
 
   await page.goto('/chat/files1');
-  await page.locator('#chat-textarea').fill('write the file');
+  await page.getByLabel('Message', { exact: true }).fill('write the file');
   await page.keyboard.press('Enter');
 
   // The panel opens by itself and lists the new file, with no reload.

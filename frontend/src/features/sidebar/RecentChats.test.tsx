@@ -4,6 +4,14 @@ import { chatsApi } from '../../api/chats';
 import { renderWithProviders } from '../../test/render';
 import { iconPaths } from '../../components/icons/icon-paths';
 import { SidebarChats } from './RecentChats';
+import { ChatMenuProvider } from './ChatMenuProvider';
+
+/** The list opens its menu through the provider, which the app mounts above the panel. */
+const withMenu = (
+  <ChatMenuProvider>
+    <SidebarChats />
+  </ChatMenuProvider>
+);
 
 const longName = 'A workspace with a very long name that would push its icon out of the row'.padEnd(
   70,
@@ -26,30 +34,30 @@ afterEach(() => vi.restoreAllMocks());
 describe('SidebarChats workspace rows', () => {
   it('a workspace with a long name keeps its icon and count (both in classes that never shrink) and truncates the name', async () => {
     mockData();
-    const { container } = renderWithProviders(<SidebarChats />);
+    const { container } = renderWithProviders(withMenu);
     const row = await screen.findByText(longName);
     expect(row.className).toBe('folder-name');
     const header = container.querySelector('.folder-header') as HTMLElement;
-    expect(header.querySelector('.folder-icon')).toBeTruthy();
+    expect(header.querySelector('svg')).toBeTruthy();
     expect(header.querySelector('.folder-count')?.textContent).toBe('1');
     expect(header.getAttribute('style')).toBeNull();
   });
 
   it('chat rows carry no inline style', async () => {
     mockData();
-    const { container } = renderWithProviders(<SidebarChats />);
+    const { container } = renderWithProviders(withMenu);
     await screen.findByText('Loose chat');
     expect(container.querySelector('.chat-list-item [style]')).toBeNull();
     expect(screen.getByText('Loose chat').className).toBe('chat-list-item-text');
   });
 
-  it('the move submenu shows each workspace with its own icon', async () => {
+  it('the move dialog shows each workspace with its own icon', async () => {
     mockData();
-    renderWithProviders(<SidebarChats />);
+    renderWithProviders(withMenu);
     fireEvent.contextMenu(await screen.findByText('Loose chat'));
     fireEvent.click(await screen.findByRole('menuitem', { name: /Move to a workspace/ }));
-    const second = await screen.findByRole('menuitem', { name: 'Second' });
-    const first = await screen.findByRole('menuitem', { name: longName });
+    const second = await screen.findByRole('button', { name: 'Second' });
+    const first = await screen.findByRole('button', { name: longName });
     // Each shows its own icon's drawing; an unknown icon name would fall back to the folder.
     expect(second.querySelector('svg')?.innerHTML).toContain(iconPaths('logs')?.slice(0, 20));
     expect(first.querySelector('svg')?.innerHTML).toContain(iconPaths('folder')?.slice(0, 20));
@@ -78,14 +86,15 @@ describe('SidebarChats day groups, times and the row menu', () => {
 
   it('groups chats under Today and Earlier and shows a 24-hour time or a date', async () => {
     mockDated();
-    renderWithProviders(<SidebarChats />);
+    renderWithProviders(withMenu);
     const todayGroup = await screen.findByRole('group', { name: 'Today' });
     const earlier = screen.getByRole('group', { name: 'Earlier' });
     expect(todayGroup).toHaveTextContent('Written today');
-    expect(todayGroup).toHaveTextContent('09:05');
+    // As drawn, a row is a chat icon and its name: no time at its end.
+    expect(todayGroup).not.toHaveTextContent('09:05');
     expect(earlier).toHaveTextContent('Written before');
     expect(earlier).toHaveTextContent('No date');
-    expect(earlier).toHaveTextContent(/3 [A-Z][a-z]{2}/);
+    expect(earlier).not.toHaveTextContent(/3 [A-Z][a-z]{2}/);
   });
 
   it('leaves out a heading that has no chats', async () => {
@@ -93,17 +102,28 @@ describe('SidebarChats day groups, times and the row menu', () => {
       { id: 'a', title: 'Only today', workspace_id: null, timestamp: today.getTime() },
     ] as never);
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue([] as never);
-    renderWithProviders(<SidebarChats />);
+    renderWithProviders(withMenu);
     await screen.findByRole('group', { name: 'Today' });
     expect(screen.queryByRole('group', { name: 'Earlier' })).toBeNull();
   });
 
+  it('a chat that is in a workspace is listed under its day too, as drawn', async () => {
+    vi.spyOn(chatsApi, 'list').mockResolvedValue([
+      { id: 'a', title: 'In a workspace', workspace_id: 'w1', timestamp: today.getTime() },
+    ] as never);
+    vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue([
+      { id: 'w1', name: 'Login tests', icon: 'folder' },
+    ] as never);
+    renderWithProviders(withMenu);
+    expect(await screen.findByRole('group', { name: 'Today' })).toHaveTextContent('In a workspace');
+  });
+
   it('every chat has a named menu button that opens the same menu as a right-click', async () => {
     mockDated();
-    renderWithProviders(<SidebarChats />);
+    renderWithProviders(withMenu);
     fireEvent.click(await screen.findByRole('button', { name: 'More for Written today' }));
     expect(
-      await screen.findByRole('menuitem', { name: /Move to a workspace/ }),
+      await screen.findByRole('menuitem', { name: 'Move to a new workspace' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument();
@@ -111,7 +131,7 @@ describe('SidebarChats day groups, times and the row menu', () => {
 
   it('Rename opens a small pop-up attached to the row, not a centred one', async () => {
     mockDated();
-    renderWithProviders(<SidebarChats />);
+    renderWithProviders(withMenu);
     fireEvent.click(await screen.findByRole('button', { name: 'More for Written today' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
     const pop = await screen.findByRole('dialog', { name: 'Rename chat' });
@@ -124,7 +144,7 @@ describe('SidebarChats loading, problem and empty', () => {
   it('shows placeholder lines while the chats load', () => {
     vi.spyOn(chatsApi, 'list').mockReturnValue(new Promise(() => undefined) as never);
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue([] as never);
-    renderWithProviders(<SidebarChats />);
+    renderWithProviders(withMenu);
     expect(
       screen.getByRole('status', { name: 'Loading your chats' }).querySelectorAll('.skel'),
     ).toHaveLength(5);
@@ -133,7 +153,7 @@ describe('SidebarChats loading, problem and empty', () => {
   it('says so when the chats cannot be loaded, and Try again asks once more', async () => {
     const list = vi.spyOn(chatsApi, 'list').mockRejectedValue(new Error('down'));
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue([] as never);
-    renderWithProviders(<SidebarChats />);
+    renderWithProviders(withMenu);
     expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
       "Couldn't load your chats.",
     );
@@ -146,7 +166,7 @@ describe('SidebarChats loading, problem and empty', () => {
   it('says there are no chats yet when there are none', async () => {
     vi.spyOn(chatsApi, 'list').mockResolvedValue([] as never);
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue([] as never);
-    renderWithProviders(<SidebarChats />);
+    renderWithProviders(withMenu);
     expect(
       await screen.findByText('No chats yet. Start one and it will appear here.'),
     ).toBeTruthy();

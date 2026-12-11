@@ -556,7 +556,8 @@
   .fb-row__main {
     min-height: 48px;
   }
-  .fb-state .dat {
+  /* The phone's file bar has no save light, as drawn: the file's name and its two icons are all it holds. */
+  .fb-state {
     display: none;
   }
   .fb-acts .ui-segmented {

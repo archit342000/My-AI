@@ -32,7 +32,7 @@ export function TemporaryNote() {
   return (
     <Notice className="temp-chat-banner" actionLabel="Save chat" onAction={() => void save()}>
       <span id="temp-chat-banner">
-        Temporary chat. Nothing here is kept when you leave, unless you save it.
+        <b>Temporary chat.</b> Nothing here is kept when you leave, unless you save it.
       </span>
     </Notice>
   );

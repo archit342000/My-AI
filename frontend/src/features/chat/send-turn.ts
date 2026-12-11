@@ -223,7 +223,7 @@ async function consume(
       // Keep the partial reply under an inline error with Retry (F-14).
       store.interrupt({ chatId, live, kind: 'error', message });
       if (!(err instanceof StreamError)) console.error(err);
-      showToast(message, 'error');
+      // No toast: the notice in the conversation says it, with Try again.
     }
   } finally {
     if (fileChanges > 0) void queryClient.invalidateQueries({ queryKey: artifactsKey({ chatId }) });
@@ -513,6 +513,10 @@ export function stopTurn(): Promise<void> {
   const { chatId, controller } = useStreamStore.getState();
   if (!chatId) return Promise.resolve();
   if (stopRequest && stopChat === chatId) return stopRequest; // already stopping this chat
+  // The server has answered but the turn has not ended yet: a second press has nothing to ask. This
+  // is a deliberate app-side mitigation: the library message box cannot disable its Stop button, as
+  // the old button was while stopping. The store's `finish()` clears `stopping`.
+  if (useStreamStore.getState().stopping) return Promise.resolve();
   useStreamStore.getState().setStopping(true);
   const request = (async () => {
     try {
