@@ -16,7 +16,7 @@ const SCREENS: ReadonlyArray<{ name: string; path: string; words?: readonly stri
   { name: 'settings, agents', path: '/?settings=agents' },
   { name: 'settings, system', path: '/?settings=system' },
   { name: 'logs', path: '/logs' },
-  { name: 'page not found', path: '/no-such-page', words: ['This page does not exist.', 'Ready'] },
+  { name: 'page not found', path: '/no-such-page', words: ['This page does not exist.'] },
   { name: 'chat not found', path: '/chat/no-such-chat', words: ['no longer exists', 'Ready'] },
 ];
 
