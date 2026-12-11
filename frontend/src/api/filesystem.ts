@@ -13,6 +13,10 @@ export interface Artifact {
   content?: string;
   tags?: string[];
   timestamp?: number;
+  /** Size in bytes. */
+  file_size?: number;
+  /** For a workspace file: the chat it was made from, when there is one. */
+  source_chat_id?: string | null;
 }
 
 /** The files of a scope, with the folder the server names as the scope's root (see `artifactsApi.list`). */

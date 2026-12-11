@@ -1,14 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import type { ScopeRef } from '../../api/filesystem';
 import { Icon } from '../../components/icons/Icon';
-import { Button, IconButton, useBackLayer } from '@archit342000/console-react';
+import { Button, useBackLayer } from '@archit342000/console-react';
 import { FileBrowser, type FileBrowserHandle } from './FileBrowser';
 
 export interface ArtifactPanelProps {
+  ref?: Ref<FileBrowserHandle>;
   scope: ScopeRef;
-  /** Shows the "Files" heading with a close button. Omit where the page gives its own heading. */
+  /** Adds a close button to the browser's heads. Omit where the page gives its own way out. */
   onClose?: () => void;
+  /** A file to open at once (a row pressed on a workspace page). */
+  initialFileId?: string;
 }
 
 /**
@@ -16,7 +19,7 @@ export interface ArtifactPanelProps {
  * The browser itself is never rebuilt when it moves: the open file, its undo history, the scroll
  * positions and the panel's width are as they were on the way back.
  */
-export function ArtifactPanel({ scope, onClose }: ArtifactPanelProps) {
+export function ArtifactPanel({ ref, scope, onClose, initialFileId }: ArtifactPanelProps) {
   const [full, setFull] = useState(false);
   // The browser lives in this box; the box is moved between the panel and the full-screen layer.
   const [box] = useState(() => {
@@ -28,6 +31,12 @@ export function ArtifactPanel({ scope, onClose }: ArtifactPanelProps) {
   const lifted = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const browser = useRef<FileBrowserHandle>(null);
+  // A page that holds the panel in a window can ask it to save before the window goes.
+  useImperativeHandle(
+    ref,
+    () => ({ flush: async () => (await browser.current?.flush()) ?? true }),
+    [],
+  );
 
   /** How far each scrolling part of the browser was scrolled, noted before it moves. */
   const scrolled = useRef<Array<readonly [HTMLElement, number, number]>>([]);
@@ -65,25 +74,8 @@ export function ArtifactPanel({ scope, onClose }: ArtifactPanelProps) {
   // On a phone, Back leaves full screen first.
   useBackLayer(full, () => setFullScreen(false));
 
-  async function close() {
-    // Nothing typed is lost: it is saved first, and the panel stays if that fails.
-    if ((await browser.current?.flush()) === false) return;
-    onClose?.();
-  }
-
   return (
     <div className="artifact-panel">
-      {onClose ? (
-        <header className="artifact-panel__header">
-          <h2 className="artifact-panel__title">Files</h2>
-          <IconButton
-            icon="close"
-            label="Close files"
-            tooltip={false}
-            onClick={() => void close()}
-          />
-        </header>
-      ) : null}
       <div ref={inline} className="artifact-panel__body" />
       {full
         ? createPortal(
@@ -99,6 +91,9 @@ export function ArtifactPanel({ scope, onClose }: ArtifactPanelProps) {
                   !e.defaultPrevented &&
                   !document.querySelector('.ui-popover')
                 ) {
+                  // Leaving full screen is all this press does: it must not also close a window around the panel.
+                  e.preventDefault();
+                  e.stopPropagation();
                   setFullScreen(false);
                 }
               }}
@@ -119,6 +114,8 @@ export function ArtifactPanel({ scope, onClose }: ArtifactPanelProps) {
         <FileBrowser
           ref={browser}
           scope={scope}
+          initialFileId={initialFileId}
+          onClose={onClose}
           full={full}
           onToggleFull={() => setFullScreen(!full)}
         />,

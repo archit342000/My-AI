@@ -18,6 +18,7 @@ export function BrokeScreen({ error, onRetry }: { error: unknown; onRetry?: () =
     <>
       <Sphere />
       <DeadEnd
+        quiet
         drawing="broke"
         title="Something broke on our side."
         details={details}
@@ -29,7 +30,7 @@ export function BrokeScreen({ error, onRetry }: { error: unknown; onRetry?: () =
               </Button>
             ) : null}
             <Button variant="secondary" onClick={() => window.location.assign('/')}>
-              Go to Home
+              Go home
             </Button>
           </>
         }

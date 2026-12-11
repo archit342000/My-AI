@@ -399,7 +399,7 @@ test('everything that can be pressed is at least 48 on every screen', async ({ p
   await settled(page.locator('.artifact-drawer')); // it arrives with a short animation
   expect(await smallTargets(page), 'files list').toEqual([]);
   await page.getByRole('button', { name: /^notes.md/ }).click();
-  await expect(page.getByRole('heading', { name: 'Notes' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'notes.md' })).toBeVisible();
   expect(await smallTargets(page), 'file open').toEqual([]);
   // A task line is its own target: the whole line, at least 48 tall.
   expect((await rect(page.locator('.fb-prev .task-list-item'))).height).toBeGreaterThanOrEqual(48);
