@@ -84,6 +84,10 @@
     margin: 0 auto;
     padding: 0;
   }
+  /* As drawn, the offline notice above the box takes the group's full width (640), so its sentence stays on one line. */
+  main:has(#welcome-hero) #chat-input-area .offline-notice {
+    margin-inline: -18px;
+  }
 }
 /* On a phone, as drawn, the greeting block stands 17 px lower: 34 px of room above it moves the centred block by half. */
 @media (max-width: 599px) {
