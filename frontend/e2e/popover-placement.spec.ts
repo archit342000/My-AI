@@ -54,8 +54,8 @@ test('the model list has no search field and lies inside the screen, wide or nar
     const list = await box(page.locator('.ui-popover').last());
     expect(list.x).toBeGreaterThanOrEqual(0);
     expect(list.right).toBeLessThanOrEqual(width);
-    // The hand-off's list is 380 wide where the window has room for it.
-    if (width >= 1100) expect(Math.round(list.width)).toBe(380);
+    // The hand-off's list is about 357 wide (as measured on the drawing) where the window has room for it.
+    if (width >= 1100) expect(Math.abs(Math.round(list.width) - 357)).toBeLessThanOrEqual(2);
   }
 });
 
