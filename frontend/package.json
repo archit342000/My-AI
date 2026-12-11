@@ -15,9 +15,9 @@
     "e2e:stack": "playwright test -c playwright.stack.config.ts"
   },
   "dependencies": {
-    "@archit342000/console-react": "file:vendor/archit342000-console-react-1.7.1.tgz",
-    "@archit342000/console-sphere": "file:vendor/archit342000-console-sphere-1.7.1.tgz",
-    "@archit342000/console-tokens": "file:vendor/archit342000-console-tokens-1.7.1.tgz",
+    "@archit342000/console-react": "file:vendor/archit342000-console-react-1.7.2.tgz",
+    "@archit342000/console-sphere": "file:vendor/archit342000-console-sphere-1.7.2.tgz",
+    "@archit342000/console-tokens": "file:vendor/archit342000-console-tokens-1.7.2.tgz",
     "@codemirror/commands": "^6.11.1",
     "@codemirror/lang-cpp": "^6.0.3",
     "@codemirror/lang-css": "^6.3.1",
