@@ -17,7 +17,7 @@ sign-in as untested.
 3. Account Resources: include only the account that holds the My-AI Access application. Optionally limit client IP addresses to the server's.
 4. Copy the token now; it is shown once. Note the **Account ID** (the account's overview page, 32 hexadecimal characters; it is not a secret).
 
-The app uses the token only to create a phone's service token at sign-in (named `my-ai-device-<device id>`, no expiry) and to delete one.
+The app uses the token only to create a phone's service token at sign-in (named `my-ai-device-<device id>`, no expiry) and to delete it when the phone signs out.
 It never logs the token, a service-token secret or a Cloudflare response.
 
 ## 2. Add a Service Auth policy
@@ -81,8 +81,8 @@ The app finds the service token's Client ID in a claim of the JWT that Access si
      (wrong AUD or issuer, or the policy does not cover the path).
    The log never holds claim values, only claim names.
 4. The `CF_Authorization` cookie of a browser login holds the human's claims, not the token's. Do not copy a claim from it.
-5. Sign `claim-check` out in Settings, Signed-in devices, and delete its service token (`my-ai-device-<its device id>`) in Cloudflare
-   (Zero Trust, Access controls, Service credentials). Record the claim names you saw and the claim name you set on the MA-154 ticket (the deployment check).
+5. Sign `claim-check` out in Settings, Signed-in devices; the app deletes its service token (`my-ai-device-<its device id>`) in Cloudflare
+   (Zero Trust, Access controls, Service credentials: check that it is gone). Record the claim names you saw and the claim name you set on the MA-154 ticket (the deployment check).
 
 ## 5. Sign a phone in
 
@@ -101,10 +101,18 @@ The app finds the service token's Client ID in a claim of the JWT that Access si
 ## 6. Sign out and rotate
 
 - **Sign out one phone** (lost or sold): Settings, Signed-in devices, Sign out, then Sign out in the row that asks. Its next request gets
-  `403 device_revoked`; a response already streaming finishes. The phone can also sign itself out from the app. Signing out does not yet
-  delete the phone's service token at Cloudflare: delete `my-ai-device-<device id>` there by hand (the device id is in the row). The app
-  refuses that token's requests anyway, since its device is revoked.
-- **A phone's service token is exposed:** sign that phone out (above) and delete its token in Cloudflare; then sign the phone in again,
+  `403 device_revoked`; a response already streaming finishes. The phone can also sign itself out from the app. Either way the app then
+  deletes the phone's service token `my-ai-device-<device id>` at Cloudflare (event `access_token_deleted`), so Access refuses the phone too.
+- **If Cloudflare does not confirm the delete** (an outage, a timeout, an API token without the permission of part 1), the sign-out still
+  succeeds and the device stays revoked. The token id waits in the table `access_token_deletions` (event `access_token_deletion_pending`
+  with the attempt count, plus `access_token_delete_error` with the HTTP status) and the app tries again at start-up and every
+  `ACCESS_TOKEN_DELETE_RETRY_SECONDS` (environment, default 300, at least 10) until Cloudflare confirms; a token already gone counts as
+  deleted. One owner handles each pending token at a time (a lease in the database), so two processes or a restart never handle it twice.
+  With `CF_ACCOUNT_ID` or the API token empty nothing is tried; at start the event `access_token_retry_not_configured` gives the count.
+  A failing retry pass logs `access_token_retry_error`.
+- Phones signed out before this release (or while it was not deployed) have no pending record: delete their `my-ai-device-<device id>`
+  tokens by hand (the device id is in the row).
+- **A phone's service token is exposed:** sign that phone out (above) and check in Cloudflare that its token is gone; then sign the phone in again,
   which creates a new token. No other phone is affected.
 - **Rotate the API token:** create a new one as in part 1, put it in `secrets/CF_ACCESS_API_TOKEN`, recreate the app (part 3), then
   delete the old API token in Cloudflare. Signed-in phones keep working: their service tokens do not depend on the API token.
@@ -119,6 +127,7 @@ The app finds the service token's Client ID in a claim of the JWT that Access si
 | Cloudflare page or `403` with no `code` and no event in the app log | Access refused the request | Check the Service Auth policy and the two `CF-Access-Client-*` headers; check the token still exists in Cloudflare |
 | `401` | JWT, device token or service token invalid; the event `auth_device_rejected` has the reason | `invalid_access_jwt`, `missing_service_claim` (part 4), `malformed_device_token`, `unknown_device_token` (sign in again), `access_token_mismatch` (another device's service token, or the wrong claim: part 4), `no_access_token` (a device from before per-device tokens: sign in again) |
 | `403` `device_revoked` | the device was signed out | Sign in again; the old token never works again |
+| A signed-out phone still passes Access | its token's deletion is pending | Part 6: the events `access_token_deletion_pending` and `access_token_delete_error` say why; the app still refuses the device |
 | `429` `Retry-After` | too many failed tries | Wait; valid and revoked devices are not counted |
 | `503` `signin_not_configured` | sign-in needs all three settings | Part 3 |
 | `503` `device_not_added` | Cloudflare did not create the phone's service token | Part 5, step 3 |

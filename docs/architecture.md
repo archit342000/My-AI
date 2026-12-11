@@ -80,7 +80,8 @@ Each component directory has a short `README.md` with its purpose and local cons
 ## Startup and resilience
 
 - On startup the app reads `backend/config.py` and initializes shared singletons
-  (`db`, task manager, RAG managers).
+  (`db`, task manager, RAG managers), and starts the worker that retries Access token deletions of signed-out phones
+  (`backend/auth/access_token_cleanup.py`: now, then every `ACCESS_TOKEN_DELETE_RETRY_SECONDS`; one owner per token through a lease in the database).
 - External calls (LLM, search, browsing) go through `backend/error_handling.py`
   (retry, jitter, circuit breaker).
 - Secrets are read with `get_secret`, which works with Docker Secrets and environment variables. Provider API keys are stored encrypted in the database and read only by `backend/providers/crypto.py`.

@@ -21,9 +21,9 @@ Mount it as a volume; losing it loses chats, files and vectors.
   with a 30 s timeout and foreign keys on.
 - Main tables: `users` (identity and role, seeded with the admin from `ADMIN_EMAIL`), `workspaces`, `chats`, `messages`, `sub_agent_messages`, `personas`, `skills`, `memories`, `files`, `collections`,
   `file_systems` (+ `file_system_versions`, `file_system_permissions`), `pending_callbacks`,
-  `system_settings`, `clipboard`, `code_execution_history`, the provider tables `providers` and `provider_models`, and the sync tables below. `backend/database/init_db.py` is the authority for columns.
+  `system_settings`, `clipboard`, `code_execution_history`, the provider tables `providers` and `provider_models`, `access_token_deletions` (see below), and the sync tables below. `backend/database/init_db.py` is the authority for columns.
 - Ownership: `workspaces`, `chats`, `personas`, `skills` and `memories` carry `user_id` (nullable column, no foreign key); the sync tables (`devices`, `user_settings`, `mcp_servers`, `sync_changes`, `sync_pushes`, `attachment_blobs`) carry `user_id` directly; every other table
-  inherits its owner through `chat_id` or `workspace_id` (artifact tables through `file_system_id`; `users`, `system_settings`, `providers` and `provider_models` are global). On every start `init_db()` assigns ownerless root rows to the admin and stops with an
+  inherits its owner through `chat_id` or `workspace_id` (artifact tables through `file_system_id`; `users`, `system_settings`, `providers`, `provider_models` and `access_token_deletions` are global). On every start `init_db()` assigns ownerless root rows to the admin and stops with an
   error when they exist and no admin is configured, or when ownerless skills share a name with another skill (rename or delete the duplicates). Skill names are unique per user among live rows (partial unique index `idx_skills_user_name_live` over `user_id IS NOT NULL AND deleted_at IS NULL`, so a tombstoned skill frees its name); triggers (`trg_skills_unowned_name`, `..._update`) also reject any skill write that would share a live name with another skill when either is ownerless (NULL owners are distinct in a unique index; the wrapper now always sets an owner, so they only guard legacy or direct writes).
 - Artifact (`file_systems`) ids are UUID4 strings. Older artifacts may still have per-owner numeric ids, which keep working.
   `init_db()` drops the legacy `file_system_counters` table (migration 14). It held only per-owner sequence numbers, no user
@@ -136,6 +136,14 @@ DROP TABLE IF EXISTS providers
 ```
 
 Recovery when `PROVIDER_KEY_SECRET` is lost (the app will not start): restore the secret, or back up `chats.db`, stop the app, run `sqlite3 DATA_DIR/chats.db "UPDATE providers SET key_encrypted = NULL"`, start it; the providers have no key (and are unusable) until the keys are entered again with `PUT /api/providers/<id>/key`. To change the secret, do the same after setting the new one.
+
+### Access token deletions and rollback
+
+Step 19 (`_migrate_access_token_deletions`) creates `access_token_deletions` with `CREATE TABLE IF NOT EXISTS`; it touches no existing table. One row per Cloudflare Access service token of a signed-out device that is not yet confirmed deleted: `token_id` (the token's Cloudflare id, not secret), `device_id`, `created_at`, `not_before` (epoch ms when it may next be claimed), `attempts` and `claimed_by` (the current owner's claim). `DeviceOpsMixin.revoke_device` adds the row in the same transaction as the revoke; `backend/auth/access_token_cleanup.py` claims a row with a lease (`not_before` moved past the lease), deletes the token and removes the row, or gives it back for the next try (`docs/cloudflare-access.md`, part 6). Server-only and global: never synced. Rollback never runs automatically: stop the app and run this statement (it forgets the pending deletions; delete their `my-ai-device-<device id>` tokens in Cloudflare by hand):
+
+```sql
+DROP TABLE IF EXISTS access_token_deletions
+```
 
 ### Signed thinking column and rollback
 
