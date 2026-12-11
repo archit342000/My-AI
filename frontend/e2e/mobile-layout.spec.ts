@@ -290,10 +290,10 @@ test('a long model name stays inside its row, and the edit box fits in one row o
     route.fulfill({ json: { data: [{ id: longName, status: { value: 'unloaded' } }] } }),
   );
   await page.goto('/?settings=models');
-  const row = page.locator('#settings-models .crud-row').first();
+  const row = page.locator('#settings-models .model-group [role="listitem"]').first();
   await expect(row).toBeVisible();
   const rowBox = await settled(row);
-  const name = await rect(row.locator('.crud-title__name'));
+  const name = await rect(row.locator('.crud-clamp'));
   const button = await rect(row.getByRole('button'));
   expect(name.right).toBeLessThanOrEqual(rowBox.right);
   expect(button.right).toBeLessThanOrEqual(rowBox.right);
@@ -385,7 +385,17 @@ test('everything that can be pressed is at least 48 on every screen', async ({ p
   expect(await smallTargets(page), 'file open').toEqual([]);
   // A task line is its own target: the whole line, at least 48 tall.
   expect((await rect(page.locator('.fb-prev .task-list-item'))).height).toBeGreaterThanOrEqual(48);
-  for (const part of ['list', 'chat', 'personas', 'skills', 'memory', 'agents', 'system']) {
+  for (const part of [
+    'list',
+    'chat',
+    'models',
+    'providers',
+    'personas',
+    'skills',
+    'memory',
+    'agents',
+    'system',
+  ]) {
     await page.goto(`/?settings=${part}`);
     await settled(page.getByRole('region', { name: 'Settings' }));
     expect(await smallTargets(page), `settings ${part}`).toEqual([]);

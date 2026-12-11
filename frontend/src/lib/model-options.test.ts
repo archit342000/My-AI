@@ -3,6 +3,7 @@ import { groupOptions } from './option-groups';
 import {
   displayModelName,
   formatContextWindow,
+  groupModels,
   isChatModel,
   isLlamaCppModel,
   modelDetail,
@@ -156,7 +157,7 @@ describe('model picker grouped by provider', () => {
         capabilities: { vision: true, tools: true, thinking: true },
       }),
     ]);
-    expect(full!.detail).toBe('262K context · vision · tools · thinking');
+    expect(full!.detail).toBe('262k context · vision · tools · thinking');
     expect(full!.hint).toBeUndefined();
   });
 
@@ -170,15 +171,15 @@ describe('model picker grouped by provider', () => {
       ),
     ).toBe('tools');
     expect(modelDetail(openai('a', { context_window: 8000, capabilities: null }))).toBe(
-      '8K context',
+      '8k context',
     );
     expect(modelDetail(openai('a'))).toBeUndefined();
   });
 
   it('formatContextWindow', () => {
-    expect(formatContextWindow(262144)).toBe('262K');
-    expect(formatContextWindow(150000)).toBe('150K');
-    expect(formatContextWindow(999499)).toBe('999K');
+    expect(formatContextWindow(262144)).toBe('262k');
+    expect(formatContextWindow(150000)).toBe('150k');
+    expect(formatContextWindow(999499)).toBe('999k');
     expect(formatContextWindow(999500)).toBe('1M');
     expect(formatContextWindow(1048576)).toBe('1M');
     expect(formatContextWindow(1500000)).toBe('1.5M');
@@ -192,5 +193,36 @@ describe('model picker grouped by provider', () => {
     expect(isLlamaCppModel({ id: 'a' })).toBe(true);
     expect(isLlamaCppModel(llama('a', 'loaded'))).toBe(true);
     expect(isLlamaCppModel(openai('a'))).toBe(false);
+  });
+});
+
+describe('groupModels', () => {
+  const remote = (id: string, provider: string): ModelLike => ({
+    id,
+    provider: { name: provider, kind: 'openai' },
+  });
+  it('puts the server first, then each provider in the order listed, loaded models first', () => {
+    const groups = groupModels<ModelLike>([
+      remote('openai/b', 'openai'),
+      {
+        id: 'z-local',
+        provider: { name: 'llamacpp', kind: 'llamacpp' },
+        status: { value: 'unloaded' },
+      },
+      remote('mistral/a', 'mistral'),
+      { id: 'a-local', status: { value: 'loaded' } },
+      remote('openai/a', 'openai'),
+    ]);
+    expect(groups.map((g) => [g.name, g.local])).toEqual([
+      ['llamacpp', true],
+      ['openai', false],
+      ['mistral', false],
+    ]);
+    expect(groups[0]?.models.map((m) => m.id)).toEqual(['a-local', 'z-local']);
+    expect(groups[1]?.models.map((m) => m.id)).toEqual(['openai/a', 'openai/b']);
+  });
+  it("a model with no provider is the server's own, never a group called undefined", () => {
+    expect(groupModels<ModelLike>([{ id: 'x' }]).map((g) => g.name)).toEqual(['llamacpp']);
+    expect(groupModels<ModelLike>([])).toEqual([]);
   });
 });

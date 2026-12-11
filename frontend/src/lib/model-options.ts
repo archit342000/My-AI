@@ -25,15 +25,15 @@ export function isLlamaCppModel(m: ModelLike): boolean {
   return !m.provider || m.provider.kind === 'llamacpp';
 }
 
-/** A context window as "262K" or "1.5M"; nothing for an unknown or non-positive window. */
+/** A context window as "262k" or "1.5M" (a small k, rule book Part 9); nothing for an unknown or non-positive window. */
 export function formatContextWindow(n: number | null | undefined): string | undefined {
   if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0) return undefined;
   if (n < 1000) return String(n);
   if (n >= 999_500) return `${Number((n / 1_000_000).toFixed(1))}M`;
-  return `${Math.round(n / 1000)}K`;
+  return `${Math.round(n / 1000)}k`;
 }
 
-/** "262K context · vision · tools · thinking": only what is known; undefined when nothing is. */
+/** "262k context · vision · tools · thinking": only what is known; undefined when nothing is. */
 export function modelDetail(m: ModelLike): string | undefined {
   const window = formatContextWindow(m.context_window);
   const parts: string[] = [];
@@ -42,6 +42,34 @@ export function modelDetail(m: ModelLike): string | undefined {
   if (m.capabilities?.tools) parts.push('tools');
   if (m.capabilities?.thinking) parts.push('thinking');
   return parts.length > 0 ? parts.join(' · ') : undefined;
+}
+
+/** One heading of the Models list: the server's own models, or one provider's. */
+export interface ModelGroup<T> {
+  name: string;
+  /** The server's own models (llama.cpp): the only ones that are loaded and unloaded here. */
+  local: boolean;
+  models: T[];
+}
+
+/**
+ * The models of the Models list under their provider: the server's own first, then each provider in the
+ * order the server listed them. A model with no provider (an older server) is the server's own. Within a
+ * group loaded models come first, then by id.
+ */
+export function groupModels<T extends ModelLike>(models: T[]): ModelGroup<T>[] {
+  const local: T[] = [];
+  const remote = new Map<string, T[]>();
+  for (const m of models) {
+    const name = m.provider?.name;
+    // No provider, or the llama.cpp kind: the server's own.
+    if (!name || isLlamaCppModel(m)) local.push(m);
+    else remote.set(name, [...(remote.get(name) ?? []), m]);
+  }
+  const groups: ModelGroup<T>[] = [];
+  if (local.length > 0) groups.push({ name: LLAMACPP, local: true, models: sortModels(local) });
+  for (const [name, list] of remote) groups.push({ name, local: false, models: sortModels(list) });
+  return groups;
 }
 
 /** Ids of models that cannot answer chat: embedding models, placeholders and the `default` alias. */

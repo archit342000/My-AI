@@ -92,13 +92,17 @@ async def test_anthropic_address_with_or_without_v1_gives_the_same_path(env, fak
 @pytest.mark.parametrize("kind", ["openai", "anthropic"])
 @pytest.mark.parametrize("status,message,retryable", [
     (401, "the API key was rejected", False), (403, "the API key was rejected", False), (429, "rate limit reached", True),
-    (500, "unavailable right now", True), (404, "the provider address looks wrong", False),
+    (500, "unavailable right now", True), (404, "The address looks wrong. Check it and try again.", False),
     (302, "rejected the request", False)])
 async def test_failures_are_readable_and_leak_nothing(env, fake, kind, status, message, retryable):
     error = {"message": UPSTREAM_TEXT, **({"type": "not_found_error", "code": "model_not_found"} if status == 404 else {})}
     fake.enqueue(Reply(status=status, json={"error": error, "type": "error"}, headers={"Location": "/x"} if status == 302 else {}))
     result = await probe.check_connection(_provider(env.db, fake, kind, "P"))
-    assert result["ok"] is False and message in result["message"] and result["message"].startswith("P")
+    assert result["ok"] is False and message in result["message"]
+    if status == 404:  # the administrator's sentence names no provider
+        assert result["message"] == "The address looks wrong. Check it and try again."
+    else:
+        assert result["message"].startswith("P")
     assert result["retryable"] is retryable and "unknown model" not in result["message"]
     assert len(fake.requests) == 1  # no retry, no redirect followed
     _assert_no_leak(env, result)
@@ -145,7 +149,7 @@ async def test_the_ssrf_refusal_and_a_missing_key_send_no_request(env, fake):
     assert result["ok"] is False and result["message"] == "Acme: The provider address is not allowed." and fake.requests == []
     env.url_check.side_effect = None
     result = await probe.check_connection(_provider(env.db, fake, "anthropic", "NoKey", key=None))
-    assert result["ok"] is False and "API key is missing" in result["message"] and fake.requests == []
+    assert result["ok"] is False and result["message"] == "The key is missing or cannot be read. Set it again." and fake.requests == []
 
 
 @pytest.mark.anyio
@@ -299,7 +303,7 @@ async def test_a_model_not_found_code_on_a_list_call_is_the_address_sentence_and
     fake.enqueue(Reply(status=400, json={"error": {"code": "model_not_found", "message": UPSTREAM_TEXT}}))
     with caplog.at_level(logging.DEBUG):
         result = await probe.check_connection(_provider(env.db, fake))
-    assert "unknown model" not in result["message"] and "address looks wrong" in result["message"]
+    assert "unknown model" not in result["message"] and result["message"] == "The address looks wrong. Check it and try again."
     assert KEY not in caplog.text
     _assert_no_leak(env, result)
 
@@ -329,3 +333,14 @@ async def test_deeply_nested_json_is_unreadable_not_a_crash(env, fake):
     fake.enqueue(Reply(raw=b"[" * 100000 + b"]" * 100000))
     result = await probe.check_connection(_provider(env.db, fake))
     assert result == {"ok": False, "message": "Acme sent a response that could not be read.", "retryable": False}
+
+
+@pytest.mark.anyio
+async def test_an_unreadable_key_gives_the_administrator_sentence_for_test_and_refresh(env, fake):
+    provider = _provider(env.db, fake)
+    with patch("backend.config.PROVIDER_KEY_SECRET", "another-" + "z" * 40):
+        tested = await probe.check_connection(provider)
+        refreshed = await probe.refresh_models(provider)
+    for result in (tested, refreshed):
+        assert result["ok"] is False and result["message"] == "The key is missing or cannot be read. Set it again."
+    assert fake.requests == []

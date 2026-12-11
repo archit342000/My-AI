@@ -13,6 +13,14 @@ export interface LeaveGuard {
   ask: (proceed: () => void) => void;
   /** A move that navigates: asks first on a phone; on a computer the router's blocker asks. */
   leave: (proceed: () => void) => void;
+  /**
+   * A form's own move after it was saved or its changes were discarded: the form (named by `source`) is
+   * cleared at once, so the router's blocker lets the move through, and on a phone the sticky back layer
+   * is released and its history step settles before `move` runs. One move at a time (`moving`).
+   */
+  proceed: (source: string, move: () => void) => void;
+  /** True while a `proceed` move is pending: forms switch their controls off and other moves are ignored. */
+  moving: boolean;
   /** Whether the layout is a phone's. It keeps its value while a form is changed. */
   phone: boolean;
 }
@@ -23,6 +31,8 @@ const NO_GUARD: LeaveGuard = {
   setDirty: () => undefined,
   ask: (proceed) => proceed(),
   leave: (proceed) => proceed(),
+  proceed: (_source, move) => move(),
+  moving: false,
   phone: false,
 };
 

@@ -71,7 +71,7 @@ export function DevicesSection() {
       id="devices"
       title="Signed-in devices"
       lead={emptyList ? undefined : LEAD}
-      keepLead
+      leadOnPhone
     >
       <div className={emptyList ? 'dev dev--empty' : 'dev'}>
         {devices.isPending ? (

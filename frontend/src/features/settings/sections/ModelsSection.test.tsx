@@ -81,16 +81,20 @@ describe('ModelsSection', () => {
     await waitFor(() => expect(unload).toHaveBeenCalledWith('A'));
   });
 
-  it('search appears once the list is long, and narrows it', async () => {
+  it('the search is always there, and narrows the list', async () => {
     vi.spyOn(modelsApi, 'list').mockResolvedValue(
       ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta'].map((id) => ({ id })) as never,
     );
     renderWithProviders(<ModelsSection />);
-    fireEvent.change(await screen.findByLabelText('Search models'), { target: { value: 'ET' } });
+    fireEvent.change(await screen.findByLabelText('Search models or providers'), {
+      target: { value: 'ET' },
+    });
     expect(screen.getByText('beta')).toBeTruthy();
     expect(screen.getByText('zeta')).toBeTruthy();
     expect(screen.queryByText('alpha')).toBeNull();
-    fireEvent.change(screen.getByLabelText('Search models'), { target: { value: 'nothing' } });
+    fireEvent.change(screen.getByLabelText('Search models or providers'), {
+      target: { value: 'nothing' },
+    });
     expect(screen.getByText('Nothing matches.')).toBeTruthy();
   });
 
@@ -104,6 +108,10 @@ describe('ModelsSection', () => {
     vi.spyOn(modelsApi, 'list').mockResolvedValue(models);
     renderWithProviders(<ModelsSection />);
     await screen.findByText('Loaded');
+    // Closed, the panel stays mounted (a running test must survive closing it) but is hidden.
+    expect(screen.queryByRole('button', { name: 'Run' })).toBeNull();
+    expect(document.getElementById('model-speed-test')).toHaveAttribute('hidden');
+    fireEvent.click(screen.getByRole('button', { name: 'Speed test' }));
     expect(screen.getByRole('button', { name: 'Run' })).toBeDisabled();
     fireEvent.click(screen.getByRole('combobox', { name: 'Model to test' }));
     fireEvent.click(screen.getByRole('option', { name: /^A\b/ }));
@@ -128,10 +136,12 @@ describe('ModelsSection', () => {
   it('a model of another provider has no Load or Unload, reads Available and shows its details', async () => {
     vi.spyOn(modelsApi, 'list').mockResolvedValue(mixed);
     renderWithProviders(<ModelsSection />);
-    const row = (await screen.findByText('openai/gpt-4o')).closest('li') as HTMLElement;
+    const row = (await screen.findByText('openai/gpt-4o')).closest(
+      '[role="listitem"]',
+    ) as HTMLElement;
     expect(within(row).queryByRole('button')).toBeNull();
     expect(within(row).getByText('Available')).toBeTruthy();
-    expect(row).toHaveTextContent('openai · 128K context · vision · tools');
+    expect(row).toHaveTextContent('128k context · vision · tools');
     expect(screen.getAllByRole('button', { name: /^(Load|Unload)$/ })).toHaveLength(1);
   });
 
@@ -139,6 +149,7 @@ describe('ModelsSection', () => {
     vi.spyOn(modelsApi, 'list').mockResolvedValue(mixed);
     renderWithProviders(<ModelsSection />);
     await screen.findByText('openai/gpt-4o');
+    fireEvent.click(screen.getByRole('button', { name: 'Speed test' }));
     fireEvent.click(screen.getByRole('combobox', { name: 'Model to test' }));
     const options = screen.getAllByRole('option').map((o) => o.textContent);
     expect(options.some((t) => t?.startsWith('A'))).toBe(true);
@@ -160,8 +171,47 @@ describe('ModelsSection', () => {
       },
     ]);
     renderWithProviders(<ModelsSection />);
-    fireEvent.change(await screen.findByLabelText('Search models'), { target: { value: 'WORK' } });
+    fireEvent.change(await screen.findByLabelText('Search models or providers'), {
+      target: { value: 'WORK' },
+    });
     expect(screen.getByText('openai/gpt-4o')).toBeTruthy();
     expect(screen.queryByText('a')).toBeNull();
+  });
+
+  it("keeps a provider's group where the server lists it (not alphabetical)", async () => {
+    const remote = (id: string, name: string) => ({
+      id: `${name}/m`,
+      status: { value: 'available' },
+      provider: { id, name, kind: 'openai' as const },
+    });
+    vi.spyOn(modelsApi, 'list').mockResolvedValue([
+      remote('p2', 'zeta'),
+      remote('p3', 'alpha'),
+    ] as never);
+    renderWithProviders(<ModelsSection />);
+    await screen.findByText('zeta/m');
+    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    expect(headings.slice(0, 2)).toEqual(['zeta', 'alpha']);
+  });
+
+  it('groups by provider under typewriter labels, the server first, and the last row opens Providers', async () => {
+    vi.spyOn(modelsApi, 'list').mockResolvedValue([...mixed].reverse() as never);
+    renderWithProviders(<ModelsSection />);
+    await screen.findByText('openai/gpt-4o');
+    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    expect(headings.slice(0, 2)).toEqual(['llamacpp', 'openai']);
+    expect(screen.getByText('On this server · one loaded at a time')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Providers/ })).toHaveTextContent(
+      'Where the models that are not on this server come from',
+    );
+  });
+
+  it('a failed list is a red notice with Try again', async () => {
+    const list = vi.spyOn(modelsApi, 'list').mockRejectedValue(new Error('down'));
+    renderWithProviders(<ModelsSection />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be listed');
+    list.mockResolvedValue(models);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Loaded')).toBeTruthy();
   });
 });

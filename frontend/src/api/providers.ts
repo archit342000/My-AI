@@ -35,7 +35,8 @@ export type TestResult =
 export type RefreshResult =
   | {
       ok: true;
-      added: unknown[];
+      /** The ids of the models this refresh stored. */
+      added: string[];
       updated: unknown[];
       unchanged: number;
       missing: unknown[];
