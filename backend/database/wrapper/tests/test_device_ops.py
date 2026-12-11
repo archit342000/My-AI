@@ -137,3 +137,122 @@ def test_a_duplicate_device_id_raises(db, alice):
     db.create_device(alice["id"], "One", sha("a"), device_id="same-id")
     with pytest.raises(sqlite3.IntegrityError):
         db.create_device(alice["id"], "Two", sha("b"), device_id="same-id")
+
+
+# --- pending Access token deletions (sign-out) ---
+
+LEASE = 120_000
+
+
+def _pending():
+    with make_connection() as conn:
+        return conn.execute("SELECT token_id, device_id, not_before, attempts, claimed_by FROM access_token_deletions "
+                            "ORDER BY created_at, token_id").fetchall()
+
+
+def _device_with_token(db, user, n=1, name="Pixel"):
+    return db.create_device(user["id"], name, sha(f"mai_dev_{n:043d}"), access_token_id=f"tok-{n}",
+                            access_client_id=f"client-{n}.access")
+
+
+def test_revoking_a_device_with_a_token_id_records_it_once(db, alice, bob):
+    device = _device_with_token(db, alice)
+    assert db.revoke_device(bob["id"], device["id"]) == "not_found"
+    assert _pending() == []
+    assert db.revoke_device(alice["id"], device["id"]) == "revoked"
+    assert [(r[0], r[1], r[2], r[3], r[4]) for r in _pending()] == [("tok-1", device["id"], 0, 0, None)]
+    assert db.revoke_device(alice["id"], device["id"]) == "already_revoked"
+    assert len(_pending()) == 1
+
+
+def test_revoking_a_device_without_a_token_id_records_nothing(db, alice):
+    device = db.create_device(alice["id"], "Old", sha(TOKEN))
+    assert db.revoke_device(alice["id"], device["id"]) == "revoked"
+    assert _pending() == []
+    assert db.get_device_with_user(sha(TOKEN))["revoked_at"] is not None
+
+
+def test_a_failed_record_rolls_the_revoke_back(db, alice):
+    device = _device_with_token(db, alice)
+    with make_connection() as conn:
+        conn.execute("ALTER TABLE access_token_deletions RENAME TO moved_away")
+        conn.commit()
+    with pytest.raises(sqlite3.OperationalError):
+        db.revoke_device(alice["id"], device["id"])
+    assert db.list_devices(alice["id"])[0]["revoked_at"] is None
+
+
+def test_revoke_writes_the_device_and_its_record_in_one_begin_immediate_transaction(db, alice):
+    device = _device_with_token(db, alice)
+    statements = []
+
+    def traced():
+        conn = make_connection()
+        conn.set_trace_callback(statements.append)
+        return conn
+    with patch("backend.database.wrapper.device_ops.make_connection", traced):
+        assert db.revoke_device(alice["id"], device["id"]) == "revoked"
+    writes = [s.split()[0] for s in statements if s.split()[0] in ("BEGIN", "UPDATE", "INSERT", "COMMIT")]
+    assert writes == ["BEGIN", "UPDATE", "INSERT", "COMMIT"]
+    assert next(s for s in statements if s.startswith("BEGIN")) == "BEGIN IMMEDIATE"
+
+
+def test_a_row_whose_lease_lapsed_is_claimed_after_rows_that_were_due_before_it(db, alice):
+    first, second = _device_with_token(db, alice, 1, "One"), _device_with_token(db, alice, 2, "Two")
+    db.revoke_device(alice["id"], first["id"])
+    db.revoke_device(alice["id"], second["id"])
+    assert db.claim_access_token_deletion(LEASE, now_ms=0)["token_id"] == "tok-1"  # the oldest; its owner then dies
+    assert db.claim_access_token_deletion(LEASE, now_ms=LEASE)["token_id"] == "tok-2"
+    assert db.claim_access_token_deletion(LEASE, now_ms=LEASE)["token_id"] == "tok-1"
+
+
+def test_a_claim_is_exclusive_until_its_lease_lapses(db, alice):
+    device = _device_with_token(db, alice)
+    db.revoke_device(alice["id"], device["id"])
+    claim = db.claim_access_token_deletion(LEASE, now_ms=1_000)
+    assert claim["token_id"] == "tok-1" and claim["device_id"] == device["id"] and claim["attempts"] == 0
+    assert db.claim_access_token_deletion(LEASE, now_ms=1_000 + LEASE - 1) is None
+    again = db.claim_access_token_deletion(LEASE, now_ms=1_000 + LEASE)
+    assert again["token_id"] == "tok-1" and again["claimed_by"] != claim["claimed_by"]
+
+
+def test_a_claim_with_the_current_time_twice_gives_the_second_caller_nothing(db, alice):
+    device = _device_with_token(db, alice)
+    db.revoke_device(alice["id"], device["id"])
+    assert db.claim_access_token_deletion(LEASE) is not None
+    assert db.claim_access_token_deletion(LEASE) is None
+
+
+def test_the_device_filter_claims_only_that_devices_record_and_the_oldest_comes_first(db, alice):
+    first, second = _device_with_token(db, alice, 1, "One"), _device_with_token(db, alice, 2, "Two")
+    db.revoke_device(alice["id"], second["id"])
+    db.revoke_device(alice["id"], first["id"])
+    with make_connection() as conn:
+        conn.execute("UPDATE access_token_deletions SET created_at = CASE token_id WHEN 'tok-2' THEN 1 ELSE 2 END")
+        conn.commit()
+    assert db.claim_access_token_deletion(LEASE, device_id=first["id"], now_ms=10)["token_id"] == "tok-1"
+    assert db.claim_access_token_deletion(LEASE, device_id=first["id"], now_ms=10) is None
+    assert db.claim_access_token_deletion(LEASE, now_ms=10)["token_id"] == "tok-2"
+
+
+def test_finish_removes_the_record_only_for_its_current_claim(db, alice):
+    device = _device_with_token(db, alice)
+    db.revoke_device(alice["id"], device["id"])
+    old = db.claim_access_token_deletion(LEASE, now_ms=0)
+    new = db.claim_access_token_deletion(LEASE, now_ms=LEASE)  # the old lease lapsed
+    assert db.finish_access_token_deletion("tok-1", old["claimed_by"]) is False
+    assert db.release_access_token_deletion("tok-1", old["claimed_by"], 5) is None
+    assert _pending()[0][4] == new["claimed_by"] and _pending()[0][3] == 0
+    assert db.finish_access_token_deletion("tok-1", new["claimed_by"]) is True
+    assert _pending() == [] and db.count_access_token_deletions() == 0
+
+
+def test_release_counts_an_attempt_and_sets_the_next_due_time(db, alice):
+    device = _device_with_token(db, alice)
+    db.revoke_device(alice["id"], device["id"])
+    claim = db.claim_access_token_deletion(LEASE, now_ms=0)
+    assert db.release_access_token_deletion("tok-1", claim["claimed_by"], 300_000) == 1
+    assert [(r[2], r[3], r[4]) for r in _pending()] == [(300_000, 1, None)]
+    assert db.claim_access_token_deletion(LEASE, now_ms=299_999) is None
+    assert db.claim_access_token_deletion(LEASE, now_ms=300_000)["attempts"] == 1
+    assert db.count_access_token_deletions() == 1

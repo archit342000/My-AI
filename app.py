@@ -29,7 +29,7 @@ from backend.database import db
 from backend.auth.context import admin_required, forbid_non_admin, set_current_user, reset_current_user, user_context
 from backend.auth.ownership import owns_chat
 from backend.tools.implementations.run_slot import RunQueueFull, RunQueueTimeout, run_slot
-from backend.auth import devices
+from backend.auth import access_token_cleanup, devices
 from backend.auth.providers import get_provider
 from backend.auth.router import devices_bp, signin_bp
 from backend.sync import sync_bp
@@ -306,6 +306,8 @@ init_db()
 check_provider_secret()  # stops startup when a stored provider key cannot be decrypted (no try/except on purpose)
 embedding_model = get_embedding_model()
 seed_llamacpp_provider(load_model_config())  # once, from the config get_embedding_model just cached; no try/except on purpose
+# Deletes the Access tokens of signed-out phones that Cloudflare has not confirmed yet: now, then on a timer (one owner per token).
+access_token_cleanup.start_retry_worker()
 
 # Initialize RAGManager for Research and File RAG (singleton) via provider
 rag_manager = RAGProvider.get_manager(

@@ -637,6 +637,37 @@ def _migrate_provider_schema(c: sqlite3.Cursor) -> None:
     )
 
 
+# Sign-out's pending Access token deletions (`backend/auth/access_token_cleanup.py`): one row per Cloudflare token id that a
+# signed-out device still has, until Cloudflare confirms it is gone. Server-only and global (no `user_id`), never synced.
+# `not_before` (epoch ms) is when the row may next be claimed; `claimed_by` names the current owner (`docs/data.md`).
+ACCESS_TOKEN_DELETIONS_TABLE_SQL = """CREATE TABLE IF NOT EXISTS access_token_deletions (
+    token_id TEXT PRIMARY KEY,
+    device_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    not_before INTEGER NOT NULL DEFAULT 0,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    claimed_by TEXT
+)"""
+
+# Rollback of `_migrate_access_token_deletions`. Never run automatically; `docs/data.md` repeats it verbatim. It forgets the
+# pending deletions, whose tokens must then be deleted in Cloudflare by hand.
+ACCESS_TOKEN_DELETIONS_ROLLBACK_STATEMENTS = (
+    "DROP TABLE IF EXISTS access_token_deletions",
+)
+
+
+def _migrate_access_token_deletions(c: sqlite3.Cursor) -> None:
+    """
+    Create the table of pending Access service-token deletions (step 19, after the provider tables).
+
+    Additive and idempotent (`IF NOT EXISTS`); it touches no existing table.
+
+    Args:
+        c: Cursor on the connection being migrated.
+    """
+    c.execute(ACCESS_TOKEN_DELETIONS_TABLE_SQL)
+
+
 def init_db():
     """
     Initialize the database schema and perform necessary migrations.
@@ -2223,6 +2254,9 @@ def init_db():
 
         # 18. Model-provider registry tables (see _migrate_provider_schema).
         _migrate_provider_schema(c)
+
+        # 19. Pending Access service-token deletions of signed-out devices (see _migrate_access_token_deletions).
+        _migrate_access_token_deletions(c)
 
         conn.commit()
     except Exception as e:
