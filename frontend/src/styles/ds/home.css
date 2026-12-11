@@ -360,6 +360,13 @@
 .temp-chat-banner {
   flex: none;
 }
+/* On a phone Save chat is a full touch target with the box's own text size (rule book 7.1), as drawn. */
+@media (max-width: 599px) {
+  .temp-chat-banner .ui-button {
+    min-height: var(--touch);
+    font-size: 16px;
+  }
+}
 
 /* Commands and skills: the one line first, then ruled rows with the command in mono. */
 /* Its own class: the library's .help-list is a gapped list and would pull the rules apart. */

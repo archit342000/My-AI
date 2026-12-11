@@ -569,6 +569,11 @@
   .ui-modal--window:has(.thought-full-view) .ui-modal__header-row > .ui-icon-button {
     order: -1;
   }
+  /* The rule under its title is a plain line, as drawn (the dotted one is the computer's). */
+  .ui-modal--window:has(.thought-full-view) .modal-header::after {
+    height: 1px;
+    background: var(--edge);
+  }
 }
 
 /* Stop this reply? on a phone: the two ways out stand one over the other, Stop reply first, as drawn. */

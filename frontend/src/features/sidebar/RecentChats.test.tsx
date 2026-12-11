@@ -107,6 +107,17 @@ describe('SidebarChats day groups, times and the row menu', () => {
     expect(screen.queryByRole('group', { name: 'Earlier' })).toBeNull();
   });
 
+  it('a chat that is in a workspace is listed under its day too, as drawn', async () => {
+    vi.spyOn(chatsApi, 'list').mockResolvedValue([
+      { id: 'a', title: 'In a workspace', workspace_id: 'w1', timestamp: today.getTime() },
+    ] as never);
+    vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue([
+      { id: 'w1', name: 'Login tests', icon: 'folder' },
+    ] as never);
+    renderWithProviders(withMenu);
+    expect(await screen.findByRole('group', { name: 'Today' })).toHaveTextContent('In a workspace');
+  });
+
   it('every chat has a named menu button that opens the same menu as a right-click', async () => {
     mockDated();
     renderWithProviders(withMenu);

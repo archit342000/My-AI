@@ -20,7 +20,8 @@ const DAY_GROUPS = [
 
 /**
  * Sidebar lists (rule book 5.3, one flat list): the workspaces with how many chats each holds, then
- * the chats outside any workspace by day. A workspace opens its own page, where its chats are.
+ * every chat by day, under Today and Earlier, on every screen. A workspace opens its own page, where
+ * its chats are listed with their dates.
  * "New workspace" sits at the end of the Workspaces label.
  */
 export function SidebarChats({
@@ -34,7 +35,6 @@ export function SidebarChats({
   const workspaces = useWorkspaceList();
   const temporaryChatId = useUiStore((s) => s.temporaryChatId);
   const all = (chats.data ?? []).filter((c) => c.id !== temporaryChatId);
-  const loose = all.filter((c) => !c.workspace_id);
 
   return (
     <>
@@ -89,7 +89,7 @@ export function SidebarChats({
             </p>
           ) : null}
           {DAY_GROUPS.map(({ key, label }) => {
-            const rows = loose.filter((c) => dayGroup(c.timestamp) === key);
+            const rows = all.filter((c) => dayGroup(c.timestamp) === key);
             if (rows.length === 0) return null;
             return (
               <div key={key} className="sidebar-list" role="group" aria-label={label}>
