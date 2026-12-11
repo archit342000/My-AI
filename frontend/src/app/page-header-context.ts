@@ -6,3 +6,6 @@ import { createContext } from 'react';
  * is rendered in place. `null`: the header exists but is not mounted yet.
  */
 export const PageTitleSlot = createContext<HTMLElement | null | undefined>(undefined);
+
+/** The place at the end of the app header where the current page puts its own buttons (a chat's menu). Same meaning as `PageTitleSlot`. */
+export const PageActionsSlot = createContext<HTMLElement | null | undefined>(undefined);

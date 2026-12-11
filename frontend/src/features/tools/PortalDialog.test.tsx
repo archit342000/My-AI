@@ -17,6 +17,15 @@ describe('PortalDialog', () => {
     expect(screen.getByText('Live')).toBeTruthy();
   });
 
+  it('shows the page address at the right of the light', async () => {
+    vi.spyOn(portalApi, 'init').mockResolvedValue({
+      url: 'https://example.com/login',
+      session_id: 's',
+    });
+    renderWithProviders(<PortalDialog open onClose={() => undefined} />);
+    expect(await screen.findByText('example.com/login')).toBeTruthy();
+  });
+
   it('the iframe autoconnects to the portal websocket (N15)', async () => {
     vi.spyOn(portalApi, 'init').mockResolvedValue({ url: '/x', session_id: 's' });
     renderWithProviders(<PortalDialog open onClose={() => undefined} />);
@@ -30,6 +39,8 @@ describe('PortalDialog', () => {
     vi.spyOn(portalApi, 'init').mockReturnValue(new Promise(() => undefined));
     renderWithProviders(<PortalDialog open onClose={() => undefined} />);
     expect(screen.getByText('Starting the browser')).toBeTruthy();
+    // The library's working dots, announced once.
+    expect(document.querySelectorAll('.ui-working')).toHaveLength(1);
     expect(screen.getByText('Starting')).toBeTruthy(); // the light in the title bar
   });
 

@@ -24,6 +24,19 @@ describe('ResumeBanner', () => {
     expect(patch).toHaveBeenCalledWith('c1', { resume_suppressed: 1 });
   });
 
+  it('a second press while Dismiss is working asks the server only once', async () => {
+    let finish: () => void = () => undefined;
+    const patch = vi
+      .spyOn(chatsApi, 'patch')
+      .mockImplementation(() => new Promise((resolve) => (finish = () => resolve({} as never))));
+    renderWithProviders(<ResumeBanner chatId="c1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(patch).toHaveBeenCalledTimes(1);
+    finish();
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+  });
+
   it('says why when Dismiss fails', async () => {
     vi.spyOn(chatsApi, 'patch').mockRejectedValue(new Error('offline'));
     renderWithProviders(<ResumeBanner chatId="c1" />);

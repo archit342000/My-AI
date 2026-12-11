@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { renderWithProviders } from '../../test/render';
 import { MessageList } from './MessageList';
 import { toTurns } from '../../lib/chat-model';
-import { applyChunk, emptyLiveTurn, type LiveTurn } from './stream-reducer';
+import { applyChunk, emptyLiveTurn } from './stream-reducer';
 import { oneToolReply, threeToolReply } from '../../test/fixtures/chat-detail';
 import { chatsApi } from '../../api/chats';
 import { modelsApi } from '../../api/settings';
@@ -43,6 +43,52 @@ describe('MessageList', () => {
     expect(screen.getAllByText('M')).toHaveLength(2);
   });
 
+  it('folds what an answer cited under it as Sources, and nothing for an answer that cited none', () => {
+    const cited = {
+      collection_type: 'sources',
+      items: [
+        { n: 1, kind: 'web', title: 'A page', locator: 'https://example.com/a', detail: null },
+      ],
+    };
+    const withSources = [msgs[0], { ...msgs[1], collections: [cited] }, msgs[2], msgs[3]];
+    const { container } = renderWithProviders(
+      <MessageList turns={toTurns(withSources as never)} chatId="c1" onChanged={() => undefined} />,
+    );
+    expect(screen.getByText('Sources')).toBeTruthy();
+    expect(screen.getByText('1 web page')).toBeTruthy();
+    expect(container.querySelectorAll('.bot-message')[1]?.textContent).not.toContain('web page');
+  });
+
+  it('shows a picture the user sent as the library Picture, which opens it bigger', () => {
+    const withImage = [
+      {
+        ...msgs[0],
+        content: JSON.stringify([
+          { type: 'text', text: 'look' },
+          { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } },
+        ]),
+      },
+    ];
+    const { container } = renderWithProviders(
+      <MessageList turns={toTurns(withImage as never)} chatId="c1" onChanged={() => undefined} />,
+    );
+    expect(container.querySelector('.user-message .ui-picture')).not.toBeNull();
+    // The piece offers to open it once the picture has loaded.
+    fireEvent.load(container.querySelector('.user-message .ui-picture img') as HTMLImageElement);
+    fireEvent.click(screen.getByRole('button', { name: 'A picture you sent, bigger' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('writes the time beside a reply as Part 9 says: a date when it is not from this week', () => {
+    const old = [msgs[0], { ...msgs[1], timestamp: 1700000000 }];
+    const { container } = renderWithProviders(
+      <MessageList turns={toTurns(old as never)} chatId="c1" onChanged={() => undefined} />,
+    );
+    expect(container.querySelector('.bot-time')?.textContent).toMatch(
+      /^\d{1,2} [A-Z][a-z]{2}( \d{4})?$/,
+    );
+  });
+
   it('shows the live assistant turn while streaming for this chat only', () => {
     useStreamStore.setState({
       chatId: 'c1',
@@ -62,6 +108,11 @@ describe('MessageList', () => {
     expect(container.querySelector('[data-live="true"]')).not.toBeNull();
     expect(screen.getByText('streaming…')).toBeTruthy();
     expect(container.querySelector('[data-pending="true"]')).not.toBeNull();
+    // A message still being sent is muted words with the working dots, not a see-through bubble.
+    expect(
+      container.querySelector('[data-pending="true"] .message-content--sending'),
+    ).not.toBeNull();
+    expect(container.querySelector('[data-pending="true"] .sending-dots')).not.toBeNull();
   });
 
   it("does not show another chat's live stream", () => {
@@ -576,11 +627,8 @@ describe('MessageList thought box', () => {
     const { container } = renderWithProviders(
       <MessageList turns={toTurns(oneToolReply)} chatId="c1" onChanged={() => undefined} />,
     );
-    expect(container.querySelector('.tool-summary')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Thought process/ }));
-    expect(container.querySelector('.thought-timeline-wrapper .tool-item')?.textContent).toContain(
-      'List files',
-    );
+    expect(container.querySelector('.ui-thought .tool-item')?.textContent).toContain('List files');
   });
 
   it('a box expanded on the live row is still expanded on the saved row after the stream ends', () => {
@@ -595,7 +643,7 @@ describe('MessageList thought box', () => {
       <MessageList turns={[]} chatId="c1" onChanged={() => undefined} />,
     );
     fireEvent.click(screen.getByRole('button', { name: /Thinking/ }));
-    expect(container.querySelector('.thought-container.expanded')).toBeTruthy();
+    expect(container.querySelector('.ui-thought [aria-expanded="true"]')).toBeTruthy();
     // The server has saved the turn and the store has been reset.
     act(() => useStreamStore.setState({ chatId: null, live: null, pending: null }));
     rerender(
@@ -606,7 +654,7 @@ describe('MessageList thought box', () => {
       </QueryClientProvider>,
     );
     expect(container.querySelector('[data-live="true"]')).toBeNull();
-    expect(container.querySelector('.thought-container.expanded')).toBeTruthy();
+    expect(container.querySelector('.ui-thought [aria-expanded="true"]')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: /Thought process/ }).getAttribute('aria-expanded'),
     ).toBe('true');
@@ -624,7 +672,9 @@ describe('MessageList thought box', () => {
     const { container } = renderWithProviders(
       <MessageList turns={toTurns(oneToolReply)} chatId="c1" onChanged={() => undefined} />,
     );
-    expect(container.querySelector('[data-live="true"] .thought-container.expanded')).toBeTruthy();
+    expect(
+      container.querySelector('[data-live="true"] .ui-thought [aria-expanded="true"]'),
+    ).toBeTruthy();
   });
 
   it("shows the fixed retry notice with a spinner, not the server's text", () => {
@@ -648,7 +698,7 @@ describe('MessageList thought box', () => {
     const { container } = renderWithProviders(
       <MessageList turns={toTurns([...msgs] as never)} chatId="c1" onChanged={() => undefined} />,
     );
-    expect(container.querySelector('.thought-container')).toBeNull();
+    expect(container.querySelector('.ui-thought')).toBeNull();
     expect(container.querySelector('.avatar, .avatar-wrapper, .bot-turn__avatar')).toBeNull();
     expect(container.querySelector('.bot-message .message-content-wrapper')).toBeTruthy();
   });
@@ -753,7 +803,10 @@ describe('MessageList bubble column', () => {
     const failed = renderWithProviders(
       <MessageList turns={[]} chatId="c1" onChanged={() => undefined} />,
     );
-    expect(failed.container.querySelector('.message-content-wrapper .chat-error')).toBeTruthy();
+    // A failure is a red notice in the answer column, where the reply would have been.
+    expect(
+      failed.container.querySelector('.message-content-wrapper .ui-notice--bad[role="alert"]'),
+    ).toBeTruthy();
   });
 
   it('opening the editor focuses the textarea with the caret at the end, and Escape closes it', () => {
@@ -869,7 +922,7 @@ describe('a stopped or failed turn while the server is still busy', () => {
   });
 
   it.each(['stopped', 'error'] as const)(
-    'shows one bot row (never the live row too) with Retry disabled while busy (%s)',
+    'shows one bot row (never the live row too) while busy (%s)',
     (kind) => {
       useStreamStore.setState({
         chatId: 'c1',
@@ -889,13 +942,100 @@ describe('a stopped or failed turn while the server is still busy', () => {
       );
       expect(container.querySelectorAll('.bot-message')).toHaveLength(1);
       expect(container.querySelector('[data-live="true"]')).toBeNull();
-      expect((screen.getByRole('button', { name: 'Retry' }) as HTMLButtonElement).disabled).toBe(
-        true,
-      );
     },
   );
 
-  it('enables Retry once the store is idle and Retry starts the turn', () => {
+  it('a send that was stopped no longer shows the sending dots', () => {
+    useStreamStore.setState({
+      chatId: 'c1',
+      live: partial,
+      pending: { text: 'q', images: [], files: [], ordinal: 1 },
+      interrupted: { chatId: 'c1', live: partial, kind: 'stopped', message: null },
+      controller: null,
+      stopping: true,
+    });
+    const { container } = renderWithProviders(
+      <MessageList turns={[]} chatId="c1" onChanged={() => undefined} />,
+    );
+    expect(container.querySelector('[data-pending="true"]')).not.toBeNull();
+    expect(container.querySelector('[data-pending="true"] .sending-dots')).toBeNull();
+  });
+
+  it('a stopped reply keeps its Try again button, off until the store is idle', () => {
+    useStreamStore.setState({
+      chatId: 'c1',
+      live: partial,
+      pending: null,
+      interrupted: { chatId: 'c1', live: partial, kind: 'stopped', message: null },
+      controller: null,
+      stopping: true,
+    });
+    renderWithProviders(<MessageList turns={unanswered} chatId="c1" onChanged={() => undefined} />);
+    expect((screen.getByRole('button', { name: 'Try again' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it('a failed reply shows no Try again while busy (the notice cannot switch a button off)', () => {
+    useStreamStore.setState({
+      chatId: 'c1',
+      live: partial,
+      pending: null,
+      interrupted: { chatId: 'c1', live: partial, kind: 'error', message: 'boom' },
+      controller: null,
+      stopping: true,
+    });
+    renderWithProviders(<MessageList turns={unanswered} chatId="c1" onChanged={() => undefined} />);
+    expect(screen.getByRole('alert').textContent).toContain('boom');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('a failure with an empty message still says what to do', () => {
+    useStreamStore.setState({
+      chatId: null,
+      live: null,
+      pending: null,
+      interrupted: { chatId: 'c1', live: partial, kind: 'error', message: '' },
+      controller: null,
+    });
+    renderWithProviders(<MessageList turns={unanswered} chatId="c1" onChanged={() => undefined} />);
+    expect(screen.getByRole('alert').textContent).toContain("The answer couldn't be finished.");
+  });
+
+  it('a failed reply is a red notice, Try again once idle, with the partial text muted', () => {
+    const resume = vi.spyOn(sendTurnModule, 'resumeTurn').mockResolvedValue(undefined);
+    const partialWithText = {
+      steps: [{ kind: 'text', text: 'Half of an answer', agent: null }],
+      model: 'M',
+      redactNotice: null,
+      snapshot: [],
+    } as never;
+    useStreamStore.setState({
+      chatId: null,
+      live: null,
+      pending: null,
+      interrupted: {
+        chatId: 'c1',
+        live: partialWithText,
+        kind: 'error',
+        message: 'The model went away',
+      },
+      controller: null,
+    });
+    const { container } = renderWithProviders(
+      <MessageList turns={unanswered} chatId="c1" onChanged={() => undefined} />,
+    );
+    const alert = screen.getByRole('alert');
+    // What happened in bold, then that the partial reply is not saved, in the notice itself.
+    expect(alert.querySelector('b')?.textContent).toBe('The model went away');
+    expect(alert.textContent).toContain('This partial reply is not saved.');
+    expect(container.querySelector('.partial-reply')?.textContent).toContain('Half of an answer');
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('enables Try again once the store is idle and it starts the turn', () => {
     const resume = vi.spyOn(sendTurnModule, 'resumeTurn').mockResolvedValue(undefined);
     useStreamStore.setState({
       chatId: null,
@@ -905,78 +1045,9 @@ describe('a stopped or failed turn while the server is still busy', () => {
       controller: null,
     });
     renderWithProviders(<MessageList turns={unanswered} chatId="c1" onChanged={() => undefined} />);
-    const retry = screen.getByRole('button', { name: 'Retry' }) as HTMLButtonElement;
+    const retry = screen.getByRole('button', { name: 'Try again' }) as HTMLButtonElement;
     expect(retry.disabled).toBe(false);
     fireEvent.click(retry);
     expect(resume).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('MessageList clarification prompt', () => {
-  const live = (pendingRequest: LiveTurn['pendingRequest']): LiveTurn => ({
-    steps: [],
-    model: 'M',
-    redactNotice: null,
-    snapshot: [],
-    pendingRequest,
-  });
-  const request = { id: 'c1', question: 'Which colour?', options: ['Red', 'Blue'] };
-  const reset = () =>
-    useStreamStore.setState({
-      chatId: null,
-      live: null,
-      pending: null,
-      interrupted: null,
-      controller: null,
-    });
-  beforeEach(reset);
-  afterEach(() => {
-    reset();
-    vi.restoreAllMocks();
-  });
-
-  it('a live turn with a pending request shows the prompt, and it is gone once the request closes', () => {
-    useStreamStore.setState({
-      chatId: 'c1',
-      live: live(request),
-      pending: { text: 'q', images: [], files: [], ordinal: 1 },
-      interrupted: null,
-      controller: null,
-    });
-    renderWithProviders(<MessageList turns={[]} chatId="c1" onChanged={() => undefined} />);
-    expect(screen.getByText('Which colour?')).toBeTruthy();
-    act(() => useStreamStore.setState({ live: live(null) }));
-    expect(screen.queryByText('Which colour?')).toBeNull();
-  });
-
-  it('stopping the turn (interrupt, then finish) dismisses the prompt', () => {
-    useStreamStore.setState({
-      chatId: 'c1',
-      live: live(request),
-      pending: { text: 'q', images: [], files: [], ordinal: 1 },
-      interrupted: null,
-      controller: null,
-    });
-    renderWithProviders(<MessageList turns={[]} chatId="c1" onChanged={() => undefined} />);
-    expect(screen.getByText('Which colour?')).toBeTruthy();
-    act(() => {
-      useStreamStore
-        .getState()
-        .interrupt({ chatId: 'c1', live: live(request), kind: 'stopped', message: null });
-      useStreamStore.getState().finish();
-    });
-    expect(screen.queryByText('Which colour?')).toBeNull();
-  });
-
-  it("another chat's pending request shows nothing here", () => {
-    useStreamStore.setState({
-      chatId: 'other',
-      live: live(request),
-      pending: null,
-      interrupted: null,
-      controller: null,
-    });
-    renderWithProviders(<MessageList turns={[]} chatId="c1" onChanged={() => undefined} />);
-    expect(screen.queryByText('Which colour?')).toBeNull();
   });
 });

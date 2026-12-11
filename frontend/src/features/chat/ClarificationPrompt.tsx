@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { clarificationApi } from '../../api/tools';
 import { Markdown } from '../../components/markdown/Markdown';
 import {
@@ -6,6 +6,7 @@ import {
   ConfirmDialog,
   RadioCards,
   showToast,
+  StatusLight,
   Textarea,
 } from '@archit342000/console-react';
 import type { ClarificationRequest } from '../../lib/clarification';
@@ -15,7 +16,7 @@ const CUSTOM = 'custom';
 
 /**
  * The question a waiting turn has asked, with its options and a free answer. Answering posts it and the turn
- * continues; Cancel stops the turn (after a confirmation). The prompt hides as soon as the answer is accepted.
+ * continues; Cancel stops the turn (after a confirmation: Keep waiting or Stop reply). The prompt hides as soon as the answer is accepted.
  */
 export function ClarificationPrompt({
   chatId,
@@ -24,26 +25,15 @@ export function ClarificationPrompt({
   chatId: string;
   request: ClarificationRequest;
 }) {
-  const [choice, setChoice] = useState('');
+  // The first option is picked to begin with (as drawn); with no options the answer is the free one.
+  const [choice, setChoice] = useState(request.options.length > 0 ? '0' : CUSTOM);
   const [custom, setCustom] = useState('');
   const [sending, setSending] = useState(false);
   const [answeredId, setAnsweredId] = useState<string | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
-  const section = useRef<HTMLElement>(null);
-  // A prompt that appears below the fold is brought into view.
-  useEffect(() => {
-    section.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [request.id]);
-
   if (answeredId === request.id) return null;
 
-  // Nothing is chosen until the user picks (an empty choice must not read as option 0).
-  const answer =
-    choice === ''
-      ? ''
-      : choice === CUSTOM
-        ? custom.trim()
-        : (request.options[Number(choice)] ?? '');
+  const answer = choice === CUSTOM ? custom.trim() : (request.options[Number(choice)] ?? '');
 
   async function confirm() {
     if (!answer) return;
@@ -62,37 +52,37 @@ export function ClarificationPrompt({
   }
 
   return (
-    <section
-      ref={section}
-      className="clarify"
-      role="group"
-      aria-live="polite"
-      aria-label="The assistant has a question"
-    >
+    <section className="clarify" role="group" aria-live="polite" aria-labelledby="clarify-head">
+      <h2 id="clarify-head" className="clarify__head">
+        <StatusLight label="The assistant has a question" tone="warn" />
+      </h2>
       <div className="clarify__question">
         <Markdown text={request.question} className="message-content raw-text-content" />
       </div>
-      <RadioCards
-        label="Answer"
-        value={choice}
-        onChange={setChoice}
-        options={[
-          ...request.options.map((option, index) => ({ value: String(index), title: option })),
-          { value: CUSTOM, title: 'Custom response…' },
-        ]}
-      />
-      {choice === CUSTOM ? (
-        <Textarea
-          className="clarify__custom"
-          autoGrow
-          autoFocus
-          rows={2}
-          aria-label="Your answer"
-          placeholder="Type your answer"
-          value={custom}
-          onChange={(e) => setCustom(e.target.value)}
+      {request.options.length > 0 ? (
+        <RadioCards
+          label="Answer"
+          value={choice === CUSTOM ? '' : choice}
+          onChange={setChoice}
+          options={request.options.map((option, index) => ({
+            value: String(index),
+            title: option,
+          }))}
         />
       ) : null}
+      <Textarea
+        className="clarify__custom"
+        autoGrow
+        rows={1}
+        aria-label="Custom response"
+        placeholder="Custom response…"
+        value={custom}
+        onFocus={() => setChoice(CUSTOM)}
+        onChange={(e) => {
+          setCustom(e.target.value);
+          setChoice(CUSTOM);
+        }}
+      />
       <div className="clarify__actions">
         <Button variant="ghost" onClick={() => setConfirmingCancel(true)}>
           Cancel
@@ -111,6 +101,7 @@ export function ClarificationPrompt({
         title="Stop this reply?"
         message="The assistant is waiting for your answer. Cancelling stops the reply."
         confirmLabel="Stop reply"
+        cancelLabel="Keep waiting"
         danger
         onCancel={() => setConfirmingCancel(false)}
         onConfirm={() => {

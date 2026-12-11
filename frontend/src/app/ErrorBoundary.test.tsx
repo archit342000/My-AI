@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { GonePage, NotFoundPage } from './DeadEnds';
@@ -14,6 +14,20 @@ describe('ErrorBoundary', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     broken = true;
+    document.documentElement.removeAttribute('data-dim');
+  });
+
+  it('draws its own sphere at open strength: the layout that holds the usual one is gone', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // The page starts as a reading screen (index.html); the dead end says it is open.
+    document.documentElement.dataset.dim = 'read';
+    const { container } = render(
+      <ErrorBoundary>
+        <Flaky />
+      </ErrorBoundary>,
+    );
+    const dots = container.querySelector('.sphere__dots') as HTMLElement;
+    await waitFor(() => expect(dots.style.getPropertyValue('--sphere-strength')).toBe('1'));
   });
 
   it('shows "Something broke on our side" instead of a blank page, with the error behind Show details', () => {

@@ -128,12 +128,12 @@ test('every screen runs edge to edge: the content panel has no inset, border or 
   expect(await overflow(page)).toBe(0);
 });
 
-test('the drawer shows all three actions, is opaque, and closes when the settings page opens', async ({
+test('the drawer shows all three actions, is solid, and closes when the settings page opens', async ({
   page,
 }) => {
   await page.goto('/');
   await page.locator('.mobile-topbar').click();
-  const drawer = page.locator('#sidebar');
+  const drawer = page.locator('#sidebar-drawer');
   await expect(drawer).toBeVisible();
   const box = await settled(drawer);
   for (const id of ['#new-chat-btn', '#temp-chat-btn', '#new-folder-btn']) {
@@ -141,13 +141,78 @@ test('the drawer shows all three actions, is opaque, and closes when the setting
     expect(b.x).toBeGreaterThanOrEqual(box.x);
     expect(b.right).toBeLessThanOrEqual(box.right);
   }
-  const colour = await drawer.evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(colour).toMatch(/^rgb\(/); // no see-through part
+  // Solid is a `--pop` fill laid on the page colour with nothing blurred behind it (rule book 3.3).
+  const fill = await drawer.evaluate((el) => {
+    const probe = document.createElement('i');
+    document.body.append(probe);
+    probe.style.background = 'var(--bg)';
+    const page = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const style = getComputedStyle(el);
+    return {
+      page,
+      image: style.backgroundImage,
+      background: style.backgroundColor,
+      blur: style.backdropFilter,
+    };
+  });
+  expect(fill.image).toContain('linear-gradient');
+  expect(fill.background).toBe(fill.page);
+  expect(['none', '']).toContain(fill.blur);
   // The menu button steps aside while the drawer is open.
   await expect(page.locator('.mobile-topbar')).toBeHidden();
-  await page.locator('#system-settings-trigger').click();
+  await page.locator('#settings-trigger').click();
   await expect(page.getByRole('region', { name: 'Settings' })).toBeVisible();
   await expect(drawer).toBeHidden();
+});
+
+test('Escape closes the drawer and focus goes back to the menu button, so the keyboard keeps its place', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const menu = page.locator('.mobile-topbar');
+  await menu.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#sidebar-drawer')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sidebar-drawer')).toBeHidden();
+  await expect(menu).toBeFocused();
+});
+
+test('the drawer rows are 48 tall, and a dialog opened from it is reached with Tab alone', async ({
+  page,
+}) => {
+  await page.route(/\/api\/chats$/, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          json: [
+            { id: 'd1', title: 'First chat', workspace_id: null, timestamp: Date.now() / 1000 },
+          ],
+        })
+      : route.fallback(),
+  );
+  await page.goto('/');
+  await page.locator('.mobile-topbar').click();
+  const drawer = page.locator('#sidebar-drawer');
+  await settled(drawer);
+  for (const row of [
+    page.locator('#new-chat-btn'),
+    page.locator('#settings-trigger'),
+    page.locator('.chat-list-item').first(),
+  ]) {
+    expect((await rect(row)).height).toBeGreaterThanOrEqual(48);
+  }
+  // New workspace closes the drawer; its name prompt is then an ordinary dialog on the page.
+  await page.locator('#new-folder-btn').click();
+  await expect(drawer).toBeHidden();
+  const name = page.getByRole('textbox');
+  await expect(name).toBeVisible();
+  await page.keyboard.type('Research');
+  // Tab walks the dialog's own buttons (Cancel, then Create); nothing pulls it back to the closed
+  // drawer.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Create workspace' })).toBeFocused();
 });
 
 test('the files button is switched off on the home page and absent on the logs page', async ({
@@ -162,12 +227,12 @@ test('the files button is switched off on the home page and absent on the logs p
 });
 
 test('a brief message appears above the message box, not on it', async ({ page }) => {
-  // A send the server refuses shows an error message.
+  // A send the server refuses (over the turn limit) says so in a brief message.
   await page.route('**/v1/chat/completions', (route) =>
-    route.fulfill({ status: 500, json: { error: 'The model is unavailable' } }),
+    route.fulfill({ status: 429, json: { error: 'Too many requests; try again shortly.' } }),
   );
   await page.goto('/');
-  await page.locator('#chat-textarea').fill('hello');
+  await page.getByLabel('Message', { exact: true }).fill('hello');
   await page.keyboard.press('Enter');
   const toast = page.locator('.ui-toast').first();
   await expect(toast).toBeVisible();
@@ -185,7 +250,7 @@ test('the settings page fills the screen, a pop-up rises from the bottom as a sh
   await page.goto('/logs');
   expect(await overflow(page)).toBe(0);
   await page.goto('/');
-  for (const trigger of ['#system-settings-trigger', '#settings-trigger']) {
+  for (const trigger of ['#settings-trigger']) {
     await page.locator('.mobile-topbar').click();
     await page.locator(trigger).click();
     const settings = page.getByRole('region', { name: 'Settings' });
@@ -263,7 +328,7 @@ const smallTargets = (page: Page) =>
       if (style.visibility === 'hidden' || style.pointerEvents === 'none') continue;
       if (el.closest('[inert], [aria-hidden="true"]')) continue;
       // The message box is pressed as a whole: the field inside it is not a target of its own.
-      if (el.id === 'chat-textarea') continue;
+      if (el.classList.contains('ui-composer__input')) continue;
       // The library's search box is pressed as a whole too: its box is 48 tall, its field inside is 40.
       if (
         el.matches('.ui-searchbox__input') &&
@@ -303,7 +368,7 @@ test('everything that can be pressed is at least 48 on every screen', async ({ p
   await page.goto('/');
   expect(await smallTargets(page), 'home').toEqual([]);
   await page.locator('.mobile-topbar').click();
-  await settled(page.locator('#sidebar'));
+  await settled(page.locator('#sidebar-drawer'));
   expect(await smallTargets(page), 'drawer').toEqual([]);
   await longChat(page);
   expect(await smallTargets(page), 'chat').toEqual([]);
@@ -400,16 +465,16 @@ test('Back closes the newest layer first, and only then moves between pages', as
 
   // The drawer is a layer too.
   await page.locator('.mobile-topbar').click();
-  await expect(page.locator('#sidebar')).toBeVisible();
+  await expect(page.locator('#sidebar-drawer')).toBeVisible();
   await page.goBack();
-  await expect(page.locator('#sidebar')).toBeHidden();
+  await expect(page.locator('#sidebar-drawer')).toBeHidden();
   await expect(page).toHaveURL(/\/chat\/phone1$/);
 
   // A layer closed by its own button leaves no step behind: the next Back moves between pages.
   await page.locator('.mobile-topbar').click();
-  await expect(page.locator('#sidebar')).toBeVisible();
-  await page.locator('.sidebar-scrim').click({ position: { x: 370, y: 400 } });
-  await expect(page.locator('#sidebar')).toBeHidden();
+  await expect(page.locator('#sidebar-drawer')).toBeVisible();
+  await page.locator('.ui-drawer-veil').click({ position: { x: 370, y: 400 } });
+  await expect(page.locator('#sidebar-drawer')).toBeHidden();
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
 });
@@ -422,7 +487,7 @@ test('opened straight on a chat, Back goes Home before it leaves the app', async
   );
   await page.goto('/chat/phone1');
   await expect(page).toHaveURL(/\/chat\/phone1$/);
-  await expect(page.locator('#chat-textarea')).toBeVisible();
+  await expect(page.getByLabel('Message', { exact: true })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('#welcome-hero')).toBeVisible();
@@ -444,7 +509,7 @@ test('with solid panels nothing on a phone screen blurs what is behind it', asyn
     );
   expect(await blurred()).toEqual([]);
   await page.locator('.mobile-topbar').click();
-  await settled(page.locator('#sidebar'));
+  await settled(page.locator('#sidebar-drawer'));
   expect(await blurred()).toEqual([]);
   await page.goto('/?settings=system');
   await expect(page.getByRole('region', { name: 'Settings' })).toBeVisible();

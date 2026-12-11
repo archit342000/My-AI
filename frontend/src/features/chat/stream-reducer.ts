@@ -236,6 +236,10 @@ export function attachResult(
   }
   if (idx === -1) return out;
   const target = out[idx];
-  if (target?.kind === 'tool') out[idx] = { ...target, result: result.content ?? '' };
+  if (target?.kind === 'tool') out[idx] = {
+      ...target,
+      result: result.content ?? '',
+      seconds: typeof result.duration_ms === 'number' ? result.duration_ms / 1000 : null,
+    };
   return out;
 }

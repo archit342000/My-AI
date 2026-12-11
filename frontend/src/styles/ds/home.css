@@ -12,31 +12,98 @@
   min-height: 0;
   padding: var(--space-5) var(--pad);
 }
+/*
+ * The sphere measures its words again only when the block that holds them changes size. This block
+ * fills the whole area, so it changes size whenever the greeting would move (the message box grows
+ * or shrinks, the panel opens or closes, the window is resized) and the dots keep giving way to it.
+ */
+.greeting-area {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  justify-self: stretch;
+  min-height: 0;
+  min-width: 0;
+}
 .greeting {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   text-align: center;
-  animation: greetIn var(--t-greet) var(--ease-liquid) both;
+  animation: greetFade var(--t-greet) var(--ease-liquid) both;
 }
-.greeting-text {
-  margin: 0;
-  font-family: var(--display);
-  font-size: var(--text-greeting);
-  font-weight: 700;
-  letter-spacing: -0.05em;
-  line-height: 1.1;
-  text-wrap: balance;
+/* A fade, not a rise: the sphere measures the words where they stand, so they must not move. */
+@keyframes greetFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/*
+ * The library's Greeting rises 20px as it enters; the sphere measures bare words only when their
+ * box changes size, so a move would leave dots under the settled words. The block above fades both
+ * lines instead and the words stay where they stand.
+ */
+.greeting .ui-greeting {
+  animation: none;
+}
+/* As drawn: the greeting is a line of words, not a poster. The status light stands above it. */
+.greeting .ui-greeting {
+  font-size: 44px;
 }
 .greeting-sub {
   margin: 0;
-  font-family: var(--display);
-  font-size: clamp(1.3rem, 3.6vw, 2.1rem);
+  font-size: 18px;
   font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
+  line-height: 1.4;
   color: var(--fg);
+}
+.greeting .main-status {
+  min-height: 0;
+  padding: 0;
+}
+/*
+ * On a computer the greeting stands in the middle of the screen and the message box right under it. The box is
+ * placed from the middle of the page, so the greeting's own block keeps filling the page and its size never
+ * depends on the box (the sphere measures bare words again only when their block changes size).
+ */
+@media (min-width: 600px) {
+  /* As drawn, the greeting and the box are one group centred on the page: the greeting is lifted so the box under it sits in the middle. */
+  #welcome-hero {
+    padding-bottom: 216px;
+  }
+  main:has(#welcome-hero) #chat-input-area {
+    position: absolute;
+    top: calc(50% + 26px);
+    right: 0;
+    left: 0;
+    width: min(604px, calc(100% - var(--pad) * 2));
+    margin: 0 auto;
+    padding: 0;
+  }
+  /* As drawn, the offline notice above the box takes the group's full width (640), so its sentence stays on one line. */
+  main:has(#welcome-hero) #chat-input-area .offline-notice {
+    margin-inline: -18px;
+  }
+}
+/* On a phone, as drawn, the greeting block stands 17 px lower: 34 px of room above it moves the centred block by half. */
+@media (max-width: 599px) {
+  #welcome-hero {
+    padding-top: calc(var(--space-5) + 34px);
+  }
+}
+/* Send is solid blue while the box is empty (rule book 14.2); it is off only when sending cannot happen. */
+.input-container:not(.input-container--send-off) .ui-composer__send:disabled {
+  background: var(--accent);
+  color: var(--accent-fg);
+  cursor: default;
+}
+/* The notice sits above the box with room between them. */
+#chat-input-area > .ui-notice {
+  margin-bottom: var(--space-1);
 }
 
 /* ── The message box ── */
@@ -53,105 +120,40 @@
   margin: 0 auto;
   padding: 10px var(--pad) 18px;
 }
+/*
+ * Holds the message box: the anchor for the drop hint and the slash list. The box is the library's;
+ * the radius is the drop hint's (it takes its corners from this block).
+ */
 .input-container {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px var(--space-3) 10px var(--space-4);
-  border: 1px solid var(--edge);
   border-radius: var(--r-panel);
-  background: var(--glass-strong);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  box-shadow: var(--shadow);
-  transition:
-    border-color var(--t-base) var(--ease-spring),
-    box-shadow var(--t-base) var(--ease-spring);
 }
-.input-container:focus-within {
-  border-color: var(--accent);
-  box-shadow:
-    var(--shadow),
-    0 0 0 3px var(--accent-soft);
-}
-.input-container--drop {
-  border-style: solid;
+.input-container--drop .ui-composer {
   border-color: var(--accent);
   background: var(--accent-soft);
-}
-#chat-textarea {
-  display: block;
-  width: 100%;
-  max-height: 40dvh;
-  min-height: 24px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  line-height: 1.6;
-  outline: 0;
-  resize: none;
-  field-sizing: content;
-}
-#chat-textarea::placeholder {
-  color: var(--muted);
-}
-.composer-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.composer-left {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  margin-left: calc(var(--space-2) * -1);
 }
 #tools-container {
   display: flex;
 }
-.composer-tools {
-  display: flex;
-  gap: 6px;
-  min-width: 0;
-  margin-left: 6px;
+/*
+ * The chips of the tools that are on and of the files waiting sit in the box's second row, beside
+ * Attach and the Tools button. They keep their size and the row scrolls sideways when they do not
+ * all fit.
+ */
+.ui-composer__tools {
   overflow-x: auto;
   scrollbar-width: none;
 }
-.composer-tools .ui-chip {
+.composer-tools {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.ui-composer__tools > .composer-chip {
   flex: none;
 }
 .composer-file-input {
   display: none;
-}
-#send-btn-wrapper {
-  display: flex;
-  flex: none;
-}
-.send-btn {
-  width: var(--touch);
-  height: var(--touch);
-  min-height: 0;
-  padding: 0;
-}
-.send-btn:hover:not(:disabled) {
-  transform: scale(1.05);
-}
-/* While a reply is being written the same button stops it: a filled square. */
-.send-btn__stop {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px 3px 3px 1px;
-  background: currentColor;
-}
-.composer-hint {
-  align-self: center;
-  font-size: var(--text-small);
-  color: var(--muted);
 }
 .composer-drop-hint {
   position: absolute;
@@ -167,11 +169,6 @@
 }
 
 /* Files waiting to be sent: a pill each, with progress and failure. */
-.composer-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
 .composer-chip {
   display: flex;
   align-items: center;
@@ -250,31 +247,36 @@
   color: var(--ok);
 }
 
-/* Slash commands: a list that opens above the box as you type "/". */
+/* Slash commands: a solid list docked on the box as you type "/": ruled rows, the first one marked. */
 .slash-menu {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 6px;
+  padding: 0;
   overflow-y: auto;
+  border-radius: var(--r-ctl);
+  box-shadow: none;
 }
 .slash-option {
   display: flex;
   align-items: center;
   gap: 14px;
   min-height: var(--touch);
-  padding: 0 var(--space-3);
-  border-radius: var(--r-sm);
+  padding: 0 var(--space-4);
+  border-top: 1px solid var(--edge);
   cursor: pointer;
+}
+.slash-option:first-child {
+  border-top: 0;
 }
 .slash-option--active {
   background: var(--accent-soft);
+  color: var(--accent-text);
 }
 .slash-option__name {
   flex: none;
+  min-width: 96px;
   font-family: var(--mono);
   font-size: var(--text-code);
-  font-weight: 500;
 }
 .slash-option__desc {
   flex: 1;
@@ -283,6 +285,9 @@
   color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.slash-option--active .slash-option__desc {
+  color: var(--accent-text);
 }
 .slash-option__tag {
   flex: none;
@@ -293,39 +298,142 @@
   font-size: var(--text-small);
 }
 
-/* The Tools menu: a switch per tool, then the two tool windows. */
+/* The Tools menu (rule book 14.2): the switches with their pictures, a plain rule, then the windows. */
 .tools-panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
+  gap: 2px;
+  padding: var(--space-2);
+}
+.tools-panel__title {
+  display: block;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+}
+.tools-panel .ui-toggle {
+  min-height: 40px;
+  padding: 0 var(--space-2);
+}
+.tools-panel__name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.tools-panel__name svg,
+.tools-panel > .ui-button svg {
+  flex: none;
+  color: var(--muted);
 }
 .tools-panel__divider {
-  margin: var(--space-1) 0;
+  height: 1px;
+  margin: var(--space-1) var(--space-2);
+  border: 0;
+  background: var(--edge);
 }
 .tools-panel > .ui-button {
   justify-content: flex-start;
+  gap: var(--space-3);
+  min-height: 40px;
   padding: 0 var(--space-2);
+}
+@media (max-width: 599px) {
+  .tools-panel .ui-toggle,
+  .tools-panel > .ui-button {
+    min-height: var(--touch);
+  }
 }
 
 @media (max-width: 599px) {
+  /* The box keeps the page's side padding (16), as drawn. */
   #chat-input-area {
-    padding: var(--space-2) var(--space-3) max(var(--space-3), env(safe-area-inset-bottom));
+    padding: var(--space-2) var(--pad) max(var(--space-3), env(safe-area-inset-bottom));
+  }
+  /* The empty chat's box stands 15 px higher, as drawn (a home bar is under it). */
+  main:has(#welcome-hero) #chat-input-area {
+    padding-bottom: calc(max(var(--space-3), env(safe-area-inset-bottom)) + 15px);
   }
   .composer-chip__body {
     max-width: 9rem;
   }
+  /*
+   * The tools that are on sit close, so both chips fit between Attach, Tools and Send at the page's
+   * side padding: the cross is a 16-wide slot with its 48 touch area reaching past the chip.
+   */
+  .composer-tools {
+    gap: var(--space-1);
+  }
+  .composer-tools .ui-chip {
+    gap: var(--space-1);
+    padding-right: var(--space-1);
+  }
+  .composer-tools .ui-chip__remove {
+    margin: -8px -16px;
+  }
 }
 
-/* A temporary chat: a strip across the top of the page, and a dashed edge round the panel. */
+/* A temporary chat: a notice above the message box. */
 .temp-chat-banner {
-  position: relative;
-  z-index: var(--z-page);
   flex: none;
-  margin: var(--space-3) var(--pad) 0;
 }
-@media (min-width: 600px) {
-  :root main:has(> .temp-chat-banner) {
-    border: 1px dashed var(--edge-strong);
+/* On a phone Save chat is a full touch target with the box's own text size (rule book 7.1), as drawn. */
+@media (max-width: 599px) {
+  .temp-chat-banner .ui-button {
+    min-height: var(--touch);
+    font-size: 16px;
+  }
+}
+
+/* Commands and skills: the one line first, then ruled rows with the command in mono. */
+/* Its own class: the library's .help-list is a gapped list and would pull the rules apart. */
+.help-rows {
+  gap: 0;
+}
+.help-rows > .ui-row + .ui-row {
+  /* The library's .ui-row sets border: 0 after its own rule between ruled rows, so the rules are drawn here. */
+  border-top: 1px solid var(--edge);
+}
+.help-rows .ui-row {
+  min-height: 42px;
+  padding-block: 6px;
+}
+.help-rows .ui-row__title {
+  font-weight: 400;
+  white-space: normal;
+}
+.help-list__command {
+  min-width: 96px;
+  font-family: var(--mono);
+  font-size: var(--text-code);
+}
+.help-list__note {
+  margin: 0 0 var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+/*
+ * On the open screen (Home) the box, its chips and the notice are solid (rule book 3.3): the library fills
+ * them with a see-through tint that lets the dots show, so the page colour is laid under it.
+ */
+:root[data-dim='open'] #chat-input-area :is(.ui-composer, .ui-notice) {
+  background: linear-gradient(var(--pop), var(--pop)), var(--bg);
+}
+:root[data-dim='open'] #chat-input-area .ui-composer .ui-chip {
+  background:
+    linear-gradient(var(--accent-soft), var(--accent-soft)),
+    linear-gradient(var(--pop), var(--pop)), var(--bg);
+}
+
+/* The ring on the message box is for the box itself: the Tools or Attach button inside it does not light it. */
+.ui-composer:focus-within:not(:has(.ui-composer__input:focus)) {
+  border-color: var(--edge-control);
+  box-shadow: var(--shadow);
+}
+
+/* A touch leaves :hover behind where the finger was: a sheet's rows and its plain Cancel stay unfilled. */
+@media (max-width: 599px) and (hover: none) {
+  .ui-confirm-dialog .modal-footer .ui-button--ghost:hover:not(:disabled),
+  .tools-panel > .ui-button:hover:not(:disabled),
+  .tools-panel .ui-toggle:hover {
+    background: transparent;
   }
 }
