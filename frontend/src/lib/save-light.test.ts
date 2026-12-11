@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { markSaved, resetSaveLight, trackSave, useSaveLight } from './save-light';
+import { ApiError } from '../api/client';
+import { failedSave, markSaved, resetSaveLight, trackSave, useSaveLight } from './save-light';
 
 const state = () => useSaveLight.getState().state;
 
@@ -51,5 +52,25 @@ describe('the save light', () => {
     finish();
     await slow;
     expect(state()).toBe('error');
+  });
+});
+
+describe('failedSave', () => {
+  it("says what happened and what to do, with the server's reason when it gave one", () => {
+    expect(failedSave('The persona', new ApiError(400, null, 'Name is taken.'))).toBe(
+      'The persona could not be saved: Name is taken. Try again.',
+    );
+    expect(failedSave('The persona', new ApiError(409, null, 'Name is taken'), 'deleted')).toBe(
+      'The persona could not be deleted: Name is taken. Try again.',
+    );
+  });
+
+  it('uses the plain sentence for anything that is not the server answering', () => {
+    expect(failedSave('The skill', new TypeError('Failed to fetch'))).toBe(
+      'The skill could not be saved. Try again.',
+    );
+    expect(failedSave('The skill', new ApiError(500, null, '  '))).toBe(
+      'The skill could not be saved. Try again.',
+    );
   });
 });

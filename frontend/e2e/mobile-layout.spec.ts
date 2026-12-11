@@ -258,6 +258,11 @@ test('the settings page fills the screen, a pop-up rises from the bottom as a sh
     expect([b.x, b.y, b.width, b.height].map(Math.round)).toEqual([0, 0, 390, 844]);
     expect(await overflow(page)).toBe(0);
     await settings.getByRole('button', { name: 'Back' }).click();
+    if (trigger === '#system-settings-trigger') {
+      // System opened as a screen of its own: Back goes to the list, and Back again leaves Settings.
+      await expect(settings.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+      await settings.getByRole('button', { name: 'Back' }).click();
+    }
     await expect(settings).toHaveCount(0);
   }
   // A confirmation is a sheet: full width, attached to the bottom edge, rounded only at the top.
@@ -324,6 +329,12 @@ const smallTargets = (page: Page) =>
       if (el.closest('[inert], [aria-hidden="true"]')) continue;
       // The message box is pressed as a whole: the field inside it is not a target of its own.
       if (el.classList.contains('ui-composer__input')) continue;
+      // The library's search box is pressed as a whole too: its box is 48 tall, its field inside is 40.
+      if (
+        el.matches('.ui-searchbox__input') &&
+        (el.closest('.ui-searchbox')?.getBoundingClientRect().height ?? 0) >= 47.5
+      )
+        continue;
       // A link in a sentence of an answer keeps its line; a tick box's whole line is its target.
       if (
         el.closest('.message-content') &&
@@ -374,12 +385,54 @@ test('everything that can be pressed is at least 48 on every screen', async ({ p
   expect(await smallTargets(page), 'file open').toEqual([]);
   // A task line is its own target: the whole line, at least 48 tall.
   expect((await rect(page.locator('.fb-prev .task-list-item'))).height).toBeGreaterThanOrEqual(48);
-  await page.goto('/?settings=chat');
-  await settled(page.getByRole('region', { name: 'Settings' }));
-  expect(await smallTargets(page), 'settings').toEqual([]);
+  for (const part of ['list', 'chat', 'personas', 'skills', 'memory', 'agents', 'system']) {
+    await page.goto(`/?settings=${part}`);
+    await settled(page.getByRole('region', { name: 'Settings' }));
+    expect(await smallTargets(page), `settings ${part}`).toEqual([]);
+  }
   await page.goto('/logs');
   await expect(page.getByRole('radiogroup', { name: 'Which log' })).toBeVisible();
   expect(await smallTargets(page), 'logs').toEqual([]);
+});
+
+test('on a phone a persona form and the speed test are screens of their own, with Back to the part', async ({
+  page,
+}) => {
+  await page.goto('/?settings=personas');
+  const settings = page.getByRole('region', { name: 'Settings' });
+  await settled(settings);
+  await page.getByRole('button', { name: 'New persona' }).click();
+  await expect(settings.getByRole('heading', { level: 1, name: 'New persona' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New persona' })).toHaveCount(0);
+  expect(await smallTargets(page), 'persona form').toEqual([]);
+  await settings.getByRole('button', { name: 'Back' }).click();
+  await expect(settings.getByRole('heading', { level: 1, name: 'Personas' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New persona' })).toBeVisible();
+  await page.route('**/api/tools/preferences', (route) =>
+    route.fulfill({
+      json: {
+        preferences: [{ id: 'p1', content: 'Use metric units', tag: 'units', timestamp: 1 }],
+      },
+    }),
+  );
+  await page.goto('/?settings=memory');
+  await settled(settings);
+  await page
+    .getByRole('button', { name: /^Edit / })
+    .first()
+    .click();
+  await expect(settings.getByRole('heading', { level: 1, name: 'Edit memory' })).toBeVisible();
+  // The part's Danger zone does not sit under a form.
+  await expect(page.getByRole('button', { name: 'Reset memory' })).toBeHidden();
+  await settings.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('button', { name: 'Reset memory' })).toBeVisible();
+  await page.goto('/?settings=models');
+  await settled(settings);
+  await page.getByRole('button', { name: /^Speed test/ }).click();
+  await expect(settings.getByRole('heading', { level: 1, name: 'Speed test' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Run' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings.getByRole('heading', { level: 1, name: 'Models' })).toBeVisible();
 });
 
 test('Back closes the newest layer first, and only then moves between pages', async ({ page }) => {
@@ -464,13 +517,95 @@ test('a long memory wraps inside its row: the settings page never scrolls sidewa
     }),
   );
   await page.goto('/?settings=memory');
-  const row = page.locator('.crud-row', { hasText: 'Always read all' });
+  const row = page.locator('.ui-row', { hasText: 'Always read all' });
   await expect(row).toBeVisible();
   const content = page.locator('.set-content');
   expect(await content.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   const box = await rect(row);
   expect(box.right).toBeLessThanOrEqual(390);
-  // The edit and delete buttons stay on screen beside the text.
+  // The edit and remove buttons stay on screen beside the text.
   expect((await rect(row.getByRole('button').last())).right).toBeLessThanOrEqual(390);
+});
+
+test('Settings opens on a list of its parts; a part is a screen of its own, and Back and a reload land in the right place', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.locator('.mobile-topbar').click();
+  await page.locator('#settings-trigger').click();
+  const settings = page.getByRole('region', { name: 'Settings' });
+  await expect(page).toHaveURL(/\?settings=list$/);
+  // No row of tabs: a list of the nine parts, in the hand-off's order.
+  await expect(page.getByRole('navigation', { name: 'Settings sections' })).toHaveCount(0);
+  await expect(
+    settings.getByRole('list', { name: 'Settings sections' }).getByRole('button'),
+  ).toHaveText([
+    'Chat',
+    'Models',
+    'Providers',
+    'Personas',
+    'Skills',
+    'Memory',
+    'Signed-in devices',
+    'Agents',
+    'System',
+  ]);
+  await expect(settings.getByText(/Changes are kept straight away/)).toBeVisible();
+  await settings.getByRole('button', { name: 'Memory', exact: true }).click();
+  await expect(page).toHaveURL(/\?settings=memory$/);
+  await expect(settings.getByRole('heading', { level: 1, name: 'Memory' })).toBeVisible();
+  await expect(settings.getByRole('list', { name: 'Settings sections' })).toHaveCount(0);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+  // A reload stays on the part.
+  await page.reload();
+  await expect(settings.getByRole('heading', { level: 1, name: 'Memory' })).toBeVisible();
+  await settings.getByRole('button', { name: 'Back' }).click();
+  await expect(page).toHaveURL(/\?settings=list$/);
+  await expect(settings.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+});
+
+test('on a phone Escape and the browser Back go from a part to the list', async ({ page }) => {
+  await page.goto('/?settings=list');
+  const settings = page.getByRole('region', { name: 'Settings' });
+  await settings.getByRole('button', { name: 'System', exact: true }).click();
+  await expect(settings.getByRole('heading', { level: 1, name: 'System' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\?settings=list$/);
+  await settings.getByRole('button', { name: 'Skills', exact: true }).click();
+  await expect(settings.getByRole('heading', { level: 1, name: 'Skills' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\?settings=list$/);
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+});
+
+test('a changed form asks before it is lost: the top bar Back and the system Back', async ({
+  page,
+}) => {
+  await page.route('**/api/personas', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { personas: [] } })
+      : route.fallback(),
+  );
+  await page.goto('/?settings=list');
+  const settings = page.getByRole('region', { name: 'Settings' });
+  await settings.getByRole('button', { name: 'Personas', exact: true }).click();
+  await settings.getByRole('button', { name: 'New persona' }).click();
+  await settings.getByRole('textbox', { name: /Name/ }).fill('Analyst');
+  const question = page.getByRole('dialog', { name: 'Discard your changes?' });
+  // The top bar's Back asks; Cancel keeps the form and what was typed.
+  await settings.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(question).toBeVisible();
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(settings.getByRole('textbox', { name: /Name/ })).toHaveValue('Analyst');
+  // The system's Back asks too, and keeping the form leaves the next Back asking again.
+  await page.goBack();
+  await expect(question).toBeVisible();
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(settings.getByRole('textbox', { name: /Name/ })).toHaveValue('Analyst');
+  await page.goBack();
+  await expect(question).toBeVisible();
+  await question.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(page).toHaveURL(/\?settings=list$/);
 });

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readSse } from '../api/sse';
 import {
   applySpeedEvent,
-  chartGeometry,
+  chartLabels,
   emptySpeedTest,
   finishSpeedTest,
   type SpeedTestState,
@@ -124,27 +124,26 @@ describe('speed test reducer', () => {
   });
 });
 
-describe('chartGeometry', () => {
-  it('maps the extreme points to the corners of the plot', () => {
-    const g = chartGeometry(
-      [
-        { contextTokens: 1000, decodeTps: 10 },
-        { contextTokens: 5000, decodeTps: 50 },
-      ],
-      200,
-      100,
-      10,
-    );
-    expect(g.points[0]).toEqual({ x: 10, y: 90 });
-    expect(g.points[1]).toEqual({ x: 190, y: 10 });
-    expect([g.xMin, g.xMax, g.yMin, g.yMax]).toEqual([1000, 5000, 10, 50]);
+describe('chartLabels', () => {
+  const at = (...tokens: number[]) =>
+    tokens.map((contextTokens) => ({ contextTokens, decodeTps: 1 }));
+
+  it('writes the context size short, from the first point to the last', () => {
+    expect(chartLabels(at(1100, 4200))).toEqual(['1k', '4k']);
+    expect(chartLabels(at(500, 16000))).toEqual(['500', '16k']);
   });
 
-  it('centres a single point and handles no points', () => {
-    expect(chartGeometry([{ contextTokens: 5, decodeTps: 5 }], 200, 100, 10).points[0]).toEqual({
-      x: 100,
-      y: 50,
-    });
-    expect(chartGeometry([], 200, 100).points).toEqual([]);
+  it('keeps to four labels, spread along the points', () => {
+    expect(chartLabels(at(1000, 2000, 3000, 4000, 5000, 6000, 7000))).toEqual([
+      '1k',
+      '3k',
+      '5k',
+      '7k',
+    ]);
+  });
+
+  it('has none without points and one for a single point', () => {
+    expect(chartLabels([])).toEqual([]);
+    expect(chartLabels(at(2500))).toEqual(['3k']);
   });
 });

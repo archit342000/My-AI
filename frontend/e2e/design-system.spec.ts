@@ -8,6 +8,7 @@ import { bareThings, litPixels } from './bare-things';
 
 const SCREENS: ReadonlyArray<{ name: string; path: string; words?: readonly string[] }> = [
   { name: 'home', path: '/', words: ['Hello there', 'How can I help you today?', 'Ready'] },
+  { name: 'settings, list of parts', path: '/?settings=list' },
   { name: 'settings', path: '/?settings=chat' },
   { name: 'settings, models', path: '/?settings=models' },
   { name: 'settings, personas', path: '/?settings=personas' },

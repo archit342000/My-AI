@@ -12,6 +12,12 @@ import { ChatSection } from './ChatSection';
 const ADMIN = { id: 'a1', email: 'a@x', role: 'admin' } as const;
 const store = () => useSettingsStore.getState();
 
+function typeAnswer(name: string, value: string) {
+  const box = screen.getByRole('spinbutton', { name });
+  fireEvent.change(box, { target: { value } });
+  fireEvent.blur(box);
+}
+
 describe('ChatSection', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -92,9 +98,7 @@ describe('ChatSection', () => {
     renderWithProviders(<ChatSection />);
     fireEvent.click(screen.getByRole('switch', { name: /Use what it remembers about you/ }));
     expect(store().userPreferences).toBe(false);
-    fireEvent.change(screen.getByRole('slider', { name: 'Longest answer' }), {
-      target: { value: '2048' },
-    });
+    typeAnswer('Longest answer', '2048');
     expect(store().sampling.max_tokens).toBe(2048);
     fireEvent.change(screen.getByRole('slider', { name: 'Thinking budget' }), {
       target: { value: '500' },
@@ -102,31 +106,48 @@ describe('ChatSection', () => {
     expect(store().sampling.thinking_budget_tokens).toBe(500);
   });
 
-  it('temperature and top P stay with the model while their boxes are empty, and can go back', () => {
+  it('temperature and top P are sliders that stay with the model until one is moved, and can go back', () => {
     renderWithProviders(<ChatSection />);
     expect(store().sampling.temperature).toBeUndefined();
-    const temperature = screen.getByRole('spinbutton', { name: 'Temperature' });
-    expect(temperature).toHaveAttribute('placeholder', 'model default');
-    expect(temperature).toHaveValue(null);
+    expect(screen.getAllByText(/Using the model's own setting/)).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: "Use the model's own" })).toBeNull();
+    const temperature = screen.getByRole('slider', { name: 'Temperature' });
     fireEvent.change(temperature, { target: { value: '0.4' } });
     expect(store().sampling.temperature).toBe(0.4);
-    fireEvent.change(temperature, { target: { value: '9' } });
-    expect(store().sampling.temperature).toBe(2);
-    fireEvent.change(temperature, { target: { value: '' } });
+    expect(screen.getAllByText(/Using the model's own setting/)).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: "Use the model's own" }));
     expect(store().sampling.temperature).toBeUndefined();
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Top P' }), {
-      target: { value: '0.9' },
-    });
+    const topP = screen.getByRole('slider', { name: 'Top P' });
+    expect(topP).toHaveAttribute('min', '0');
+    expect(topP).toHaveAttribute('max', '1');
+    expect(temperature).toHaveAttribute('min', '0');
+    expect(temperature).toHaveAttribute('max', '2');
+    fireEvent.change(topP, { target: { value: '0.9' } });
     expect(store().sampling.top_p).toBe(0.9);
+    // Top P goes back to the model's own the same way.
+    fireEvent.click(screen.getByRole('button', { name: "Use the model's own" }));
+    expect(store().sampling.top_p).toBeUndefined();
+    expect(screen.getAllByText(/Using the model's own setting/)).toHaveLength(2);
+  });
+
+  it('the longest answer is a number box kept inside its range, and a blank box goes back', () => {
+    renderWithProviders(<ChatSection />);
+    typeAnswer('Longest answer', '999999');
+    expect(store().defaults.sampling.max_tokens).toBe(32768);
+    typeAnswer('Longest answer', '10');
+    expect(store().defaults.sampling.max_tokens).toBe(256);
+    typeAnswer('Longest answer', '');
+    expect(store().defaults.sampling.max_tokens).toBe(256);
+    expect(
+      (screen.getByRole('spinbutton', { name: 'Longest answer' }) as HTMLInputElement).value,
+    ).toBe('256');
   });
 
   it('away from a chat there is one set of values: what every new chat starts with', () => {
     renderWithProviders(<ChatSection />);
     expect(screen.getByText(/what every new chat starts with/)).toBeTruthy();
     expect(screen.queryByText('New chats start with')).toBeNull();
-    fireEvent.change(screen.getByRole('slider', { name: 'Longest answer' }), {
-      target: { value: '1024' },
-    });
+    typeAnswer('Longest answer', '1024');
     expect(store().defaults.sampling.max_tokens).toBe(1024);
   });
 
@@ -143,16 +164,12 @@ describe('ChatSection', () => {
 
     // The chat's own value changes; the starting value of new chats does not.
     const before = store().defaults.sampling.max_tokens;
-    fireEvent.change(screen.getByRole('slider', { name: 'Longest answer' }), {
-      target: { value: '512' },
-    });
+    typeAnswer('Longest answer', '512');
     expect(store().sampling.max_tokens).toBe(512);
     expect(store().defaults.sampling.max_tokens).toBe(before);
 
     // And the other way round.
-    fireEvent.change(screen.getByRole('slider', { name: 'Longest answer in new chats' }), {
-      target: { value: '2048' },
-    });
+    typeAnswer('Longest answer in new chats', '2048');
     fireEvent.change(screen.getByRole('slider', { name: 'Thinking budget in new chats' }), {
       target: { value: '300' },
     });

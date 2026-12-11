@@ -7,6 +7,15 @@ import { useUserStore } from '../state/user-store';
 // jsdom does not implement layout scrolling; stub it so unlocking modals is quiet.
 window.scrollTo = (() => undefined) as typeof window.scrollTo;
 
+// A data router builds a Request for every move, and Node's Request refuses the AbortSignal jsdom
+// provides. Tests need no abort through it, so the signal is left off.
+const NodeRequest = globalThis.Request;
+globalThis.Request = class extends NodeRequest {
+  constructor(input: RequestInfo | URL, init?: RequestInit) {
+    super(input, init ? { ...init, signal: undefined } : init);
+  }
+} as typeof Request;
+
 // jsdom lacks matchMedia and element scrolling; the composer and auto-scroller call them.
 if (!window.matchMedia) {
   window.matchMedia = ((query: string) => ({

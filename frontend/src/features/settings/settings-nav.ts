@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { PHONE_QUERY, useMediaQuery } from '@archit342000/console-react';
 import type { IconName } from '../../components/icons/icon-paths';
 
 /** The parts of the settings page, in the order they are listed. */
@@ -17,6 +18,12 @@ export const SETTINGS_SECTIONS = [
 
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]['id'];
 
+/** The address value for the list of parts (what a phone opens on). */
+export const SETTINGS_LIST = 'list';
+
+/** What the settings page can show: one of its parts, or the list of parts. */
+export type SettingsView = SettingsSectionId | typeof SETTINGS_LIST;
+
 /** The name of the address-bar value that says the settings page is open, and at which part. */
 export const SETTINGS_PARAM = 'settings';
 
@@ -27,8 +34,15 @@ export function sectionFromSearch(search: string): SettingsSectionId | null {
   return SETTINGS_SECTIONS.find((s) => s.id === value)?.id ?? 'chat';
 }
 
-/** The same address with the settings page open at a part (or closed, for null). */
-export function searchWithSection(search: string, section: SettingsSectionId | null): string {
+/** The view a search string asks for: the list of parts, a part, or null when the page is not open. */
+export function viewFromSearch(search: string): SettingsView | null {
+  const value = new URLSearchParams(search).get(SETTINGS_PARAM);
+  if (value === null) return null;
+  return value === SETTINGS_LIST ? SETTINGS_LIST : sectionFromSearch(search);
+}
+
+/** The same address with the settings page open at a part or the list (or closed, for null). */
+export function searchWithSection(search: string, section: SettingsView | null): string {
   const params = new URLSearchParams(search);
   if (section === null) params.delete(SETTINGS_PARAM);
   else params.set(SETTINGS_PARAM, section);
@@ -40,18 +54,21 @@ export function searchWithSection(search: string, section: SettingsSectionId | n
  * Opens the settings page over the page that is on screen. That page stays as it is underneath (a
  * chat keeps its own settings and an answer keeps arriving), and Back returns to it.
  */
-export function useOpenSettings(): (section: SettingsSectionId) => void {
+export function useOpenSettings(): (section: SettingsView) => void {
   const navigate = useNavigate();
   const location = useLocation();
+  const phone = useMediaQuery(PHONE_QUERY);
   return useCallback(
     (section) => {
       const open = sectionFromSearch(location.search) !== null;
+      // Only a phone has a list of parts to open on; a computer shows Chat at the top.
+      const view = section === SETTINGS_LIST && !phone ? 'chat' : section;
       navigate(
-        { pathname: location.pathname, search: searchWithSection(location.search, section) },
+        { pathname: location.pathname, search: searchWithSection(location.search, view) },
         // Opening adds a step to go back over; moving between parts does not.
         { replace: open, state: { ...(location.state as object | null), settingsOpened: true } },
       );
     },
-    [navigate, location],
+    [navigate, location, phone],
   );
 }

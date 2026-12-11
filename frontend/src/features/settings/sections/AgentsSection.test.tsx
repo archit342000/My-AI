@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { ApiError } from '../../../api/client';
 import { settingsApi } from '../../../api/settings';
 import { useToastStore } from '@archit342000/console-react';
 import { resetSaveLight, useSaveLight } from '../../../lib/save-light';
@@ -87,8 +88,7 @@ describe('AgentsSection', () => {
       .mockResolvedValue(new Response(null) as never);
     renderWithProviders(<AgentsSection />);
     await tokens();
-    fireEvent.click(screen.getByRole('combobox', { name: /thinking profile$/ }));
-    fireEvent.click(screen.getByRole('option', { name: /Precision/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Precision' }));
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith(
         'research',
@@ -116,14 +116,18 @@ describe('AgentsSection', () => {
   });
 
   it('a save that fails puts the value back and says why', async () => {
-    vi.spyOn(settingsApi, 'patchAgent').mockRejectedValue(new Error('not allowed'));
+    vi.spyOn(settingsApi, 'patchAgent').mockRejectedValue(new ApiError(403, null, 'not allowed'));
     renderWithProviders(<AgentsSection />);
     const field = await tokens();
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: '8192' } });
     fireEvent.blur(field);
     await waitFor(() =>
-      expect(useToastStore.getState().toasts.some((t) => t.message === 'not allowed')).toBe(true),
+      expect(
+        useToastStore
+          .getState()
+          .toasts.some((t) => t.message.endsWith('could not be saved: not allowed. Try again.')),
+      ).toBe(true),
     );
     await waitFor(async () => expect((await tokens()).value).toBe('4096'));
     expect(useSaveLight.getState().state).toBe('error');

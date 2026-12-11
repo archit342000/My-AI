@@ -152,13 +152,13 @@ test('an admin saves a GitHub token (status only) and chooses allowed git comman
   });
   await page.goto('/');
   await openSystemSettings(page);
-  await expect(page.getByText(/^None set\./)).toBeVisible();
+  await expect(page.getByText('Kept on the server. Shown once, then hidden.')).toBeVisible();
   const field = page.getByLabel('GitHub token');
   await field.fill('ghp_secret_value');
   await page.getByRole('button', { name: 'Save token' }).click();
   await expect(page.getByText('Token saved')).toBeVisible();
   await expect(field).toHaveValue('');
-  await expect(page.getByText(/^One is set\./)).toBeVisible();
+  await expect(field).toHaveAttribute('placeholder', '••••••••');
   // the token is sent once and never shown again
   expect(posts.filter((p) => 'github_pat' in p)).toHaveLength(1);
   await expect(page.locator('body')).not.toContainText('ghp_secret_value');
@@ -177,7 +177,7 @@ test('a thinking profile set in Settings away from a chat is what the next new c
   await page.goto('/');
   await openSystemSettings(page);
   await page
-    .getByRole('radiogroup', { name: 'Thinking profile' })
+    .getByRole('radiogroup', { name: 'Thinking profile', exact: true })
     .getByRole('radio', { name: 'None' })
     .click();
   await page.keyboard.press('Escape');
@@ -203,7 +203,7 @@ test('the memory list can be searched, filtered by tag and sorted', async ({ pag
   );
   await page.goto('/');
   await openSystemSettings(page);
-  const titles = page.locator('#settings-memory .crud-title__name');
+  const titles = page.locator('#settings-memory .crud-clamp');
   await expect(titles).toHaveText([
     'The project is called Atlas',
     'Use metric units',

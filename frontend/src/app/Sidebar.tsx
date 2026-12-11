@@ -9,6 +9,7 @@ import {
   Drawer,
   IconButton,
   PHONE_QUERY,
+  Mark,
   PromptDialog,
   showToast,
   Tooltip,
@@ -21,25 +22,6 @@ import { readSidebarCollapsed, useUiStore } from '../state/ui-store';
 import { SidebarChats } from '../features/sidebar/RecentChats';
 import { useOpenSettings } from '../features/settings/settings-nav';
 import { useIsAdmin } from '../state/user-store';
-
-/** The app's mark: two dotted rings, the dot sphere in small. Pressing it sends a ripple through the sphere. */
-function AppMark() {
-  return (
-    <svg
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="9" strokeWidth="2.2" strokeDasharray="0.1 4.6" />
-      <circle cx="12" cy="12" r="4.6" strokeWidth="2" strokeDasharray="0.1 4.8" />
-      <circle cx="12" cy="12" r="0.6" strokeWidth="2" />
-    </svg>
-  );
-}
 
 /**
  * The navigation panel (rule book 5.3): the app mark, the three start actions, workspaces and
@@ -121,7 +103,7 @@ export function Sidebar() {
           aria-label="My AI"
           onClick={() => rippleSphere()}
         >
-          <AppMark />
+          <Mark app="myai" size={26} />
           <span className="sidebar-text">My AI</span>
         </button>
         {phone ? null : (
@@ -234,7 +216,33 @@ export function Sidebar() {
         onCancel={() => setCreating(false)}
         onSubmit={(v) => void createWorkspace(v)}
       />
-    </>
+
+      <div className="sidebar-footer">
+        <FootItem
+          id="settings-trigger"
+          icon="sliders"
+          label="Settings"
+          collapsed={collapsed}
+          onClick={() => openSettings('list')}
+        />
+        <FootItem
+          id="system-settings-trigger"
+          icon="chip"
+          label="System"
+          collapsed={collapsed}
+          onClick={() => openSettings('system')}
+        />
+        {isAdmin ? <FootItem icon="list" label="Logs" collapsed={collapsed} to="/logs" /> : null}
+        {user && !collapsed ? (
+          <div
+            className="sidebar-user sidebar-text"
+            title={`Signed in as ${user.email} (${user.role})`}
+          >
+            {user.email}
+          </div>
+        ) : null}
+      </div>
+    </aside>
   );
 }
 

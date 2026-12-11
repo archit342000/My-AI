@@ -21,7 +21,6 @@
   .log-row__head,
   .code-run__head,
   .fb-row__main,
-  .set-nav__item,
   .mermaid-ctrl-btn,
   .logs-level,
   .nav-item,
@@ -74,8 +73,7 @@
 
   /* ── A lone button at the foot of a form runs the full width ── */
 
-  .crud > .ui-button,
-  .set-token > .ui-button {
+  .crud > .ui-button {
     width: 100%;
   }
 }
