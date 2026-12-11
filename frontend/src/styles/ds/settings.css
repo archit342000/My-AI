@@ -146,8 +146,20 @@
 .set-section__title + .set-sub {
   margin-top: 10px;
 }
-.set-sub__danger {
-  color: var(--bad);
+/* Boxed rows run together, as drawn: no hairline between them. */
+.set-group > * + *,
+.crud-rows > * + *,
+.crud-modes > * + * {
+  border-top: 0;
+}
+/* The bin of a memory row is drawn at 16, not the small button's 12. */
+.crud-rows .ui-icon-button--sm svg {
+  width: 16px;
+  height: 16px;
+}
+/* The words of New that a phone can do without; they stay for assistive tech. */
+.crud-new__noun {
+  display: inline;
 }
 .set-help,
 .set-about {
@@ -564,6 +576,36 @@
   }
   .crud-toolbar > .ui-select {
     flex: 1 1 8rem;
+  }
+  /* A list with filters: the search box and a short New on one line, the two filters, hugging their text, under it. */
+  .crud-head:has(> .crud-toolbar > .ui-select) {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    gap: var(--space-2);
+  }
+  .crud-head:has(> .crud-toolbar > .ui-select) > .crud-toolbar {
+    display: contents;
+  }
+  .crud-head:has(> .crud-toolbar > .ui-select) .ui-searchbox {
+    grid-column: 1 / 4;
+    grid-row: 1;
+  }
+  .crud-head:has(> .crud-toolbar > .ui-select) > .crud-new {
+    grid-column: 4;
+    grid-row: 1;
+    margin-left: 0;
+  }
+  .crud-head:has(> .crud-toolbar > .ui-select) .ui-select {
+    grid-row: 2;
+    min-width: 0;
+  }
+  .crud-head:has(> .crud-toolbar > .ui-select) .crud-new__noun {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .set-row--wide {
     flex-direction: column;

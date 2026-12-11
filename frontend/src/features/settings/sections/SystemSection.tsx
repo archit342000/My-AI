@@ -274,7 +274,7 @@ export function SystemSection() {
         </>
       ) : null}
 
-      <SubHead danger>Danger zone</SubHead>
+      <SubHead>Danger zone</SubHead>
       <SettingsGroup label="Danger zone">
         <ActionRow
           title="Delete all chats"

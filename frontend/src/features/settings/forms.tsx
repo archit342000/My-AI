@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { Rows, TickRule, Toggle, type ToggleProps } from '@archit342000/console-react';
+import { Rows, Toggle, type ToggleProps } from '@archit342000/console-react';
 
 /** One of the parts of the settings page. `id` is what the section list scrolls to. */
 export function SettingsSection({
@@ -33,12 +33,11 @@ export function SettingsSection({
   );
 }
 
-/** A small heading inside a section: a typewriter label and the tick rule. */
-export function SubHead({ children, danger = false }: { children: ReactNode; danger?: boolean }) {
+/** A small heading inside a section: a typewriter label, grey, with no rule after it (as drawn). */
+export function SubHead({ children }: { children: ReactNode }) {
   return (
-    <div className="block-head set-sub">
-      <h3 className={danger ? 'sec set-sub__danger' : 'sec'}>{children}</h3>
-      <TickRule />
+    <div className="set-sub">
+      <h3 className="sec">{children}</h3>
     </div>
   );
 }
