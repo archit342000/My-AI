@@ -300,6 +300,13 @@ test('the settings page fills the screen, a pop-up rises from the bottom as a sh
   expect(await overflow(page)).toBe(0);
 });
 
+test('the models search box is a full touch target', async ({ page }) => {
+  await page.goto('/?settings=models');
+  const input = page.getByPlaceholder('Search models or providers');
+  await expect(input).toBeVisible();
+  expect((await settled(input)).height).toBeGreaterThanOrEqual(48);
+});
+
 test('a long model name stays inside its row, and the edit box fits in one row of buttons', async ({
   page,
 }) => {
