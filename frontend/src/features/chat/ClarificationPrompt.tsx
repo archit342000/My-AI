@@ -3,7 +3,7 @@ import { clarificationApi } from '../../api/tools';
 import { Markdown } from '../../components/markdown/Markdown';
 import {
   Button,
-  Modal,
+  ConfirmDialog,
   RadioCards,
   showToast,
   StatusLight,
@@ -96,32 +96,19 @@ export function ClarificationPrompt({
           Confirm response
         </Button>
       </div>
-      {/* The library's ConfirmDialog words its way out "Cancel" and draws it outlined; as drawn it is "Keep waiting", plain. */}
-      <Modal
+      <ConfirmDialog
         open={confirmingCancel}
-        onClose={() => setConfirmingCancel(false)}
         title="Stop this reply?"
-        maxWidth={420}
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setConfirmingCancel(false)}>
-              Keep waiting
-            </Button>
-            <Button
-              variant="danger"
-              className="clarify__stop"
-              onClick={() => {
-                setConfirmingCancel(false);
-                void stopTurn();
-              }}
-            >
-              Stop reply
-            </Button>
-          </>
-        }
-      >
-        <div>The assistant is waiting for your answer. Cancelling stops the reply.</div>
-      </Modal>
+        message="The assistant is waiting for your answer. Cancelling stops the reply."
+        confirmLabel="Stop reply"
+        cancelLabel="Keep waiting"
+        danger
+        onCancel={() => setConfirmingCancel(false)}
+        onConfirm={() => {
+          setConfirmingCancel(false);
+          void stopTurn();
+        }}
+      />
     </section>
   );
 }

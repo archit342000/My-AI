@@ -69,6 +69,9 @@ export function ThoughtFullView({
       title="Thought process"
       maxWidth={600}
       variant={phone ? 'window' : 'popup'}
+      hideClose={!phone}
+      rule="solid"
+      topBar={phone}
       footer={
         phone ? undefined : (
           <Button variant="ghost" onClick={onClose}>
@@ -78,7 +81,7 @@ export function ThoughtFullView({
       }
     >
       <div className="thought-full-view">
-        <Steps steps={keyed} />
+        <Steps steps={keyed} working={active} />
         {note ? <p className="thought-full-view__note">{note}</p> : null}
       </div>
     </Modal>

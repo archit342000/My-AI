@@ -544,49 +544,6 @@
   overflow: hidden;
 }
 
-/* The interrupted-chat notice: the sentence, then Dismiss and Resume; on a phone they drop under it, as drawn. */
-.resume-notice {
-  min-width: 0;
-}
-.resume-notice__body {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-.resume-notice__text {
-  flex: 1 1 16rem;
-  min-width: 0;
-}
-.resume-notice__actions {
-  display: flex;
-  flex: none;
-  gap: var(--space-2);
-}
-
-/* The thought process is a full-screen layer on a phone: its cross stands at the left, before the title, as drawn. */
-@media (max-width: 599px) {
-  .ui-modal--window:has(.thought-full-view) .ui-modal__header-row > .ui-icon-button {
-    order: -1;
-  }
-  /* The rule under its title is a plain line, as drawn (the dotted one is the computer's). */
-  .ui-modal--window:has(.thought-full-view) .modal-header::after {
-    height: 1px;
-    background: var(--edge);
-  }
-}
-
-/* Stop this reply? on a phone: the two ways out stand one over the other, Stop reply first, as drawn. */
-@media (max-width: 599px) {
-  .modal-footer:has(.clarify__stop) {
-    flex-direction: column-reverse;
-    align-items: stretch;
-  }
-  .modal-footer:has(.clarify__stop) > * {
-    flex: none;
-  }
-}
-
 /* ── The chat while it loads: flat rounded bars, and what was asked as a bubble holding one bar (as drawn) ── */
 
 .chat-loading {

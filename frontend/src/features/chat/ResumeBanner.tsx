@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { chatsApi, queryKeys } from '../../api/chats';
-import { Button, Notice, showToast } from '@archit342000/console-react';
+import { Notice, showToast } from '@archit342000/console-react';
 import { resumeTurn } from './send-turn';
 
 /** Offered under a chat whose last turn was interrupted: continue it, or dismiss for good. */
@@ -23,27 +23,17 @@ export function ResumeBanner({ chatId }: { chatId: string }) {
     }
   }
 
-  // The notice's own action is the outlined button and its dismiss a cross; as drawn, Dismiss is a plain
-  // word beside Resume (under the sentence on a phone), so both sit inside its text.
+  // As drawn: Resume is the notice's action and Dismiss a plain word beside it (under the sentence on a phone).
   return (
-    <Notice tone="warn" className="resume-notice">
-      <div className="resume-notice__body">
-        <span className="resume-notice__text">
-          This conversation was interrupted. Resume where it left off?
-        </span>
-        <span className="resume-notice__actions">
-          <Button variant="ghost" size="sm" onClick={() => void dismiss()}>
-            Dismiss
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void resumeTurn(queryClient, chatId)}
-          >
-            Resume
-          </Button>
-        </span>
-      </div>
+    <Notice
+      tone="warn"
+      actionLabel="Resume"
+      onAction={() => void resumeTurn(queryClient, chatId)}
+      dismissAs="text"
+      dismissLabel="Dismiss"
+      onDismiss={() => void dismiss()}
+    >
+      This conversation was interrupted. Resume where it left off?
     </Notice>
   );
 }

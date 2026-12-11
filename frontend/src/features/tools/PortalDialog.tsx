@@ -1,6 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { portalApi } from '../../api/filesystem';
-import { Button, StatusLight, Window, WorkingDots } from '@archit342000/console-react';
+import {
+  Button,
+  PHONE_QUERY,
+  StatusLight,
+  useMediaQuery,
+  Window,
+  WorkingDots,
+} from '@archit342000/console-react';
 import { Icon } from '../../components/icons/Icon';
 
 /**
@@ -24,16 +31,22 @@ export function PortalDialog({ open, onClose }: { open: boolean; onClose: () => 
   ) : (
     <StatusLight label="Live" tone="ok" />
   );
+  const phone = useMediaQuery(PHONE_QUERY);
   return (
     <Window
       open={open}
       onClose={onClose}
       title="Browser window"
       maxWidth={680}
+      hideClose={!phone}
+      rule="solid"
+      topBar={phone}
       footer={
-        <Button variant="ghost" onClick={onClose}>
-          Close
-        </Button>
+        phone ? undefined : (
+          <Button variant="ghost" onClick={onClose}>
+            Close
+          </Button>
+        )
       }
     >
       <div className="tool-window">

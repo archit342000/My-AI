@@ -1,7 +1,15 @@
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { useMatch } from 'react-router';
 import { codeExecApi } from '../../api/filesystem';
-import { Button, EmptyState, Notice, Skeleton, Window } from '@archit342000/console-react';
+import {
+  Button,
+  EmptyState,
+  Notice,
+  PHONE_QUERY,
+  Skeleton,
+  useMediaQuery,
+  Window,
+} from '@archit342000/console-react';
 import { RunCard } from './RunCard';
 
 /** The code runs of the chat that is open, newest first: each folds open to its code and output. */
@@ -14,16 +22,22 @@ export function CodeHistoryDialog({ open, onClose }: { open: boolean; onClose: (
     queryFn: open && id !== null ? () => codeExecApi.history(id) : skipToken,
   });
   const runs = history.data ?? [];
+  const phone = useMediaQuery(PHONE_QUERY);
   return (
     <Window
       open={open}
       onClose={onClose}
       title="Code run history"
       maxWidth={560}
+      hideClose={!phone}
+      rule="solid"
+      topBar={phone}
       footer={
-        <Button variant="ghost" onClick={onClose}>
-          Close
-        </Button>
+        phone ? undefined : (
+          <Button variant="ghost" onClick={onClose}>
+            Close
+          </Button>
+        )
       }
     >
       <div className="tool-window">

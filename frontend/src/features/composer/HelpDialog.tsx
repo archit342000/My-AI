@@ -19,6 +19,8 @@ export function HelpDialog({
       open={open}
       onClose={onClose}
       title="Commands and skills"
+      hideClose
+      grip
       maxWidth={520}
       footer={
         <Button variant="ghost" onClick={onClose}>
