@@ -220,6 +220,11 @@ td.logs-body > * + * {
   .logs-filter {
     order: 3;
     flex: 1 0 100%;
+    min-height: var(--touch);
+  }
+  /* Rule book 7.1: nothing pressable under 48 on a phone; the field fills the box. */
+  .logs-filter .ui-searchbox__input {
+    min-height: var(--touch);
   }
   .logs-limit {
     display: none;
