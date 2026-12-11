@@ -122,6 +122,10 @@ test('the whole resize handle can be grabbed, and keyboard focus shows its bar',
   await page.goto('/chat/fa1');
   await page.getByRole('button', { name: 'Files', exact: true }).click();
   const handle = page.getByRole('separator', { name: 'Drag to resize the files panel' });
+  // The panel opens with a short scale-in: measure the handle once it has settled, not mid-way.
+  await page
+    .getByRole('complementary', { name: 'Files' })
+    .evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   const box = await handle.boundingBox();
   if (!box) throw new Error('no handle');
   // Every pixel of its 12 across is the handle, not just the part inside the panel.
