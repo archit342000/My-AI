@@ -11,6 +11,7 @@ import {
   showToast,
   SkeletonLines,
   Tag,
+  useToastStore,
 } from '@archit342000/console-react';
 import { Icon } from '../../../components/icons/Icon';
 import { whenLabel } from '../../../lib/format-time';
@@ -48,7 +49,10 @@ export function DevicesSection() {
   async function signOut(device: SignedInDevice) {
     try {
       await revoke.mutateAsync(device.id);
-      showToast('Device signed out', 'success');
+      // Drawn without a close cross: it is a brief message that leaves by itself.
+      useToastStore
+        .getState()
+        .show('Device signed out', 'success', undefined, { dismissible: false });
     } catch (err) {
       // The row comes back as it was, so its Sign out button gets the focus.
       focusAfterKeep.current = device.id;
@@ -63,7 +67,10 @@ export function DevicesSection() {
   }
 
   return (
-    <SettingsSection id="devices" title="Signed-in devices" lead={emptyList ? undefined : LEAD}
+    <SettingsSection
+      id="devices"
+      title="Signed-in devices"
+      lead={emptyList ? undefined : LEAD}
       keepLead
     >
       <div className={emptyList ? 'dev dev--empty' : 'dev'}>
