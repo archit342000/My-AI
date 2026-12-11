@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { Rows, TickRule, Toggle, type ToggleProps } from '@archit342000/console-react';
+import { Rows, Toggle, type ToggleProps } from '@archit342000/console-react';
 
 /** One of the parts of the settings page. `id` is what the section list scrolls to. */
 export function SettingsSection({
@@ -27,32 +27,31 @@ export function SettingsSection({
       <h2 id={`settings-${id}-title`} className="set-section__title">
         {title}
       </h2>
-      {lead ? <p className={leadOnPhone ? 'ui-hint set-lead set-lead--keep' : 'ui-hint set-lead'}>{lead}</p> : null}
+      {lead ? (
+        <p className={leadOnPhone ? 'ui-hint set-lead set-lead--keep' : 'ui-hint set-lead'}>
+          {lead}
+        </p>
+      ) : null}
       {children}
     </section>
   );
 }
 
 /**
- * A small heading inside a section: a typewriter label and the tick rule. `end` is a figure or a note at the
- * right of the same line (then the rule is left out unless asked for); `rule={false}` leaves the rule out.
+ * A small heading inside a section: a typewriter label, grey, with no rule after it (as drawn). `end` is a
+ * figure or a note at the right of the same line. `rule` is accepted for older callers and ignored.
  */
 export function SubHead({
   children,
-  danger = false,
   end,
-  rule = true,
 }: {
   children: ReactNode;
-  danger?: boolean;
   end?: ReactNode;
   rule?: boolean;
 }) {
-  const ruled = rule && end === undefined;
   return (
-    <div className={ruled ? 'block-head set-sub' : 'block-head set-sub set-sub--plain'}>
-      <h3 className={danger ? 'sec set-sub__danger' : 'sec'}>{children}</h3>
-      {ruled ? <TickRule /> : null}
+    <div className={end === undefined ? 'set-sub' : 'set-sub set-sub--plain'}>
+      <h3 className="sec">{children}</h3>
       {end === undefined ? null : <span className="set-sub__end">{end}</span>}
     </div>
   );
