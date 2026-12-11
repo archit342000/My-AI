@@ -105,7 +105,7 @@ export function LogsPage() {
   return isAdmin ? (
     <LogsContent />
   ) : (
-    <DeadEnd drawing="gone" title="Not available" actions={<HomeLink />}>
+    <DeadEnd quiet drawing="gone" title="Not available" actions={<HomeLink />}>
       The logs are only available to the administrator.
     </DeadEnd>
   );
@@ -211,6 +211,9 @@ function LogsContent() {
         />
         <SearchBox
           label="Filter entries"
+          flat
+          line
+          icon="filter"
           placeholder="Filter entries"
           value={filter}
           onChange={setFilter}

@@ -99,7 +99,7 @@ export function RootLayout() {
       {sessionExpired ? (
         // Nothing in the navigation can be used any more, so only the way on is shown.
         <div id="app-root" className="session-ended">
-          <DeadEnd drawing="offline" title="Your session has expired." actions={reloadButton}>
+          <DeadEnd quiet drawing="offline" title="Your session has expired." actions={reloadButton}>
             Reload to sign in again. Nothing you typed has been sent.
           </DeadEnd>
         </div>

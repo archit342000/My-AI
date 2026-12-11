@@ -15,6 +15,8 @@ import {
   Rows,
   showToast,
   Tag,
+  useMediaQuery,
+  PHONE_QUERY,
   Window,
 } from '@archit342000/console-react';
 import { diffRows, diffSummary } from '../../lib/diff-lines';
@@ -168,13 +170,16 @@ export function VersionsDialog({
     return when ? `Saved ${when}` : 'Saved';
   };
   const comparing = shown?.kind === 'diff' && shown.version === picked;
-  const phone = window.matchMedia('(max-width: 599px)').matches;
+  const phone = useMediaQuery(PHONE_QUERY);
 
   return (
     <Window
       open={open}
       onClose={onClose}
       title="Version history"
+      rule="solid"
+      hideClose={phone}
+      topBar
       // On a phone this is a screen of its own: Back goes to the list, and from the list it closes.
       onBack={screen === 'view' ? () => setScreen('list') : phone ? onClose : undefined}
       footer={

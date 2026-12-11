@@ -325,6 +325,10 @@ export function WorkspacePage() {
         onClose={() => void closeFiles()}
         title={workspace.name}
         maxWidth={960}
+        rule="solid"
+        hideClose={phone}
+        topBar
+        onBack={phone ? () => void closeFiles() : undefined}
       >
         <div className="ws-files">
           <ArtifactPanel

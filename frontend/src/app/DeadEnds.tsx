@@ -17,7 +17,7 @@ export function HomeLink({ primary = true }: { primary?: boolean }) {
 /** An address that leads nowhere. */
 export function NotFoundPage() {
   return (
-    <DeadEnd drawing="gone" title="This page does not exist." actions={<HomeLink />}>
+    <DeadEnd quiet drawing="gone" title="This page does not exist." actions={<HomeLink />}>
       The link may be old, or the address has a typing mistake.
     </DeadEnd>
   );
@@ -26,7 +26,7 @@ export function NotFoundPage() {
 /** A chat or a workspace that was deleted, or never existed. */
 export function GonePage({ what }: { what: 'chat' | 'workspace' }) {
   return (
-    <DeadEnd drawing="gone" title={`This ${what} no longer exists.`} actions={<HomeLink />}>
+    <DeadEnd quiet drawing="gone" title={`This ${what} no longer exists.`} actions={<HomeLink />}>
       It may have been deleted, or the link is old.
     </DeadEnd>
   );

@@ -33,19 +33,6 @@
   flex: 1;
   min-width: 160px;
 }
-/* The library's search box is the tall message box; here it is one control line, as drawn: 40 px. */
-.logs-filter {
-  min-height: 40px;
-  padding: 0 var(--space-3);
-  border-radius: var(--r-ctl);
-  box-shadow: none;
-}
-.logs-filter:focus-within {
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-.logs-filter .ui-searchbox__input {
-  padding-block: 0;
-}
 .logs-limit {
   flex: none;
   width: 8.5rem;

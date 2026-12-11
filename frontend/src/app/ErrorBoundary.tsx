@@ -18,6 +18,7 @@ export function BrokeScreen({ error, onRetry }: { error: unknown; onRetry?: () =
     <>
       <Sphere />
       <DeadEnd
+        quiet
         drawing="broke"
         title="Something broke on our side."
         details={details}
