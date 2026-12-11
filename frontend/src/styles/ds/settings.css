@@ -916,8 +916,8 @@
  * The library puts the box's aria-label on its pop-up (a menu on a computer, a sheet on a phone), which is
  * the only handle there is. The list is wide enough to read, is not cut at 320px (the pop-up still keeps to the
  * screen and scrolls past it), and its rows run edge to edge so the chosen one is a full-width tint. The pop-up
- * is solid, laid over the page (rule 3.3), and the sheet carries the box's name as its title. Library open
- * items: the tick on the chosen option, a title for the sheet, a solid sheet in frosted mode.
+ * is solid, laid over the page (rule 3.3): the library's --pop is 97% opaque, so the solid backing stays. The sheet's
+ * title and the tick on the chosen option come from the library (Select sheetTitle).
  */
 
 .ui-popover[role='listbox'][aria-label='Model'],
@@ -951,20 +951,6 @@
 .ui-sheet[aria-label='Model'] .ui-select__option-text {
   padding-block: 3px;
 }
-.ui-sheet[role='listbox'][aria-label='Model']::before {
-  content: attr(aria-label);
-  order: 1;
-  padding: 0 var(--space-4) var(--space-1);
-  font-family: var(--display);
-  font-size: var(--text-popup);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-.ui-sheet[aria-label='Model'] > .ui-select__list {
-  order: 2;
-  padding-bottom: var(--space-4);
-}
-
 /* ── Devices: the list of signed-in phones ── */
 
 .dev {

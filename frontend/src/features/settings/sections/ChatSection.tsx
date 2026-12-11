@@ -107,6 +107,7 @@ export function ChatSection() {
             <Select
               id={id}
               aria-label="Model"
+              sheetTitle="Model"
               placeholder="Choose a model"
               value={model ?? ''}
               options={modelSelectOptions(models.data ?? [])}

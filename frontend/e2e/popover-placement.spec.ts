@@ -67,8 +67,7 @@ test('on a phone the model list is a sheet titled Model, inside the screen', asy
   const sheet = page.locator('.ui-sheet[aria-label="Model"]');
   await expect(sheet).toBeVisible();
   await expect(page.locator('.ui-select__search')).toHaveCount(0);
-  const title = await sheet.evaluate((el) => getComputedStyle(el, '::before').content);
-  expect(title).toBe('"Model"');
+  await expect(sheet.locator('.ui-select__sheet-title')).toHaveText('Model');
   const b = await box(sheet);
   expect(b.x).toBeGreaterThanOrEqual(0);
   expect(b.right).toBeLessThanOrEqual(390);
