@@ -198,6 +198,14 @@ class TestGetListedChats:
         row = next(r for r in temp_db.get_listed_chats("u1") if r["id"] == "listed_ws_chat")
         assert row["workspace_name"] == "Listed WS"
 
+    def test_message_count_counts_the_live_user_and_assistant_messages(self, temp_db):
+        temp_db.ensure_chat_exists("listed_count", "u1")
+        temp_db.add_message("listed_count", role="user", content="hi")
+        temp_db.add_message("listed_count", role="assistant", content="hello")
+        temp_db.add_message("listed_count", role="tool", content="{}")
+        row = next(r for r in temp_db.get_listed_chats("u1") if r["id"] == "listed_count")
+        assert row["message_count"] == 2
+
     def test_chat_leaves_the_list_when_its_last_content_is_removed_and_returns_with_new_content(self, temp_db):
         db_path = temp_db._test_db_path
         temp_db.ensure_chat_exists("listed_toggle", "u1")

@@ -195,7 +195,8 @@ async def create_fs_file(
             file_system_id=file_system_id, chat_id=target_chat_id, workspace_id=target_workspace_id, title=title,
             filename=lookup_path, content=content, author=author,
             comment=version_comment, folder="", file_system_type=file_system_type,
-            tags=tags, language=language
+            tags=tags, language=language,
+            source_chat_id=chat_id if target_workspace_id else None
         )
         if target_chat_id:
             db.update_chat_file_system_mode(target_chat_id, True)

@@ -38,6 +38,21 @@ describe('LogsPage by role', () => {
   });
 });
 
+describe('LogsPage Refresh', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is a page action in the header, not a control of the filter row, and loads again when pressed', async () => {
+    signInAs(ADMIN);
+    const stream = vi.spyOn(logsApi, 'stream').mockResolvedValue([]);
+    renderWithProviders(<LogsPage />);
+    const refresh = await screen.findByRole('button', { name: 'Refresh' });
+    expect(refresh.closest('.logs-tools')).toBeNull();
+    await vi.waitFor(() => expect(stream).toHaveBeenCalledTimes(1));
+    fireEvent.click(refresh);
+    await vi.waitFor(() => expect(stream).toHaveBeenCalledTimes(2));
+  });
+});
+
 describe('LogsPage expanded rows', () => {
   afterEach(() => vi.restoreAllMocks());
 

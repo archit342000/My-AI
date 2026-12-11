@@ -17,13 +17,14 @@ import {
 } from '@archit342000/console-react';
 import { useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { artifactsKey, fetchArtifactList } from '../../api/filesystem';
+import { artifactsKey, fetchArtifactList, type Artifact } from '../../api/filesystem';
 import { GonePage } from '../../app/DeadEnds';
 import { PageActions, PageTitle } from '../../app/PageTitle';
 import { apiRequest } from '../../api/client';
 import { chatsApi, queryKeys } from '../../api/chats';
 import { Icon } from '../../components/icons/Icon';
 import { fullDateTime, whenLabel } from '../../lib/format-time';
+import { fileSize } from '../../lib/format-size';
 import { languageLabel } from '../../lib/labels';
 import { workspaceEmoji, workspaceIconName } from '../../lib/workspace-icon';
 import { useUiStore } from '../../state/ui-store';
@@ -32,6 +33,14 @@ import { ArtifactPanel } from '../artifacts/ArtifactPanel';
 import type { FileBrowserHandle } from '../artifacts/FileBrowser';
 import { IconPickerDialog } from '../sidebar/IconPickerDialog';
 import { useChatList, useWorkspaceList } from '../chat/useChatQueries';
+
+/** A file row's second line: where it came from and how big it is, as far as the server knows either. */
+function fileSub(a: Artifact, chatTitles: Map<string, string>): string {
+  const from = a.source_chat_id ? chatTitles.get(a.source_chat_id) : undefined;
+  const size = a.file_size === undefined ? '' : fileSize(a.file_size);
+  const line = [from ? `From \u201c${from}\u201d` : '', size].filter(Boolean).join(' \u00b7 ');
+  return line || (a.language ? languageLabel(a.language) : 'File');
+}
 
 /**
  * Workspace page: its icon and name, its chats as rows, and the files the workspace shares
@@ -47,6 +56,7 @@ export function WorkspacePage() {
     queryFn: () => fetchArtifactList({ workspaceId }),
   });
   const workspace = workspaces.data?.find((w) => w.id === workspaceId);
+  const chatTitles = new Map((chats.data ?? []).map((c) => [c.id, c.title || 'Untitled chat']));
   const members = (chats.data ?? []).filter((c) => c.workspace_id === workspaceId);
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -196,25 +206,17 @@ export function WorkspacePage() {
     <div className="workspace-view">
       <PageTitle>Workspace</PageTitle>
       {isEmpty ? (
-        <>
-          <div className="ws-empty-tools">
-            <Button variant="ghost" size="sm" onClick={() => setViewing({ fileId: null })}>
-              Open files
+        <EmptyState
+          className="workspace-empty"
+          title="Nothing in this workspace yet"
+          description="Chats you start here are kept together, along with the files they make."
+          action={
+            <Button variant="primary" onClick={startChat}>
+              <Icon name="plus" size={16} />
+              Start a chat here
             </Button>
-            {more}
-          </div>
-          <EmptyState
-            className="workspace-empty"
-            title="Nothing in this workspace yet"
-            description="Chats you start here are kept together, along with the files they make."
-            action={
-              <Button variant="primary" onClick={startChat}>
-                <Icon name="plus" size={16} />
-                Start a chat here
-              </Button>
-            }
-          />
-        </>
+          }
+        />
       ) : (
         <div className="ws-column">
           <header className="ws-head">
@@ -259,17 +261,21 @@ export function WorkspacePage() {
               <Rows look="boxed" label="Chats in this workspace">
                 {members.map((c) => {
                   const when = whenLabel(c.timestamp);
+                  const count = c.message_count;
+                  const day = /^\d\d:\d\d$/.test(when) ? 'Today' : when;
+                  const subText = [
+                    day,
+                    count === undefined ? '' : `${count} ${count === 1 ? 'message' : 'messages'}`,
+                  ]
+                    .filter(Boolean)
+                    .join(' \u00b7 ');
                   return (
                     <Row
                       key={c.id}
                       start={<Icon name="message-square" size={18} />}
                       title={c.title || 'Untitled chat'}
                       sub={
-                        when ? (
-                          <time title={fullDateTime(c.timestamp)}>
-                            {/^\d\d:\d\d$/.test(when) ? `Today \u00b7 ${when}` : when}
-                          </time>
-                        ) : undefined
+                        subText ? <time title={fullDateTime(c.timestamp)}>{subText}</time> : undefined
                       }
                       end={<Icon name="chevron-right" size={16} />}
                       onPress={() => navigate(`/chat/${c.id}`)}
@@ -287,14 +293,9 @@ export function WorkspacePage() {
           </section>
 
           <section className="ws-block" aria-labelledby="ws-files-title">
-            <div className="ws-block__head">
-              <h2 id="ws-files-title" className="sec">
-                Files
-              </h2>
-              <Button variant="ghost" size="sm" onClick={() => setViewing({ fileId: null })}>
-                Open files
-              </Button>
-            </div>
+            <h2 id="ws-files-title" className="sec">
+              Files
+            </h2>
             {fileList.length > 0 ? (
               <Rows look="boxed" label="Files in this workspace">
                 {fileList.map((a) => (
@@ -302,7 +303,7 @@ export function WorkspacePage() {
                     key={a.id}
                     start={<Icon name={fileIconName(a.title)} size={18} />}
                     title={a.title.split('/').pop() ?? a.title}
-                    sub={a.folder || (a.language ? languageLabel(a.language) : 'File')}
+                    sub={fileSub(a, chatTitles)}
                     end={<Icon name="chevron-right" size={16} />}
                     onPress={() => setViewing({ fileId: a.id })}
                   />

@@ -20,7 +20,7 @@
   flex: none;
 }
 
-/* ── Which log, the filter, how many, refresh ── */
+/* ── Which log, the filter, how many (Refresh sits in the page header) ── */
 
 .logs-tools {
   display: flex;
@@ -199,7 +199,7 @@ td.logs-body > * + * {
   .logs-page {
     padding: var(--space-4) var(--pad) var(--space-5);
   }
-  /* The log pick and Refresh share the first line; the filter has the next one to itself. */
+  /* The log pick has the first line; the filter has the next one to itself (Refresh is in the page header). */
   .logs-tools > .ui-segmented {
     flex: 0 1 auto;
   }
@@ -208,8 +208,6 @@ td.logs-body > * + * {
     padding-inline: 10px;
   }
   .logs-refresh {
-    order: 2;
-    margin-left: auto;
     width: var(--touch);
     height: var(--touch);
     padding: 0;
@@ -218,7 +216,7 @@ td.logs-body > * + * {
     display: none;
   }
   .logs-filter {
-    order: 3;
+    order: 2;
     flex: 1 0 100%;
     min-height: var(--touch);
   }

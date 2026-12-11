@@ -349,9 +349,41 @@
   }
 }
 
-/* On a phone the version history is a screen of its own: Back at the start of the bar closes it, so no X. */
+/*
+ * On a phone the version history is a screen of its own, as drawn: Back at the start of the bar closes it, so no X;
+ * the bar has a solid rule across the screen and Back sits at the screen's edge; the rows run the full width with
+ * no lines between them, and the chosen one is a full-width band.
+ */
 @media (max-width: 599px) {
   .ui-modal--window .modal-content:has(.versions) .ui-modal__header-row > .ui-icon-button:last-child {
     display: none;
+  }
+  .ui-modal--window .modal-content:has(.versions) .modal-header {
+    padding-left: 4px;
+  }
+  .ui-modal--window .modal-content:has(.versions) .modal-header::after {
+    right: 0;
+    left: 0;
+    height: 1px;
+    background: var(--edge);
+  }
+  .ui-modal--window .modal-content:has(.versions) .modal-body {
+    padding-inline: 0;
+  }
+  .ui-modal--window .modal-content:has(.versions) .modal-footer {
+    padding-inline: var(--space-4);
+    border-top: 0;
+  }
+  .versions__view,
+  .versions__status {
+    padding-inline: var(--space-4);
+  }
+  /* The library wraps each row in a list item, so its own rule for ruled rows does not reach them. */
+  .versions .ui-rows--ruled > * + * {
+    border-top: 0;
+  }
+  .versions .ui-rows--ruled .ui-row {
+    padding: 10px 30px;
+    border-radius: 0;
   }
 }

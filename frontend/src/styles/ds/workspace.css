@@ -78,14 +78,6 @@
 .ws-head__new {
   flex: none;
 }
-.ws-empty-tools {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  position: absolute;
-  top: var(--space-3);
-  right: var(--pad);
-}
 
 /* ── A titled block: a typewriter label, then what it holds ── */
 
@@ -111,16 +103,9 @@
   gap: var(--space-3);
   min-width: 0;
 }
-.ws-block > .sec,
-.ws-block__head > .sec {
+.ws-block > .sec {
   margin: 0;
   font-weight: 400;
-}
-.ws-block__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
 }
 .ws-none {
   margin: 0;

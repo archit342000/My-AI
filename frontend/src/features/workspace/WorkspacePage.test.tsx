@@ -236,7 +236,7 @@ describe('WorkspacePage', () => {
 
   it('rename uses the shared input and carries no inline style', async () => {
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue(ws as never);
-    vi.spyOn(chatsApi, 'list').mockResolvedValue([] as never);
+    vi.spyOn(chatsApi, 'list').mockResolvedValue(chats as never);
     vi.spyOn(artifactsApi, 'list').mockResolvedValue([] as never);
     const { container } = renderWithProviders(<WorkspacePage />, {
       route: '/workspace/w1',
@@ -253,7 +253,7 @@ describe('WorkspacePage', () => {
 
   it('deleting a workspace confirms, refreshes the lists and moves the router home without a page load', async () => {
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue(ws as never);
-    vi.spyOn(chatsApi, 'list').mockResolvedValue([] as never);
+    vi.spyOn(chatsApi, 'list').mockResolvedValue(chats as never);
     vi.spyOn(artifactsApi, 'list').mockResolvedValue([] as never);
     vi.spyOn(client, 'apiRequest').mockResolvedValue(new Response(null) as never);
     const assign = vi.fn();
@@ -310,7 +310,7 @@ describe('WorkspacePage', () => {
     expect(await screen.findByTestId('elsewhere')).toBeTruthy();
   });
 
-  it('an empty workspace still has its More menu and a way to open its files', async () => {
+  it('an empty workspace is the empty state alone: no More and no Open files above it', async () => {
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue(ws as never);
     vi.spyOn(chatsApi, 'list').mockResolvedValue([] as never);
     vi.spyOn(artifactsApi, 'list').mockResolvedValue([] as never);
@@ -319,9 +319,23 @@ describe('WorkspacePage', () => {
       path: '/workspace/:workspaceId',
     });
     await screen.findByText('Nothing in this workspace yet');
-    expect(screen.getByRole('button', { name: 'More for this workspace' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Open files' }));
-    expect(await screen.findByRole('dialog', { name: 'Research' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'More for this workspace' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open files' })).toBeNull();
+  });
+
+  it('says how many messages a chat holds beside its day, as drawn', async () => {
+    vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue(ws as never);
+    vi.spyOn(chatsApi, 'list').mockResolvedValue([
+      { ...chats[0], timestamp: Math.floor(Date.now() / 1000), message_count: 6 },
+      { id: 'c2', title: 'Old', workspace_id: 'w1', timestamp: 1579000000, message_count: 1 },
+    ] as never);
+    vi.spyOn(artifactsApi, 'list').mockResolvedValue([] as never);
+    renderWithProviders(<WorkspacePage />, {
+      route: '/workspace/w1',
+      path: '/workspace/:workspaceId',
+    });
+    expect(await screen.findByText('Today \u00b7 6 messages')).toBeTruthy();
+    expect(screen.getByText(/\u00b7 1 message$/)).toBeTruthy();
   });
 
   describe('files section', () => {
@@ -352,6 +366,21 @@ describe('WorkspacePage', () => {
       expect(within(rows).getByText('plan.md')).toBeTruthy();
       expect(screen.getByText('1 chat \u00b7 2 files')).toBeTruthy();
       expect(screen.getAllByRole('heading', { name: 'Files' })).toHaveLength(1);
+    });
+
+    it('says where a file came from and how big it is, as drawn', async () => {
+      vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue(ws as never);
+      vi.spyOn(chatsApi, 'list').mockResolvedValue(chats as never);
+      vi.spyOn(artifactsApi, 'list').mockResolvedValue([
+        { ...files[0], source_chat_id: 'c1', file_size: 2048 },
+        { ...files[1], file_size: 900 },
+      ] as never);
+      renderWithProviders(<WorkspacePage />, {
+        route: '/workspace/w1',
+        path: '/workspace/:workspaceId',
+      });
+      expect(await screen.findByText('From \u201cPaper draft\u201d \u00b7 2 KB')).toBeTruthy();
+      expect(screen.getByText('900 B')).toBeTruthy();
     });
 
     it('pressing a file opens it in the file window; the window can be closed', async () => {

@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { HomeLink } from '../../app/DeadEnds';
-import { PageTitle } from '../../app/PageTitle';
+import { PageActions, PageTitle } from '../../app/PageTitle';
 import { ApiError } from '../../api/client';
 import { Icon } from '../../components/icons/Icon';
 import {
@@ -18,6 +18,8 @@ import {
   SearchBox,
   SegmentedControl,
   Select,
+  useMediaQuery,
+  PHONE_QUERY,
 } from '@archit342000/console-react';
 import { clockTimeSeconds, fullDateTime, toDate } from '../../lib/format-time';
 import { useIsAdmin } from '../../state/user-store';
@@ -110,6 +112,7 @@ export function LogsPage() {
 }
 
 function LogsContent() {
+  const phone = useMediaQuery(PHONE_QUERY);
   const [stream, setStream] = useState<LogStream>('network');
   const [limit, setLimit] = useState(100);
   const [filter, setFilter] = useState('');
@@ -182,6 +185,20 @@ function LogsContent() {
   return (
     <div className="logs-page">
       <PageTitle>Logs</PageTitle>
+      <PageActions>
+        <Button
+          variant={phone ? 'ghost' : 'secondary'}
+          size="sm"
+          className="logs-refresh"
+          aria-label="Refresh"
+          disabled={awaitingChatId}
+          loading={data.isRefetching && !data.isPending}
+          onClick={() => void data.refetch()}
+        >
+          <Icon name="refresh-cw" size={16} />
+          <span className="logs-refresh__text">Refresh</span>
+        </Button>
+      </PageActions>
       <div className="logs-tools">
         <SegmentedControl
           label="Which log"
@@ -206,18 +223,6 @@ function LogsContent() {
           onChange={(v) => setLimit(Number(v))}
           options={LIMITS.map((n) => ({ value: String(n), label: `Last ${n}` }))}
         />
-        <Button
-          variant="secondary"
-          size="sm"
-          className="logs-refresh"
-          aria-label="Refresh"
-          disabled={awaitingChatId}
-          loading={data.isRefetching && !data.isPending}
-          onClick={() => void data.refetch()}
-        >
-          <Icon name="refresh-cw" size={16} />
-          <span className="logs-refresh__text">Refresh</span>
-        </Button>
       </div>
 
       {stream === 'database' ? (

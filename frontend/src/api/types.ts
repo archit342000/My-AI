@@ -12,6 +12,8 @@ export interface ChatSummary {
   is_running?: boolean;
   is_custom_title?: number;
   last_model?: Nullable<string>;
+  /** The user and assistant messages the chat holds (the chat list only). */
+  message_count?: number;
 }
 
 /** A tool call as the API stores it (OpenAI shape). */
