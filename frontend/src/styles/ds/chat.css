@@ -624,8 +624,14 @@ main > .chat-error {
   .fork-notice {
     flex-wrap: wrap;
   }
+  /* The text fills the row beside the light; the button, sized to its words, lines up under it. */
+  .fork-notice .ui-notice__text {
+    box-sizing: border-box;
+    flex: 1 0 calc(100% - 7px - var(--space-3));
+  }
   .fork-notice .ui-button {
-    flex: 1 0 100%;
+    flex: none;
+    margin-left: calc(7px + var(--space-3));
     min-height: var(--touch);
   }
 }

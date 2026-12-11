@@ -169,6 +169,31 @@ test('the fork notice scrolls away with the conversation and does not stick', as
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
+  test('the fork notice puts a button sized to its words under the sentence', async ({ page }) => {
+    await page.route(/\/api\/chats\/fork-4$/, (route) =>
+      route.fulfill({
+        json: {
+          id: 'fork-4',
+          title: 'The fork',
+          is_running: false,
+          forked_from: 'uuid-orig',
+          forked_from_id: 'orig-1',
+          messages: [{ id: 1, chat_id: 'fork-4', role: 'user', content: 'hi', parent_type: 'main' }],
+        },
+      }),
+    );
+    await page.goto('/chat/fork-4');
+    const text = must(await page.locator('.fork-notice .ui-notice__text').boundingBox(), 'text');
+    const notice = must(await page.locator('.fork-notice').boundingBox(), 'notice');
+    const button = must(
+      await page.getByRole('button', { name: 'Open the original' }).boundingBox(),
+      'button',
+    );
+    expect(button.y).toBeGreaterThanOrEqual(text.y + text.height - 1);
+    expect(Math.abs(button.x - text.x)).toBeLessThanOrEqual(1);
+    expect(button.width).toBeLessThan(notice.width / 2);
+  });
+
   test('the signed-in devices list fits the screen with the longest name and Sign out is reachable', async ({
     page,
   }) => {
