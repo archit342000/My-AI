@@ -12,6 +12,7 @@ import {
   Field,
   Input,
   Notice,
+  SecretInput,
   SegmentedControl,
   showToast,
 } from '@archit342000/console-react';
@@ -253,9 +254,8 @@ export function ProviderForm({
             }
           >
             {(c) => (
-              <Input
+              <SecretInput
                 {...c}
-                type="password"
                 autoComplete="off"
                 value={key}
                 disabled={guard.moving}

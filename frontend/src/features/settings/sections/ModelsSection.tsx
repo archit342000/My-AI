@@ -106,6 +106,8 @@ export function ModelsSection() {
       <div ref={searchRow} className="model-search">
         <SearchBox
           className="model-search__box"
+          flat
+          line
           value={query}
           onChange={setQuery}
           label="Search models or providers"
