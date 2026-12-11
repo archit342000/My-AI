@@ -567,6 +567,10 @@
   flex: 1;
   min-width: 0;
 }
+/* Beside Speed test the placeholder is longer than the box: it ends in an ellipsis, as drawn, not a hard cut. */
+.model-search__box input {
+  text-overflow: ellipsis;
+}
 .model-search > .ui-button {
   flex: none;
 }
