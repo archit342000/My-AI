@@ -1,5 +1,5 @@
 import type { ModelConfig } from '../api/settings';
-import type { SelectOption } from '../components/ui/Select';
+import type { SelectOption } from '@archit342000/console-react';
 
 /** Minimal shape of a model from `/api/models/` (see api/settings.ts LoadedModel). */
 export interface ModelLike {

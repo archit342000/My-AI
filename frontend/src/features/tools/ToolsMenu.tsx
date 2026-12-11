@@ -1,16 +1,24 @@
-import { PHONE_QUERY } from '../../lib/breakpoints';
+import {
+  Button,
+  PHONE_QUERY,
+  Popover,
+  readVisibleViewport,
+  TickRule,
+  Toggle,
+  useMediaQuery,
+} from '@archit342000/console-react';
 import { useRef, useState, type RefObject } from 'react';
 import { Icon } from '../../components/icons/Icon';
-import { Button } from '../../components/ui/Button';
-import { Popover } from '../../components/ui/Popover';
-import { TickRule } from '../../components/ui/TickRule';
-import { Toggle } from '../../components/ui/Toggle';
-import { MARGIN, readVisibleViewport } from '../../lib/popover-position';
-import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useSettingsStore } from '../../state/settings-store';
 import { availableModes } from './modes';
 import { useModalStore } from '../../state/modal-store';
 import { useIsAdmin } from '../../state/user-store';
+
+/** The margin kept on each side of the phone sheet: the shared `--space-2` (the popover's own edge margin). */
+function sheetMargin(): number {
+  const value = getComputedStyle(document.documentElement).getPropertyValue('--space-2');
+  return Number.parseFloat(value.trim());
+}
 
 /**
  * Wrench button next to the composer: mode toggles plus browser and code-run dialogs. The panel is
@@ -42,7 +50,7 @@ export function ToolsMenu({ sheetAnchorRef }: { sheetAnchorRef?: RefObject<HTMLE
         aria-expanded={open}
         onClick={() => {
           // The sheet is as wide as the visible screen when it opens, less a margin on each side.
-          setSheetWidth(readVisibleViewport().width - 2 * MARGIN);
+          setSheetWidth(readVisibleViewport().width - 2 * sheetMargin());
           setOpen((value) => !value);
         }}
       >

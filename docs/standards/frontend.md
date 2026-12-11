@@ -34,12 +34,12 @@ Applies to `frontend/`. Layout, state placement and run commands are in `docs/fr
 
 ## Styling and accessibility
 
-- Colours, lettering, spacing, corners, shadows, layers and speeds come from the shared values in `src/styles/tokens.css` (a synced copy of the
-  `console-at-rest` design repository; never edit it; add a missing value to that repository first, then re-sync). No hardcoded hex values or magic pixel sizes in components.
+- Colours, lettering, spacing, corners, shadows, layers and speeds come from the shared values in `@archit342000/console-tokens` (a vendored package
+  from the `console-at-rest` design repository; never edit it; add a missing value to that repository first, then take a new version, see `frontend/README.md`). No hardcoded hex values or magic pixel sizes in components.
   The app's own sheets live in `src/styles/ds/`, one per area; the rule book in that repository decides how a screen looks and reads
   (one corner shape, three layers of glass, plain wording). `src/lib/design-tokens.test.ts` and `src/test/wording.test.ts` enforce the checkable parts.
-- Reuse the shared UI primitives in `src/components/ui/` (`Button`, `Field`, `Modal`, `Window`, `Sheet`, `Popover`, `Menu`, `Toast`,
-  `ConfirmDialog`, `Skeleton`, `EmptyState`, `DeadEnd`) instead of building new ones.
+- Reuse the controls from `@archit342000/console-react` (`Button`, `Field`, `Modal`, `Window`, `Sheet`, `Popover`, `Menu`, `Toast`,
+  `ConfirmDialog`, `Skeleton`, `EmptyState`) instead of building new ones, and its layer helpers (`pushModal`, `trapFocus`, `lockScroll`): the app keeps no copy, so Escape and Back close one layer at a time. The app's own `DeadEnd` stays until MA-142.
 - Check a changed screen at phone, tablet and computer widths, day and night, with solid panels and with less motion.
 - Interactive elements are real `<button>`/`<a>` elements with an accessible name. Icon-only buttons need `aria-label`.
 - Everything must be keyboard operable; keep focus visible.

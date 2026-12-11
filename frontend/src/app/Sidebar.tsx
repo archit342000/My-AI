@@ -4,12 +4,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { chatsApi, queryKeys } from '../api/chats';
 import { discardTemporaryChat, startTemporaryChat } from '../features/chat/temporary-chat';
 import { discardNewChatDraft } from '../features/composer/draft-cleanup';
-import { PromptDialog } from '../components/ui/PromptDialog';
-import { showToast } from '../components/ui/toast-store';
+import {
+  Button,
+  cx,
+  IconButton,
+  PromptDialog,
+  showToast,
+  Tooltip,
+} from '@archit342000/console-react';
 import { Icon } from '../components/icons/Icon';
-import { Button, IconButton } from '../components/ui/Button';
-import { Tooltip } from '../components/ui/Tooltip';
-import { cx } from '../lib/cx';
 import { rippleSphere } from '../lib/sphere-signal';
 import { useSidebarResize } from './useSidebarResize';
 import { useUiStore } from '../state/ui-store';

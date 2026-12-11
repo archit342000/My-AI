@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { ScopeRef } from '../../api/filesystem';
-import { useBackLayer } from '../../hooks/useBackLayer';
+import { useBackLayer } from '@archit342000/console-react';
 import { useUiStore } from '../../state/ui-store';
 import { ArtifactPanel } from './ArtifactPanel';
 

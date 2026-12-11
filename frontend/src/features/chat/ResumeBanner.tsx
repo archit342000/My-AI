@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { chatsApi, queryKeys } from '../../api/chats';
-import { showToast } from '../../components/ui/toast-store';
+import { showToast } from '@archit342000/console-react';
 import { resumeTurn } from './send-turn';
 
 /** Offered under a chat whose last turn was interrupted: continue it, or dismiss for good. */

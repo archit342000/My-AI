@@ -1,5 +1,5 @@
 import { Icon } from '../../components/icons/Icon';
-import { IconButton } from '../../components/ui/Button';
+import { IconButton } from '@archit342000/console-react';
 import type { SearchHit } from './file-search';
 
 /** The search box above the file list. */

@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ModelChanges, ProviderModel } from '../../api/providers';
-import { Checkbox } from '../../components/ui/Checkbox';
-import { Input } from '../../components/ui/Field';
-import { Toggle } from '../../components/ui/Toggle';
+import { Checkbox, Input, Toggle } from '@archit342000/console-react';
 import { parseContextWindow, withCapability } from '../../lib/provider-form';
 import { REFRESH_FAILED, type WriteResult } from './useProviderWrite';
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as filesApi from '../api/files';
 import type { Attachment } from '../features/composer/attachments';
-import { useToastStore } from '../components/ui/toast-store';
+import { useToastStore } from '@archit342000/console-react';
 import { useAttachmentStore } from './attachment-store';
 
 const chip = (key: string, status: Attachment['status'], fileId?: string): Attachment => ({

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { providersApi } from '../../../api/providers';
 import { settingsKeys } from '../../../api/settings';
-import { useToastStore } from '../../../components/ui/toast-store';
+import { useToastStore } from '@archit342000/console-react';
 import { renderWithProviders } from '../../../test/render';
 import { makeModel, makeProvider } from '../../../test/providers';
 import { resetProviderWrites } from '../useProviderWrite';

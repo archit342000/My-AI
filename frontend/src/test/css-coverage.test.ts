@@ -31,11 +31,15 @@ const JS_HOOKS = new Set<string>([
  */
 const TODO_UNSTYLED = new Set<string>([]);
 
+/** The controls' classes (`ui-button`, `statline`, ...) are the package's, so its styles count as well. */
+const PACKAGE_STYLES = '../node_modules/@archit342000/console-react/dist/styles.css';
+
 function cssSelectors(): Set<string> {
   const all = new Set<string>();
   for (const file of listFiles(`${SRC_DIR}/styles`, /\.css$/)) {
     for (const name of classSelectorsInCss(readSrc(file))) all.add(name);
   }
+  for (const name of classSelectorsInCss(readSrc(PACKAGE_STYLES))) all.add(name);
   return all;
 }
 
@@ -66,7 +70,10 @@ describe('css coverage', () => {
       .filter((name) => !css.has(name) && !JS_HOOKS.has(name) && !TODO_UNSTYLED.has(name))
       .map((name) => `${name} (${usage.get(name)!.join(', ')})`)
       .sort();
-    expect(orphans, `Unstyled classes: add a rule to the area's sheet in styles/ds`).toEqual([]);
+    expect(
+      orphans,
+      `Unstyled classes: add a rule to the area's sheet in styles/ds (a control's class belongs to the package)`,
+    ).toEqual([]);
   });
 
   it('TODO_UNSTYLED only lists classes that are still unstyled and still used', () => {

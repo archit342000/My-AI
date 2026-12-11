@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { useMediaQuery } from '@archit342000/console-react';
 import { startParticles, type SphereHandle } from '../../lib/particles';
 import { subscribeSphere } from '../../lib/sphere-signal';
 

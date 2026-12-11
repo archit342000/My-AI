@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { prefixSvgIds } from '../../lib/markdown/svg-ids';
-import { Viewer } from '../ui/Viewer';
+import { Viewer } from '@archit342000/console-react';
 
 /**
  * The bigger view of a rendered mermaid diagram, with zoom. The diagram is the already rendered (and sanitised)

@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { Button } from '../../components/ui/Button';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { Notice } from '../../components/ui/Notice';
-import { Select } from '../../components/ui/Select';
-import { Slider } from '../../components/ui/Slider';
-import { StatusLight, type StatusTone } from '../../components/ui/StatusLight';
+import {
+  Button,
+  ConfirmDialog,
+  Notice,
+  Select,
+  Slider,
+  StatusLight,
+  type StatusTone,
+} from '@archit342000/console-react';
 import { modelSelectOptions, type ModelLike } from '../../lib/model-options';
 import { SettingRow } from './forms';
 import { SpeedChart } from './SpeedChart';

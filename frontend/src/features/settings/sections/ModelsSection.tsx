@@ -1,11 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { modelsApi, settingsKeys, SETTINGS_STALE_MS } from '../../../api/settings';
-import { Button } from '../../../components/ui/Button';
-import { Input } from '../../../components/ui/Field';
-import { HoldScreen } from '../../../components/ui/HoldScreen';
-import { StatusLight } from '../../../components/ui/StatusLight';
-import { showToast } from '../../../components/ui/toast-store';
+import { Button, HoldScreen, Input, showToast, StatusLight } from '@archit342000/console-react';
 import { isLlamaCppModel, modelDetail, sortModels } from '../../../lib/model-options';
 import { SettingsSection, SubHead } from '../forms';
 import { SpeedTestPanel } from '../SpeedTestPanel';

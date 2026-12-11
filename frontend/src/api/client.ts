@@ -1,5 +1,5 @@
 /** Thin fetch wrapper. Same-origin requests, JSON in and out, errors carry status and body. */
-import { showToast } from '../components/ui/toast-store';
+import { showToast } from '@archit342000/console-react';
 import { useUserStore } from '../state/user-store';
 
 export class ApiError extends Error {

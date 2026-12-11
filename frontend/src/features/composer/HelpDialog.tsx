@@ -1,4 +1,4 @@
-import { Window } from '../../components/ui/Window';
+import { Window } from '@archit342000/console-react';
 import type { SlashCommand } from './slash';
 
 /** What `/help` shows: the built-in commands and the user's skills, each with its description. */

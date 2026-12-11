@@ -1,4 +1,4 @@
-import { Chip } from '../../components/ui/Chip';
+import { Chip } from '@archit342000/console-react';
 import { useSettingsStore } from '../../state/settings-store';
 import { useIsAdmin } from '../../state/user-store';
 import { availableModes } from './modes';

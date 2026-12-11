@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { settingsApi, settingsKeys, type SystemSettings } from '../../api/settings';
-import { Button } from '../../components/ui/Button';
-import { Field, Input } from '../../components/ui/Field';
-import { showToast } from '../../components/ui/toast-store';
-import { Checkbox } from '../../components/ui/Checkbox';
+import { Button, Checkbox, Field, Input, showToast } from '@archit342000/console-react';
 import { trackSave } from '../../lib/save-light';
 import { Status } from './forms';
 

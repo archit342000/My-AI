@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { deleteFile } from '../api/files';
-import { showToast } from '../components/ui/toast-store';
+import { showToast } from '@archit342000/console-react';
 import type { Attachment } from '../features/composer/attachments';
 import { generateChatId } from '../lib/chat-id';
 

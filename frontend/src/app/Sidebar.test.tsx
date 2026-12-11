@@ -6,7 +6,7 @@ import { Sidebar } from './Sidebar';
 import { useUiStore } from '../state/ui-store';
 import { useModalStore } from '../state/modal-store';
 import { chatsApi } from '../api/chats';
-import { useToastStore } from '../components/ui/toast-store';
+import { useToastStore } from '@archit342000/console-react';
 import { ADMIN, USER, signInAs } from '../test/roles';
 import * as filesApi from '../api/files';
 import { useAttachmentStore } from '../state/attachment-store';

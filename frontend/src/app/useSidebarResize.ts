@@ -1,4 +1,4 @@
-import { PHONE_MAX_WIDTH } from '../lib/breakpoints';
+import { PHONE_MAX_WIDTH } from '@archit342000/console-react';
 import {
   useCallback,
   useEffect,

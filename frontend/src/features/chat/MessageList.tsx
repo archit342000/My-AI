@@ -3,11 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { chatsApi, queryKeys } from '../../api/chats';
 import { Markdown } from '../../components/markdown/Markdown';
 import { StreamingMarkdown } from '../../components/markdown/StreamingMarkdown';
-import { showToast } from '../../components/ui/toast-store';
+import { Button, EmptyState, showToast, StatusLight, Textarea } from '@archit342000/console-react';
 import { useAutoFollow } from './useAutoFollow';
-import { Button } from '../../components/ui/Button';
-import { Textarea } from '../../components/ui/Field';
-import { EmptyState } from '../../components/ui/EmptyState';
 import { firstMessageId, turnText, type Step, type Turn } from '../../lib/chat-model';
 import { statusOf, timelineOf } from '../../lib/thought-timeline';
 import { emptyLiveTurn, type LiveTurn } from './stream-reducer';
@@ -21,7 +18,6 @@ import { MessageActions } from './MessageActions';
 import { ResumeBanner } from './ResumeBanner';
 import { resumeTurn } from './send-turn';
 import { UserText } from './UserText';
-import { StatusLight } from '../../components/ui/StatusLight';
 import { clockTime, toDate } from '../../lib/format-time';
 
 function UserTurn({

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { isIOS, isScrollAreaTarget } from '../lib/scroll-lock';
+import { isIOS, isScrollAreaTarget } from '@archit342000/console-react';
 
 /**
  * On iOS and iPadOS: marks `<html>` with `is-ios` (the legacy stylesheet's opaque surfaces and momentum scrolling key

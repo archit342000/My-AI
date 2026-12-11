@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { Button } from '../components/ui/Button';
-import { DeadEnd } from '../components/ui/DeadEnd';
+import { Button } from '@archit342000/console-react';
+import { DeadEnd } from '../components/background/DeadEnd';
 
 interface Props {
   children: ReactNode;

@@ -1,5 +1,5 @@
 import { Link, useRouteError } from 'react-router';
-import { DeadEnd } from '../components/ui/DeadEnd';
+import { DeadEnd } from '../components/background/DeadEnd';
 import { BrokeScreen } from './ErrorBoundary';
 
 /** The way out every dead end offers. */

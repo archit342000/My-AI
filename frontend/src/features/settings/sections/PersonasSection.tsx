@@ -4,8 +4,7 @@ import { personasApi, settingsKeys, type Persona } from '../../../api/settings';
 import { trackSave } from '../../../lib/save-light';
 import { CrudList, type FormFooter } from '../CrudList';
 import { SettingsSection } from '../forms';
-import { Field } from '../../../components/ui/Field';
-import { Toggle } from '../../../components/ui/Toggle';
+import { Field, Toggle } from '@archit342000/console-react';
 import { firstSentencePreview } from '../../../lib/preview-text';
 
 type PersonaBody = Omit<Persona, 'id'>;

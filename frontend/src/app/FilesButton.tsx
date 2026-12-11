@@ -1,7 +1,6 @@
 import { useLocation } from 'react-router';
-import { IconButton } from '../components/ui/Button';
+import { cx, IconButton } from '@archit342000/console-react';
 import { useChatHasNoFiles } from '../features/artifacts/useChatHasNoFiles';
-import { cx } from '../lib/cx';
 import { useUiStore } from '../state/ui-store';
 
 /**

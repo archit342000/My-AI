@@ -12,7 +12,7 @@ import { useStreamStore } from '../../state/stream-store';
 import { useModalStore } from '../../state/modal-store';
 import { useAttachmentStore } from '../../state/attachment-store';
 import { useUiStore } from '../../state/ui-store';
-import { useToastStore } from '../../components/ui/toast-store';
+import { useToastStore } from '@archit342000/console-react';
 import * as files from '../../api/files';
 import type { UploadedFile } from '../../api/completions';
 import { chatListInvalidated } from '../../test/invalidation';

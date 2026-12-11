@@ -6,12 +6,15 @@ import {
   type NewProvider,
   type Provider,
 } from '../../api/providers';
-import { Button } from '../../components/ui/Button';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { Field, Input } from '../../components/ui/Field';
-import { Select } from '../../components/ui/Select';
-import { showToast } from '../../components/ui/toast-store';
-import { Toggle } from '../../components/ui/Toggle';
+import {
+  Button,
+  ConfirmDialog,
+  Field,
+  Input,
+  Select,
+  showToast,
+  Toggle,
+} from '@archit342000/console-react';
 import { trackSave } from '../../lib/save-light';
 import {
   addressHint,

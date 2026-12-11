@@ -1,4 +1,4 @@
-import { StatusLight } from '../../components/ui/StatusLight';
+import { StatusLight } from '@archit342000/console-react';
 import { useSaveLight } from '../../lib/save-light';
 
 /** The Saving / Saved light in the settings header. Nothing shows until something was changed. */

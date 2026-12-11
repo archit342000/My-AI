@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { artifactsApi, artifactsKey, codeExecApi } from '../../api/filesystem';
 import { clarificationApi } from '../../api/tools';
-import { useToastStore } from '../../components/ui/toast-store';
+import { useToastStore } from '@archit342000/console-react';
 import { useStreamStore } from '../../state/stream-store';
 import { useUiStore } from '../../state/ui-store';
 import { chatListInvalidated } from '../../test/invalidation';

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
+import { Modal } from '@archit342000/console-react';
+import { useState } from 'react';
 import { devicesApi } from '../../api/devices';
 import { providersApi } from '../../api/providers';
 import { modelsApi, personasApi, preferencesApi, settingsApi, skillsApi } from '../../api/settings';
@@ -168,6 +170,29 @@ describe('SettingsPage', () => {
     renderAt('/?settings=chat');
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull());
+  });
+
+  it('Escape closes a pop-up over Settings first, then Settings: one layer at a time, newest first', async () => {
+    function PopUp() {
+      const [open, setOpen] = useState(true);
+      return (
+        <Modal open={open} onClose={() => setOpen(false)} title="A pop-up">
+          <p>over the settings</p>
+        </Modal>
+      );
+    }
+    renderAt('/?settings=chat');
+    const settings = () => screen.queryByRole('region', { name: 'Settings' });
+    expect(settings()).not.toBeNull();
+    render(<PopUp />);
+    expect(screen.getByRole('dialog', { name: 'A pop-up' })).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'A pop-up' })).toBeNull());
+    expect(settings()).not.toBeNull();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(settings()).toBeNull());
   });
 
   it('the light in the header shows nothing at first and Saved once something was changed', async () => {

@@ -1,8 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { IconButton } from '../../components/ui/Button';
-import { Tooltip } from '../../components/ui/Tooltip';
+import { cx, IconButton, Tooltip } from '@archit342000/console-react';
 import { Icon } from '../../components/icons/Icon';
-import { cx } from '../../lib/cx';
 import { attachmentStatusLabel, isImageType, type Attachment } from './attachments';
 
 export interface AttachmentChipProps {

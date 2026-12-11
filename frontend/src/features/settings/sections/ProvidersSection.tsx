@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { providersApi } from '../../../api/providers';
 import { settingsKeys, SETTINGS_STALE_MS } from '../../../api/settings';
-import { Button } from '../../../components/ui/Button';
+import { Button } from '@archit342000/console-react';
 import { SettingsSection } from '../forms';
 import { ProviderForm } from '../ProviderForm';
 import { ProviderRow } from '../ProviderRow';

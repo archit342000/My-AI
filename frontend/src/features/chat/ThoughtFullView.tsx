@@ -1,4 +1,4 @@
-import { Window } from '../../components/ui/Window';
+import { Window } from '@archit342000/console-react';
 import type { TimelineItem } from '../../lib/thought-timeline';
 import { TimelineEntry } from './TimelineEntry';
 

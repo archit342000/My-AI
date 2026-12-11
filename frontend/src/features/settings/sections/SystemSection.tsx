@@ -8,12 +8,15 @@ import {
   SETTINGS_STALE_MS,
   type CodeRunnerSettings,
 } from '../../../api/settings';
-import { Button } from '../../../components/ui/Button';
-import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
-import { Field, Input } from '../../../components/ui/Field';
-import { SegmentedControl } from '../../../components/ui/SegmentedControl';
-import { Toggle } from '../../../components/ui/Toggle';
-import { showToast } from '../../../components/ui/toast-store';
+import {
+  Button,
+  ConfirmDialog,
+  Field,
+  Input,
+  SegmentedControl,
+  showToast,
+  Toggle,
+} from '@archit342000/console-react';
 import { markSaved, trackSave } from '../../../lib/save-light';
 import { useSettingsStore } from '../../../state/settings-store';
 import { useStreamStore } from '../../../state/stream-store';

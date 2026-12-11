@@ -1,6 +1,6 @@
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Icon } from '../../components/icons/Icon';
-import { IconButton } from '../../components/ui/Button';
+import { IconButton } from '@archit342000/console-react';
 import { countFiles, type TreeNode } from './artifact-tree';
 
 /** Where a row's menu was asked for: at the pointer (right-click) or at its More button. */

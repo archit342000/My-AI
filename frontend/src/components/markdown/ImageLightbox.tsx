@@ -1,4 +1,4 @@
-import { Viewer } from '../ui/Viewer';
+import { Viewer } from '@archit342000/console-react';
 
 /**
  * A picture from an answer in the bigger view: a window with zoom. Closes on Escape (top of the

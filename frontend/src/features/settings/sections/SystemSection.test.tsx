@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { chatsApi } from '../../../api/chats';
 import { settingsApi } from '../../../api/settings';
-import { useToastStore } from '../../../components/ui/toast-store';
+import { useToastStore } from '@archit342000/console-react';
 import { resetSaveLight, useSaveLight } from '../../../lib/save-light';
 import { useSettingsStore } from '../../../state/settings-store';
 import { useStreamStore } from '../../../state/stream-store';

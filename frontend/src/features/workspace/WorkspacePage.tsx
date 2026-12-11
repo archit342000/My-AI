@@ -1,5 +1,15 @@
 import { useRef, useState } from 'react';
-import { Notice } from '../../components/ui/Notice';
+import {
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  IconButton,
+  Notice,
+  PromptDialog,
+  showToast,
+  Skeleton,
+  TickRule,
+} from '@archit342000/console-react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { GonePage } from '../../app/DeadEnds';
@@ -7,13 +17,6 @@ import { PageTitle } from '../../app/PageTitle';
 import { apiRequest } from '../../api/client';
 import { chatsApi, queryKeys } from '../../api/chats';
 import { Icon } from '../../components/icons/Icon';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { showToast } from '../../components/ui/toast-store';
-import { Button, IconButton } from '../../components/ui/Button';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { PromptDialog } from '../../components/ui/PromptDialog';
-import { Skeleton } from '../../components/ui/Skeleton';
-import { TickRule } from '../../components/ui/TickRule';
 import { fullDateTime, whenLabel } from '../../lib/format-time';
 import { workspaceEmoji, workspaceIconName } from '../../lib/workspace-icon';
 import { useUiStore } from '../../state/ui-store';

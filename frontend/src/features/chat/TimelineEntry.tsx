@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Markdown } from '../../components/markdown/Markdown';
 import { toolDetail, toolFailed, type TimelineItem } from '../../lib/thought-timeline';
 import { Icon } from '../../components/icons/Icon';
-import { cx } from '../../lib/cx';
+import { cx } from '@archit342000/console-react';
 import { ClippedText } from './ClippedText';
 import { friendlyToolName } from './tool-names';
 

@@ -1,5 +1,4 @@
-import { IconButton } from '../../components/ui/Button';
-import { StatusLight } from '../../components/ui/StatusLight';
+import { IconButton, StatusLight } from '@archit342000/console-react';
 
 export interface RunResult {
   state: 'running' | 'done' | 'failed';

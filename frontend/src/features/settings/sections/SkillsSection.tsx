@@ -5,7 +5,7 @@ import { trackSave } from '../../../lib/save-light';
 import { CrudList, type FormFooter } from '../CrudList';
 import { SettingsSection } from '../forms';
 import { filterSkills } from '../../../lib/list-filter';
-import { Field, Input } from '../../../components/ui/Field';
+import { Field, Input } from '@archit342000/console-react';
 
 /** Skills: named recipes the model follows when asked for with a slash. */
 export function SkillsSection() {

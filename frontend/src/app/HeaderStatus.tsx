@@ -1,5 +1,5 @@
 import { OnSphere } from '../components/background/OnSphere';
-import { StatusLight } from '../components/ui/StatusLight';
+import { StatusLight } from '@archit342000/console-react';
 import { useOnline } from '../hooks/useOnline';
 import { useStreamStore } from '../state/stream-store';
 

@@ -2,8 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ScopeRef } from '../../api/filesystem';
 import { Icon } from '../../components/icons/Icon';
-import { Button, IconButton } from '../../components/ui/Button';
-import { useBackLayer } from '../../hooks/useBackLayer';
+import { Button, IconButton, useBackLayer } from '@archit342000/console-react';
 import { FileBrowser, type FileBrowserHandle } from './FileBrowser';
 
 export interface ArtifactPanelProps {

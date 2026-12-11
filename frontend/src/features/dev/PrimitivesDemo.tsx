@@ -1,23 +1,30 @@
 import { useState } from 'react';
-import { Checkbox } from '../../components/ui/Checkbox';
-import { Chip } from '../../components/ui/Chip';
-import { Kbd } from '../../components/ui/Kbd';
-import { StatusLight } from '../../components/ui/StatusLight';
-import { Tabs } from '../../components/ui/Tabs';
-import { Tag } from '../../components/ui/Tag';
-import { TickRule } from '../../components/ui/TickRule';
-import { Button, IconButton } from '../../components/ui/Button';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { Field, Input, Textarea } from '../../components/ui/Field';
-import { Menu, type MenuEntry } from '../../components/ui/Menu';
-import { Modal } from '../../components/ui/Modal';
-import { RadioCards } from '../../components/ui/RadioCards';
-import { SegmentedControl } from '../../components/ui/SegmentedControl';
-import { Select, type SelectOption } from '../../components/ui/Select';
-import { Slider } from '../../components/ui/Slider';
-import { Toggle } from '../../components/ui/Toggle';
-import { Tooltip } from '../../components/ui/Tooltip';
-import { showToast } from '../../components/ui/toast-store';
+import {
+  Button,
+  Checkbox,
+  Chip,
+  EmptyState,
+  Field,
+  IconButton,
+  Input,
+  Kbd,
+  Menu,
+  type MenuEntry,
+  Modal,
+  RadioCards,
+  SegmentedControl,
+  Select,
+  type SelectOption,
+  showToast,
+  Slider,
+  StatusLight,
+  Tabs,
+  Tag,
+  Textarea,
+  TickRule,
+  Toggle,
+  Tooltip,
+} from '@archit342000/console-react';
 import { FoundationsDemo } from './FoundationsDemo';
 
 const MODELS: SelectOption[] = [

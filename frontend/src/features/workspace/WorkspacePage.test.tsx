@@ -4,7 +4,7 @@ import { renderWithProviders } from '../../test/render';
 import { WorkspacePage } from './WorkspacePage';
 import { chatsApi } from '../../api/chats';
 import * as client from '../../api/client';
-import { useToastStore } from '../../components/ui/toast-store';
+import { useToastStore } from '@archit342000/console-react';
 import { artifactsApi } from '../../api/filesystem';
 import { useUiStore } from '../../state/ui-store';
 
