@@ -12,16 +12,22 @@ async function actAs(page: Page, user: typeof USER_A | null) {
 }
 
 async function openSystemSettings(page: Page) {
-  await page.getByRole('button', { name: 'System', exact: true }).click();
+  // As drawn, the panel has no System row: it is the last part of Settings.
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('button', { name: 'System', exact: true })
+    .click();
   await expect(page.getByRole('region', { name: 'Settings' })).toBeVisible();
 }
 const parts = (page: Page) => page.getByRole('navigation', { name: 'Settings sections' });
 
 test('admin sees the signed-in email and the admin controls', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.sidebar-user')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Logs' })).toBeVisible();
   await openSystemSettings(page);
+  // Who is signed in is part of Settings, System.
+  await expect(page.getByText(/Signed in as/)).toBeVisible();
   await expect(page.getByText('Code runner', { exact: true })).toBeVisible();
   await expect(parts(page).getByRole('button', { name: 'Models' })).toBeVisible();
   await expect(parts(page).getByRole('button', { name: 'Providers' })).toBeVisible();
@@ -31,9 +37,9 @@ test('admin sees the signed-in email and the admin controls', async ({ page }) =
 test('a user sees no admin controls', async ({ page }) => {
   await actAs(page, USER_A);
   await page.goto('/');
-  await expect(page.getByText(USER_A.email)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Logs' })).toHaveCount(0);
   await openSystemSettings(page);
+  await expect(page.getByText(`Signed in as ${USER_A.email}`, { exact: false })).toBeVisible();
   await expect(page.getByText('Code runner', { exact: true })).toHaveCount(0);
   await expect(parts(page).getByRole('button', { name: 'Models' })).toHaveCount(0);
   await expect(parts(page).getByRole('button', { name: 'Providers' })).toHaveCount(0);

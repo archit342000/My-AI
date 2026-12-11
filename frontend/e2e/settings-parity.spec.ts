@@ -12,7 +12,12 @@ const basic = readFileSync(
 
 /** Opens the settings page at System, from the navigation panel. */
 async function openSystemSettings(page: Page) {
-  await page.getByRole('button', { name: 'System', exact: true }).click();
+  // As drawn, the panel has no System row: it is the last part of Settings.
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('button', { name: 'System', exact: true })
+    .click();
   await expect(page.getByRole('region', { name: 'Settings' })).toBeVisible();
 }
 
@@ -178,7 +183,7 @@ test('a thinking profile set in Settings away from a chat is what the next new c
   await page.keyboard.press('Escape');
   await expect(page.getByRole('region', { name: 'Settings' })).toHaveCount(0);
   await page.getByRole('button', { name: 'New chat' }).click();
-  await page.locator('#chat-textarea').fill('hello');
+  await page.getByLabel('Message', { exact: true }).fill('hello');
   await page.keyboard.press('Enter');
   await expect.poll(() => bodies.length).toBeGreaterThan(0);
   expect(bodies[0]).toMatchObject({ thinking_profile: 'none', enable_thinking: false });

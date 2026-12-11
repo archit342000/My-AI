@@ -27,9 +27,22 @@ import { useToastStore } from '@archit342000/console-react';
 import { queryKeys } from '../../api/chats';
 import { artifactsKey } from '../../api/filesystem';
 import { useUiStore } from '../../state/ui-store';
+import { subscribeSphere } from '@archit342000/console-sphere';
+
+/** Records the sphere's pulse for the length of a test; `.last()` is the state now. */
+function watchPulse() {
+  const seen: boolean[] = [];
+  const off = subscribeSphere((signal) => {
+    if (signal.type === 'busy') seen.push(signal.busy);
+  });
+  return { off, seen, last: () => seen[seen.length - 1] };
+}
 
 /** Routes only the completion endpoint; every other request gets an empty JSON response. */
-function mockCompletion(respond: (signal: AbortSignal) => Response, seen: { pending?: unknown } = {}) {
+function mockCompletion(
+  respond: (signal: AbortSignal) => Response,
+  seen: { pending?: unknown } = {},
+) {
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/v1/chat/completions') {
       seen.pending = useStreamStore.getState().pending;
@@ -87,7 +100,32 @@ describe('sendTurn with a stream error (F-14)', () => {
       message: 'Upstream timed out',
       live: { steps: [{ kind: 'text', text: 'Partial ', agent: null }] },
     });
-    expect(useToastStore.getState().toasts.some((t) => t.message === 'Upstream timed out')).toBe(true);
+    // The notice in the conversation says it, with Try again: no toast repeats it.
+    expect(useToastStore.getState().toasts).toHaveLength(0);
+  });
+});
+
+describe('the sphere pulse follows the reply', () => {
+  it('pulses while a reply is written and stops when it fails', async () => {
+    mockCompletion(() =>
+      sseResponse(sseText([contentChunk('Partial '), errorChunk('Upstream timed out')], false)),
+    );
+    const pulse = watchPulse();
+    await sendTurn(args());
+    expect(pulse.seen).toContain(true);
+    expect(pulse.last()).toBe(false);
+    pulse.off();
+  });
+
+  it('stops when the reply is stopped', async () => {
+    mockCompletion((signal) => abortableSseResponse([contentChunk('Half of ')], signal));
+    const pulse = watchPulse();
+    const sent = sendTurn(args());
+    await vi.waitFor(() => expect(pulse.last()).toBe(true));
+    await stopTurn();
+    await sent;
+    expect(pulse.last()).toBe(false);
+    pulse.off();
   });
 });
 
@@ -97,7 +135,9 @@ describe('stop (F-15)', () => {
     mockCompletion((signal) => abortableSseResponse(chunks, signal));
     const sent = sendTurn(args());
     // Abort once the first chunk has been applied.
-    await vi.waitFor(() => expect(turnText(useStreamStore.getState().live?.steps ?? [])).toBe('Half of '));
+    await vi.waitFor(() =>
+      expect(turnText(useStreamStore.getState().live?.steps ?? [])).toBe('Half of '),
+    );
     await stopTurn();
     await sent;
     expect(useStreamStore.getState().chatId).toBeNull();
@@ -151,10 +191,14 @@ describe('retry does not duplicate the user row (F-16)', () => {
     expect(seen.pending).toMatchObject({ text: 'hello' });
   });
 
-  it('refreshes the chat\'s file list when a turn that wrote files ends, so the files button follows them', async () => {
+  it("refreshes the chat's file list when a turn that wrote files ends, so the files button follows them", async () => {
     mockCompletion(() =>
       sseResponse(
-        sseText([toolCallChunk('c1', 'create_fs_file', '{}'), toolResultChunk('c1', 'done'), contentChunk('Hi')]),
+        sseText([
+          toolCallChunk('c1', 'create_fs_file', '{}'),
+          toolResultChunk('c1', 'done'),
+          contentChunk('Hi'),
+        ]),
       ),
     );
     const a = args();
@@ -163,7 +207,7 @@ describe('retry does not duplicate the user row (F-16)', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['artifacts', 'chat-1|'] });
   });
 
-  it('numbers the pending user turn, which is the key of its reply\'s thought box', async () => {
+  it("numbers the pending user turn, which is the key of its reply's thought box", async () => {
     const seen: { pending?: unknown } = {};
     mockCompletion(() => sseResponse(sseText([contentChunk('Hi')])), seen);
     await sendTurn(args()); // a new chat: the first user turn
@@ -218,7 +262,13 @@ describe('send to an existing chat that is not cached (review fix)', () => {
     useSettingsStore.setState({ model: 'M' } as never);
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    await sendTurn({ queryClient: new QueryClient(), chatId: 'uncached-existing', text: 'hi', files: [], isNewChat: false });
+    await sendTurn({
+      queryClient: new QueryClient(),
+      chatId: 'uncached-existing',
+      text: 'hi',
+      files: [],
+      isNewChat: false,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(useToastStore.getState().toasts.some((t) => t.type === 'error')).toBe(true);
     vi.unstubAllGlobals();
@@ -245,7 +295,7 @@ describe('resumeTurn (Retry)', () => {
     expect(useStreamStore.getState().chatId).toBeNull();
   });
 
-  it('shows an HTTP error as an interrupted turn plus a toast', async () => {
+  it('shows an HTTP error as an interrupted turn, said once, in the conversation', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (path: string) =>
@@ -263,7 +313,7 @@ describe('resumeTurn (Retry)', () => {
       kind: 'error',
       message: 'No user message found to resume from.',
     });
-    expect(useToastStore.getState().toasts.some((t) => t.message === 'No user message found to resume from.')).toBe(true);
+    expect(useToastStore.getState().toasts).toHaveLength(0);
   });
 
   it('shows the turn-in-progress refusal as a toast only, no inline error row', async () => {
@@ -296,7 +346,9 @@ describe('resumeTurn (Retry)', () => {
     useSettingsStore.setState({ model: '' as never, modelName: '' as never });
     await resumeTurn(new QueryClient(), 'chat-1');
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(useToastStore.getState().toasts.some((t) => t.message === 'Select a model first')).toBe(true);
+    expect(useToastStore.getState().toasts.some((t) => t.message === 'Select a model first')).toBe(
+      true,
+    );
   });
 });
 
@@ -310,14 +362,22 @@ describe('sendTurn when the server refuses the send (400)', () => {
         }),
     );
     await sendTurn(args());
-    expect(useToastStore.getState().toasts.some((t) => t.message === 'a response is already in progress')).toBe(true);
+    expect(
+      useToastStore
+        .getState()
+        .toasts.some((t) => t.message === 'a response is already in progress'),
+    ).toBe(true);
     expect(useStreamStore.getState().interrupted).toBeNull();
     expect(useStreamStore.getState().chatId).toBeNull();
   });
 
   it('still keeps the partial reply for other failures (500)', async () => {
     mockCompletion(
-      () => new Response(JSON.stringify({ error: 'boom' }), { status: 500, headers: { 'Content-Type': 'application/json' } }),
+      () =>
+        new Response(JSON.stringify({ error: 'boom' }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        }),
     );
     await sendTurn(args());
     expect(useStreamStore.getState().interrupted).toMatchObject({ kind: 'error', message: 'boom' });
@@ -334,7 +394,11 @@ describe('a turn refused for being over the rate limit (429)', () => {
   it('shows only a toast on a send: no inline error row, nothing kept as interrupted', async () => {
     mockCompletion(limited);
     await sendTurn(args());
-    expect(useToastStore.getState().toasts.some((t) => t.message === 'Too many requests; try again shortly.')).toBe(true);
+    expect(
+      useToastStore
+        .getState()
+        .toasts.some((t) => t.message === 'Too many requests; try again shortly.'),
+    ).toBe(true);
     expect(useStreamStore.getState().interrupted).toBeNull();
     expect(useStreamStore.getState().chatId).toBeNull();
   });
@@ -343,11 +407,17 @@ describe('a turn refused for being over the rate limit (429)', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (path: string) =>
-        path === '/api/chats/chat-1/resume' ? limited() : new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }),
+        path === '/api/chats/chat-1/resume'
+          ? limited()
+          : new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }),
       ),
     );
     await resumeTurn(new QueryClient(), 'chat-1');
-    expect(useToastStore.getState().toasts.some((t) => t.message === 'Too many requests; try again shortly.')).toBe(true);
+    expect(
+      useToastStore
+        .getState()
+        .toasts.some((t) => t.message === 'Too many requests; try again shortly.'),
+    ).toBe(true);
     expect(useStreamStore.getState().interrupted).toBeNull();
   });
 });
@@ -423,8 +493,17 @@ describe('historyFromCache', () => {
 describe('starting a new chat', () => {
   const newArgs = (over: Partial<Parameters<typeof sendTurn>[0]> = {}) => {
     const queryClient = new QueryClient();
-    queryClient.setQueryData(queryKeys.chats, [{ id: 'old', title: 'Old', timestamp: 1, workspace_id: null }]);
-    return { queryClient, chatId: 'new-1', text: 'first message', files: [], isNewChat: true, ...over };
+    queryClient.setQueryData(queryKeys.chats, [
+      { id: 'old', title: 'Old', timestamp: 1, workspace_id: null },
+    ]);
+    return {
+      queryClient,
+      chatId: 'new-1',
+      text: 'first message',
+      files: [],
+      isNewChat: true,
+      ...over,
+    };
   };
 
   it('puts the chat in the detail and list caches before it navigates and before the create call returns', async () => {
@@ -443,11 +522,16 @@ describe('starting a new chat', () => {
       navigate: () =>
         seenAtNavigate.push({
           detail: a.queryClient.getQueryData(queryKeys.chat('new-1')),
-          listed: (a.queryClient.getQueryData<Array<{ id: string }>>(queryKeys.chats) ?? [])[0]?.id === 'new-1',
+          listed:
+            (a.queryClient.getQueryData<Array<{ id: string }>>(queryKeys.chats) ?? [])[0]?.id ===
+            'new-1',
         }),
     });
     await vi.waitFor(() => expect(seenAtNavigate).toHaveLength(1));
-    expect(seenAtNavigate[0]).toMatchObject({ detail: { id: 'new-1', messages: [] }, listed: true });
+    expect(seenAtNavigate[0]).toMatchObject({
+      detail: { id: 'new-1', messages: [] },
+      listed: true,
+    });
     release();
     expect(await done).toBe(true);
   });
@@ -455,7 +539,13 @@ describe('starting a new chat', () => {
   it('does not throw when the chat list is not loaded', async () => {
     mockCompletion(() => sseResponse(sseText([contentChunk('Hi')])));
     const queryClient = new QueryClient();
-    const ok = await sendTurn({ queryClient, chatId: 'new-2', text: 'x', files: [], isNewChat: true });
+    const ok = await sendTurn({
+      queryClient,
+      chatId: 'new-2',
+      text: 'x',
+      files: [],
+      isNewChat: true,
+    });
     expect(ok).toBe(true);
     expect(queryClient.getQueryData(queryKeys.chats)).toBeUndefined();
   });
@@ -465,19 +555,31 @@ describe('starting a new chat', () => {
       'fetch',
       vi.fn(async (path: string, init?: RequestInit) =>
         path === '/api/chats/new-1' && init?.method === 'PATCH'
-          ? new Response(JSON.stringify({ error: 'nope' }), { status: 500, headers: { 'Content-Type': 'application/json' } })
+          ? new Response(JSON.stringify({ error: 'nope' }), {
+              status: 500,
+              headers: { 'Content-Type': 'application/json' },
+            })
           : new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }),
       ),
     );
     const a = newArgs();
     await sendTurn(a);
     expect(a.queryClient.getQueryData(queryKeys.chat('new-1'))).toBeUndefined();
-    expect((a.queryClient.getQueryData<Array<{ id: string }>>(queryKeys.chats) ?? []).map((c) => c.id)).toEqual(['old']);
+    expect(
+      (a.queryClient.getQueryData<Array<{ id: string }>>(queryKeys.chats) ?? []).map((c) => c.id),
+    ).toEqual(['old']);
   });
 
   it('sends a temporary chat that has no cached detail', async () => {
     const fetchMock = mockCompletion(() => sseResponse(sseText([contentChunk('Hi')])));
-    const ok = await sendTurn({ queryClient: new QueryClient(), chatId: 'temp-1', text: 'hi', files: [], isNewChat: false, temporary: true });
+    const ok = await sendTurn({
+      queryClient: new QueryClient(),
+      chatId: 'temp-1',
+      text: 'hi',
+      files: [],
+      isNewChat: false,
+      temporary: true,
+    });
     expect(ok).toBe(true);
     expect(fetchMock.mock.calls.some(([p]) => p === '/v1/chat/completions')).toBe(true);
   });
@@ -485,7 +587,13 @@ describe('starting a new chat', () => {
 
 describe('a send while another chat generates', () => {
   it('posts nothing, says why, keeps the composer untouched and does not navigate', async () => {
-    useStreamStore.setState({ chatId: 'other', live: null, pending: null, interrupted: null, controller: new AbortController() });
+    useStreamStore.setState({
+      chatId: 'other',
+      live: null,
+      pending: null,
+      interrupted: null,
+      controller: new AbortController(),
+    });
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const navigate = vi.fn();
@@ -500,7 +608,13 @@ describe('a send while another chat generates', () => {
   });
 
   it('does not blame another chat when the same chat is submitted twice', async () => {
-    useStreamStore.setState({ chatId: 'chat-1', live: null, pending: null, interrupted: null, controller: new AbortController() });
+    useStreamStore.setState({
+      chatId: 'chat-1',
+      live: null,
+      pending: null,
+      interrupted: null,
+      controller: new AbortController(),
+    });
     vi.stubGlobal('fetch', vi.fn());
     const ok = await sendTurn(args());
     expect(ok).toBe(false);
@@ -508,13 +622,25 @@ describe('a send while another chat generates', () => {
   });
 
   it('Retry of the chat that is already generating is ignored without a message', async () => {
-    useStreamStore.setState({ chatId: 'chat-1', live: null, pending: null, interrupted: null, controller: new AbortController() });
+    useStreamStore.setState({
+      chatId: 'chat-1',
+      live: null,
+      pending: null,
+      interrupted: null,
+      controller: new AbortController(),
+    });
     await resumeTurn(new QueryClient(), 'chat-1');
     expect(useToastStore.getState().toasts).toHaveLength(0);
   });
 
   it('Retry shows the same explanation', async () => {
-    useStreamStore.setState({ chatId: 'other', live: null, pending: null, interrupted: null, controller: new AbortController() });
+    useStreamStore.setState({
+      chatId: 'other',
+      live: null,
+      pending: null,
+      interrupted: null,
+      controller: new AbortController(),
+    });
     await resumeTurn(new QueryClient(), 'chat-1');
     expect(useToastStore.getState().toasts.some((t) => t.message === BUSY_TOAST)).toBe(true);
   });
@@ -529,7 +655,9 @@ describe('files follow the turn', () => {
     const calls: number[] = [];
     const original = a.queryClient.invalidateQueries.bind(a.queryClient);
     vi.spyOn(a.queryClient, 'invalidateQueries').mockImplementation((filters) => {
-      if (JSON.stringify(filters?.queryKey) === JSON.stringify(artifactsKey({ chatId: 'chat-1' }))) {
+      if (
+        JSON.stringify(filters?.queryKey) === JSON.stringify(artifactsKey({ chatId: 'chat-1' }))
+      ) {
         calls.push(1);
       }
       return original(filters);
@@ -539,7 +667,9 @@ describe('files follow the turn', () => {
 
   beforeEach(() => {
     useUiStore.setState({ artifactsOpen: false });
-    useSettingsStore.setState({ modes: { ...useSettingsStore.getState().modes, fileSystemMode: false } });
+    useSettingsStore.setState({
+      modes: { ...useSettingsStore.getState().modes, fileSystemMode: false },
+    });
   });
 
   it('refreshes the files list when a file tool finishes and again at the end', async () => {
@@ -562,7 +692,11 @@ describe('files follow the turn', () => {
     window.history.pushState({}, '', '/chat/other-chat');
     mockCompletion(() => fileTurn('create_fs_file'));
     const a = args();
-    a.queryClient.setQueryData(['chat', 'chat-1'], { id: 'chat-1', messages: [], file_system_mode: 1 });
+    a.queryClient.setQueryData(['chat', 'chat-1'], {
+      id: 'chat-1',
+      messages: [],
+      file_system_mode: 1,
+    });
     await sendTurn(a);
     expect(useUiStore.getState().artifactsOpen).toBe(false);
   });
@@ -575,7 +709,11 @@ describe('files follow the turn', () => {
 
     mockCompletion(() => fileTurn('create_fs_file'));
     const a = args();
-    a.queryClient.setQueryData(['chat', 'chat-1'], { id: 'chat-1', messages: [], file_system_mode: 1 });
+    a.queryClient.setQueryData(['chat', 'chat-1'], {
+      id: 'chat-1',
+      messages: [],
+      file_system_mode: 1,
+    });
     await sendTurn(a);
     expect(useUiStore.getState().artifactsOpen).toBe(true);
   });
@@ -593,7 +731,11 @@ describe('files follow the turn', () => {
       ),
     );
     const a = args();
-    a.queryClient.setQueryData(['chat', 'chat-1'], { id: 'chat-1', messages: [], file_system_mode: 1 });
+    a.queryClient.setQueryData(['chat', 'chat-1'], {
+      id: 'chat-1',
+      messages: [],
+      file_system_mode: 1,
+    });
     let opened = 0;
     const unsubscribe = useUiStore.subscribe((s, prev) => {
       if (s.artifactsOpen && !prev.artifactsOpen) {
@@ -609,7 +751,9 @@ describe('files follow the turn', () => {
 
 describe('the chat remembers its model', () => {
   const patchBodies = (): unknown[] => {
-    const calls = (globalThis.fetch as unknown as { mock: { calls: Array<[string, RequestInit?]> } }).mock.calls;
+    const calls = (
+      globalThis.fetch as unknown as { mock: { calls: Array<[string, RequestInit?]> } }
+    ).mock.calls;
     return calls
       .filter(([, init]) => init?.method === 'PATCH')
       .map(([, init]) => JSON.parse(String(init?.body)) as unknown);
@@ -617,20 +761,34 @@ describe('the chat remembers its model', () => {
 
   it('puts last_model in the new-chat PATCH', async () => {
     mockCompletion(() => sseResponse(sseText([contentChunk('Hi')])));
-    await sendTurn({ queryClient: new QueryClient(), chatId: 'n1', text: 'hi', files: [], isNewChat: true });
+    await sendTurn({
+      queryClient: new QueryClient(),
+      chatId: 'n1',
+      text: 'hi',
+      files: [],
+      isNewChat: true,
+    });
     expect(patchBodies()[0]).toMatchObject({ last_model: 'test-model' });
   });
 
   it('saves the model once when it differs from the stored one, and not when it is the same', async () => {
     mockCompletion(() => sseResponse(sseText([contentChunk('Hi')])));
     const a = args();
-    a.queryClient.setQueryData(['chat', 'chat-1'], { id: 'chat-1', messages: [], last_model: 'old-model' });
+    a.queryClient.setQueryData(['chat', 'chat-1'], {
+      id: 'chat-1',
+      messages: [],
+      last_model: 'old-model',
+    });
     await sendTurn(a);
     expect(patchBodies()).toEqual([{ last_model: 'test-model' }]);
 
     mockCompletion(() => sseResponse(sseText([contentChunk('Hi')])));
     const b = args();
-    b.queryClient.setQueryData(['chat', 'chat-1'], { id: 'chat-1', messages: [], last_model: 'test-model' });
+    b.queryClient.setQueryData(['chat', 'chat-1'], {
+      id: 'chat-1',
+      messages: [],
+      last_model: 'test-model',
+    });
     await sendTurn(b);
     expect(patchBodies()).toEqual([]);
   });
@@ -638,7 +796,11 @@ describe('the chat remembers its model', () => {
   it('does not PATCH the model again on the next send before the chat is refetched', async () => {
     mockCompletion(() => sseResponse(sseText([contentChunk('Hi')])));
     const a = args();
-    a.queryClient.setQueryData(['chat', 'chat-1'], { id: 'chat-1', messages: [], last_model: 'old-model' });
+    a.queryClient.setQueryData(['chat', 'chat-1'], {
+      id: 'chat-1',
+      messages: [],
+      last_model: 'old-model',
+    });
     await sendTurn(a);
     await sendTurn(a);
     expect(patchBodies()).toEqual([{ last_model: 'test-model' }]);
@@ -647,14 +809,21 @@ describe('the chat remembers its model', () => {
   it('shows no toast when the server refuses the model change', async () => {
     const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
       if (init?.method === 'PATCH') {
-        return new Response(JSON.stringify({ error: 'research chat' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+        return new Response(JSON.stringify({ error: 'research chat' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        });
       }
       if (path === '/v1/chat/completions') return sseResponse(sseText([contentChunk('Hi')]));
       return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
     });
     vi.stubGlobal('fetch', fetchMock);
     const a = args();
-    a.queryClient.setQueryData(['chat', 'chat-1'], { id: 'chat-1', messages: [], last_model: 'old-model' });
+    a.queryClient.setQueryData(['chat', 'chat-1'], {
+      id: 'chat-1',
+      messages: [],
+      last_model: 'old-model',
+    });
     await sendTurn(a);
     expect(useToastStore.getState().toasts).toHaveLength(0);
   });
@@ -670,13 +839,18 @@ describe('the completion request carries the active settings', () => {
     const fetchMock = mockCompletion(() => sseResponse(sseText([contentChunk('Hi')])));
     useSettingsStore.getState().setSampling({ thinking_profile: 'none' });
     await sendTurn(args());
-    expect(lastCompletionBody(fetchMock)).toMatchObject({ enable_thinking: false, thinking_profile: 'none' });
+    expect(lastCompletionBody(fetchMock)).toMatchObject({
+      enable_thinking: false,
+      thinking_profile: 'none',
+    });
     useSettingsStore.getState().setSampling({ thinking_profile: 'general' });
   });
 
   it('sends the modes of an opened chat', async () => {
     const fetchMock = mockCompletion(() => sseResponse(sseText([contentChunk('Hi')])));
-    useSettingsStore.getState().applyChat({ id: 'chat-1', title: 't', messages: [], file_system_mode: 1 } as never, []);
+    useSettingsStore
+      .getState()
+      .applyChat({ id: 'chat-1', title: 't', messages: [], file_system_mode: 1 } as never, []);
     await sendTurn(args());
     expect(lastCompletionBody(fetchMock)).toMatchObject({ fileSystemMode: true });
     useSettingsStore.getState().resetToDefaults();
@@ -749,6 +923,23 @@ describe('stop waits for the server', () => {
     expect(invalidated).toContainEqual(queryKeys.chat('chat-1'));
     expect(useStreamStore.getState()).toMatchObject({ chatId: null, stopping: false });
     expect(useStreamStore.getState().interrupted).toMatchObject({ kind: 'stopped' });
+  });
+
+  it('a second Stop press, before or after the server answers, asks for nothing more', async () => {
+    const server = slowStopServer();
+    const sent = sendTurn(args());
+    await vi.waitFor(() =>
+      expect(turnText(useStreamStore.getState().live?.steps ?? [])).toBe('Half of '),
+    );
+    const first = stopTurn();
+    const second = stopTurn(); // while the request is in flight: the same request
+    server.releaseStop();
+    await Promise.all([first, second]);
+    // The server has answered; the turn has not ended yet (the store still says stopping).
+    await stopTurn();
+    await sent;
+    expect(server.calls.filter((c) => c.endsWith('/api/chats/chat-1/stop'))).toHaveLength(1);
+    expect(useStreamStore.getState()).toMatchObject({ chatId: null, stopping: false });
   });
 
   it('a stop request that fails says so and still ends idle', async () => {
@@ -889,7 +1080,10 @@ describe('stopIfStreaming for a turn this tab does not hold', () => {
       vi.fn(async (path: string) => {
         if (path === '/api/chats/chat-9') {
           polls += 1;
-          return new Response(JSON.stringify({ id: 'chat-9', is_running: polls < 3, messages: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+          return new Response(
+            JSON.stringify({ id: 'chat-9', is_running: polls < 3, messages: [] }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
         }
         return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
       }),
@@ -899,11 +1093,33 @@ describe('stopIfStreaming for a turn this tab does not hold', () => {
   });
 
   it('tells the user when the server did not confirm the stop, but not when the chat is simply gone (404)', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'boom' }), { status: 500, headers: { 'Content-Type': 'application/json' } })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ error: 'boom' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+      ),
+    );
     await stopIfStreaming('chat-9', true);
-    expect(useToastStore.getState().toasts.some((t) => t.message.startsWith('The server did not confirm the stop'))).toBe(true);
+    expect(
+      useToastStore
+        .getState()
+        .toasts.some((t) => t.message.startsWith('The server did not confirm the stop')),
+    ).toBe(true);
     useToastStore.setState({ toasts: [] });
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'Chat not found' }), { status: 404, headers: { 'Content-Type': 'application/json' } })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ error: 'Chat not found' }), {
+            status: 404,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+      ),
+    );
     await stopIfStreaming('chat-9', true);
     expect(useToastStore.getState().toasts).toHaveLength(0);
   });
@@ -916,9 +1132,15 @@ describe('stopIfStreaming for a turn this tab does not hold', () => {
     await expect(stopIfStreaming('chat-9', true)).resolves.toBeUndefined(); // 404: the chat is gone
   });
 
-  it('resolves when this chat\'s turn ends even if another chat has started meanwhile', async () => {
+  it("resolves when this chat's turn ends even if another chat has started meanwhile", async () => {
     useStreamStore.setState({ chatId: 'chat-1', controller: new AbortController() });
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }),
+      ),
+    );
     const done = stopIfStreaming('chat-1');
     await vi.waitFor(() => expect(useStreamStore.getState().stopping).toBe(true));
     useStreamStore.setState({ chatId: 'chat-2' }); // another turn took the store
@@ -1101,34 +1323,46 @@ describe('refusals, aborts and leaks around the retry window', () => {
     useStreamStore.setState({ interrupted: stopped });
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        new Response(JSON.stringify({ error: 'No user message found to resume from.' }), {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' },
-        }),
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ error: 'No user message found to resume from.' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' },
+          }),
       ),
     );
     await resumeTurn(new QueryClient(), 'chat-1');
-    expect(useStreamStore.getState().interrupted).toMatchObject({ chatId: 'chat-1', kind: 'stopped' });
-    expect(useToastStore.getState().toasts.some((t) => t.message.includes('No user message'))).toBe(true);
+    expect(useStreamStore.getState().interrupted).toMatchObject({
+      chatId: 'chat-1',
+      kind: 'stopped',
+    });
+    expect(useToastStore.getState().toasts.some((t) => t.message.includes('No user message'))).toBe(
+      true,
+    );
   });
 
   it('a temporary chat on the landing page does not open the files drawer', async () => {
     window.history.pushState({}, '', '/');
     useUiStore.setState({ temporaryChatId: 'chat-1', artifactsOpen: false });
-    useSettingsStore.setState({ modes: { ...useSettingsStore.getState().modes, fileSystemMode: true } });
+    useSettingsStore.setState({
+      modes: { ...useSettingsStore.getState().modes, fileSystemMode: true },
+    });
     vi.stubGlobal(
       'fetch',
       vi.fn(async (path: string) =>
         path === '/v1/chat/completions'
-          ? sseResponse(sseText([toolCallChunk('c1', 'create_fs_file', '{}'), toolResultChunk('c1', 'done')]))
+          ? sseResponse(
+              sseText([toolCallChunk('c1', 'create_fs_file', '{}'), toolResultChunk('c1', 'done')]),
+            )
           : new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }),
       ),
     );
     await sendTurn({ ...args(), temporary: true });
     expect(useUiStore.getState().artifactsOpen).toBe(false);
     useUiStore.setState({ temporaryChatId: null });
-    useSettingsStore.setState({ modes: { ...useSettingsStore.getState().modes, fileSystemMode: false } });
+    useSettingsStore.setState({
+      modes: { ...useSettingsStore.getState().modes, fileSystemMode: false },
+    });
   });
 
   it('a Retry 400 for a chat that is not shown keeps no empty error row and shows the toast', async () => {
@@ -1136,16 +1370,19 @@ describe('refusals, aborts and leaks around the retry window', () => {
     useStreamStore.setState({ interrupted: stopped });
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        new Response(JSON.stringify({ error: 'No user message found to resume from.' }), {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' },
-        }),
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ error: 'No user message found to resume from.' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' },
+          }),
       ),
     );
     await resumeTurn(new QueryClient(), 'chat-1');
     expect(useStreamStore.getState().interrupted).toBeNull(); // the row was dismissed when the chat was left
-    expect(useToastStore.getState().toasts.some((t) => t.message.includes('No user message'))).toBe(true);
+    expect(useToastStore.getState().toasts.some((t) => t.message.includes('No user message'))).toBe(
+      true,
+    );
   });
 
   it('puts the stopped row back for a refused send in a temporary chat (shown on the landing page)', async () => {

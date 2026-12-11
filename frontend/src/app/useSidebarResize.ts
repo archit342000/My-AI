@@ -22,7 +22,7 @@ export const RESIZE_KEY_STEP = 16;
  * remembered by the store. Like the legacy page, `--sidebar-width` follows the sidebar's real width (0 on a phone)
  * so `main` keeps clear of it, and the expanded width is published as `--sidebar-expanded-width`.
  */
-export function useSidebarResize(aside: RefObject<HTMLElement | null>) {
+export function useSidebarResize(aside: RefObject<HTMLElement | null>, phone = false) {
   const width = useUiStore((s) => s.sidebarWidth);
   const collapsed = useUiStore((s) => s.sidebarCollapsed);
   const setWidth = useUiStore((s) => s.setSidebarWidth);
@@ -51,7 +51,7 @@ export function useSidebarResize(aside: RefObject<HTMLElement | null>) {
       observer?.disconnect();
       root.style.removeProperty('--sidebar-width');
     };
-  }, [aside, collapsed, width]);
+  }, [aside, collapsed, width, phone]);
 
   const onPointerDown = useCallback((event: PointerEvent<HTMLElement>) => {
     // The collapsed rail and the phone drawer have a fixed width.

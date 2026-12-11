@@ -59,3 +59,57 @@ describe('useAutoFollow on a viewport resize', () => {
     expect(listeners.size).toBe(0);
   });
 });
+
+describe('useAutoFollow on opening a chat', () => {
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => {
+      fn(0);
+      return 0;
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  function open(scrollHeight: number, forceKey: unknown = null) {
+    const el = document.createElement('div');
+    Object.defineProperty(el, 'scrollHeight', { value: scrollHeight, configurable: true });
+    Object.defineProperty(el, 'clientHeight', { value: 600, configurable: true });
+    const scrollTo = vi.fn<(options?: ScrollToOptions) => void>();
+    el.scrollTo = scrollTo as HTMLElement['scrollTo'];
+    const view = renderHook(({ key }) => useAutoFollow({ current: el }, 'c1', key), {
+      initialProps: { key: forceKey },
+    });
+    return { el, scrollTo, view };
+  }
+
+  it('a short chat rests at its start', () => {
+    const { scrollTo } = open(700);
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: 'instant' });
+  });
+
+  it('a long chat opens at its end', () => {
+    const { scrollTo } = open(2000);
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 2000, behavior: 'instant' });
+  });
+
+  it('a chat opened with a message on its way is followed from the start', () => {
+    const { scrollTo } = open(700, { text: 'hi' });
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 700, behavior: 'instant' });
+  });
+
+  it('sending in a short chat that rested at the start follows the reply', () => {
+    const { scrollTo, view } = open(700);
+    scrollTo.mockClear();
+    view.rerender({ key: { text: 'next' } });
+    expect(scrollTo).toHaveBeenCalledWith({ top: 700, behavior: 'instant' });
+  });
+
+  it('a window resize leaves a rested chat at its start, until the person acts', () => {
+    const { el, scrollTo } = open(700);
+    scrollTo.mockClear();
+    act(() => window.dispatchEvent(new Event('resize')));
+    expect(scrollTo).not.toHaveBeenCalled();
+    el.dispatchEvent(new Event('wheel'));
+    act(() => window.dispatchEvent(new Event('resize')));
+    expect(scrollTo).toHaveBeenCalledWith({ top: 700, behavior: 'instant' });
+  });
+});

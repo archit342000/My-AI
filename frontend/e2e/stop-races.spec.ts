@@ -104,30 +104,38 @@ test.beforeEach(async ({ page }) => {
 
 async function startAndStop(page: Page) {
   await page.goto('/');
-  await page.locator('#chat-textarea').fill('Hold on');
+  await page.getByLabel('Message', { exact: true }).fill('Hold on');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
-  await page.getByRole('button', { name: 'Stop generating' }).click();
-  // Until the server has answered the stop, the chat is busy.
-  await expect(page.getByRole('button', { name: 'Stopping' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Stop the reply' })).toBeVisible();
+  await page.getByRole('button', { name: 'Stop the reply' }).click();
+  // Until the server has answered the stop, the chat is busy. The box cannot disable Stop, so it
+  // stays in its place; pressing it again must ask the server for nothing more (checked below,
+  // after the server has answered).
+  await expect(page.getByRole('button', { name: 'Stop the reply' })).toBeVisible();
+  await page.getByRole('button', { name: 'Stop the reply' }).click();
   await expect(page.locator('.bot-message')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Retry' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeDisabled();
 }
 
-test('Retry after Stop waits for the server and is then not refused', async ({ page }) => {
+test('Stop pressed twice asks once; Try again after it waits for the server, then works', async ({
+  page,
+}) => {
   const events = await mockServer(page);
   await startAndStop(page);
   const getsBeforeAnswer = events.filter((e) => e === 'chat-get').length;
-  await expect(page.getByRole('button', { name: 'Retry' })).toBeEnabled({
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeEnabled({
     timeout: STOP_DELAY_MS + 3000,
   });
   expect(events.indexOf('stop-answered')).toBeGreaterThan(-1);
+  // Stop was pressed twice while the request was in flight: the server was asked once. (The press
+  // after the answer is covered by the unit tests of `stopTurn` and of the composer.)
+  expect(events.filter((e) => e === 'stop')).toHaveLength(1);
   // the chat was refetched only after the stop was answered
   expect(
     events.slice(0, events.indexOf('stop-answered')).filter((e) => e === 'chat-get').length,
   ).toBe(getsBeforeAnswer);
   await expect(page.locator('.bot-message')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('.bot-message').last()).toContainText('Hello there, friend!');
   // refused once right after the stop, repeated, then accepted: no refusal reaches the user
   expect(events.filter((e) => e === 'resume')).toHaveLength(2);
@@ -140,7 +148,7 @@ test('a new message after Stop starts a turn and no refusal appears', async ({ p
   await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible({
     timeout: STOP_DELAY_MS + 3000,
   });
-  await page.locator('#chat-textarea').fill('Next one');
+  await page.getByLabel('Message', { exact: true }).fill('Next one');
   await page.keyboard.press('Enter');
   await expect(page.locator('.bot-message').last()).toContainText('Hello there, friend!');
   expect(events.filter((e) => e === 'completion')).toHaveLength(3);
@@ -150,9 +158,9 @@ test('a new message after Stop starts a turn and no refusal appears', async ({ p
 test('deleting the chat that is generating stops it first', async ({ page }) => {
   const events = await mockServer(page);
   await page.goto('/');
-  await page.locator('#chat-textarea').fill('Hold on');
+  await page.getByLabel('Message', { exact: true }).fill('Hold on');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop the reply' })).toBeVisible();
   await page.locator('.chat-list-item').first().click({ button: 'right' });
   await page.getByRole('menuitem', { name: /Delete/ }).click();
   await page.getByRole('button', { name: 'Delete chat', exact: true }).click();

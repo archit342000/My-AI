@@ -43,11 +43,11 @@ test('files staged for a new chat that is abandoned are deleted: New Chat leaves
   await page
     .locator('input[type=file]')
     .setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('abc') });
-  await expect(page.locator('.composer-chips')).toContainText('notes.txt');
-  await expect(page.locator('.composer-chips')).toContainText('Ready');
+  await expect(page.locator('.composer-chip')).toContainText('notes.txt');
+  await expect(page.locator('.composer-chip')).toContainText('Ready');
   await page.getByRole('button', { name: 'New Chat' }).click();
   await expect.poll(() => deleted).toEqual(['file-1']);
-  await expect(page.locator('.composer-chips')).toHaveCount(0);
+  await expect(page.locator('.composer-chip')).toHaveCount(0);
 });
 
 test('a chip stays with the chat it was uploaded for', async ({ page }) => {
@@ -61,23 +61,23 @@ test('a chip stays with the chat it was uploaded for', async ({ page }) => {
   await page
     .locator('input[type=file]')
     .setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('abc') });
-  await expect(page.locator('.composer-chips')).toContainText('Ready');
+  await expect(page.locator('.composer-chip')).toContainText('Ready');
   await page.evaluate(() => {
     window.history.pushState({}, '', '/chat/chat-b');
     window.dispatchEvent(new PopStateEvent('popstate'));
   });
-  await expect(page.locator('.composer-chips')).toHaveCount(0);
+  await expect(page.locator('.composer-chip')).toHaveCount(0);
   await page.evaluate(() => {
     window.history.pushState({}, '', '/chat/chat-a');
     window.dispatchEvent(new PopStateEvent('popstate'));
   });
-  await expect(page.locator('.composer-chips')).toContainText('notes.txt');
+  await expect(page.locator('.composer-chip')).toContainText('notes.txt');
 });
 
 test('a file dropped on the page gets a chip', async ({ page }) => {
   await mockFiles(page);
   await page.goto('/');
-  await expect(page.locator('#chat-textarea')).toBeVisible();
+  await expect(page.getByLabel('Message', { exact: true })).toBeVisible();
   await page.evaluate(() => {
     const data = new DataTransfer();
     data.items.add(new File(['abc'], 'dropped.txt', { type: 'text/plain' }));
@@ -89,16 +89,16 @@ test('a file dropped on the page gets a chip', async ({ page }) => {
       new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }),
     );
   });
-  await expect(page.locator('.composer-chips')).toContainText('dropped.txt');
+  await expect(page.locator('.composer-chip')).toContainText('dropped.txt');
 });
 
 test('/help opens a readable list of commands', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#chat-textarea').fill('/help');
+  await page.getByLabel('Message', { exact: true }).fill('/help');
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Commands and skills' });
   await expect(dialog).toContainText('/skills');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator('#chat-textarea')).toBeFocused();
+  await expect(page.getByLabel('Message', { exact: true })).toBeFocused();
 });

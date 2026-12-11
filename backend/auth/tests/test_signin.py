@@ -349,3 +349,68 @@ def test_the_stored_name_is_the_requested_one_never_one_from_the_post(client, re
     response = client.post("/api/devices/enroll", json={"nonce": nonce, "name": "Other"}, headers={"Origin": ORIGIN})
     assert response.status_code == 201 and response.get_json()["name"] == "Pixel 9"
     assert [d["name"] for d in real_db.list_devices(users[0]["id"])] == ["Pixel 9"]
+
+
+# --- The look of the three pages (MA-150): token colours, the mark, the dots and the drawing, all inline ---
+
+def _style(text):
+    return re.search(r"<style>(.*?)</style>", text, re.S).group(1)
+
+
+def test_the_signin_page_has_the_mark_the_name_and_the_working_dots(client):
+    text = open_page(client).get_data(as_text=True)
+    assert text.count("<circle") == 21 and 'class="mark"' in text and "<span>My AI</span>" in text
+    assert re.search(
+        r'class="work"><span class="dots"[^>]*><i></i><i></i><i></i></span><span>Signing you in\u2026</span>', text)
+
+
+@pytest.mark.parametrize("code,sentence", [
+    ("invalid_request", "The device name is missing or too long."),
+    ("signin_not_configured", "Sign-in is not set up on this server. Ask its owner."),
+    ("rate_limited", "Too many tries. Wait a minute and try again."),
+    ("network", "Something went wrong. Close this page and try again."),
+])
+def test_each_error_page_says_what_happened_and_what_to_do(code, sentence):
+    text = signin.render_error(code)
+    assert "<h1>Sign-in did not work</h1>" in text and f'<p class="mut">{sentence}</p>' in text
+    assert "<p>You can close this page.</p>" in text and f'data-error="{code}"' in text
+    assert text.count("<path") == 2 and 'class="draw"' in text and "<button" not in text
+
+
+def test_the_done_page_has_the_mark_the_name_and_one_line_and_no_script(client):
+    text = client.get("/device-signin/done").get_data(as_text=True)
+    assert text.count("<circle") == 21 and "<span>My AI</span>" in text
+    assert text.count("You can return to the app.") == 1
+    assert "<script" not in text and "onclick" not in text
+
+
+def test_the_style_holds_token_colours_for_day_and_night_and_nothing_from_elsewhere(client):
+    style = _style(open_page(client).get_data(as_text=True))
+    day = ("#F4F2EE", "#171A21", "#4A4F5A", "#08539E", "#2F8AE5")
+    night = ("#070708", "#F4F5F7", "#A9ADB6", "#8FC2F4", "#5FA8EE")
+    for token in day + night:
+        assert token in style
+    assert not re.search(r"#(1b1b1f|fff|e6e6ea|121214)\b", style.lower())
+    assert "url(" not in style and "@import" not in style and "system-ui" in style
+    assert "prefers-color-scheme:dark" in style
+
+
+def test_the_dots_move_by_style_only_and_stand_still_under_less_motion(client):
+    style = _style(open_page(client).get_data(as_text=True))
+    assert ".dots i{" in style and "animation:dotBounce 1.4s ease-in-out infinite" in style
+    assert "@keyframes dotBounce" in style
+    assert "@media(prefers-reduced-motion:reduce){.dots i{animation:none}}" in style
+
+
+@pytest.mark.parametrize("html", [signin.render_signin("n"), signin.render_error("rate_limited"), signin.render_done()])
+def test_no_page_uses_a_style_attribute_or_loads_anything(html):
+    for forbidden in ("style=", "url(", "<img", "<link", "src="):
+        assert forbidden not in html
+
+
+def test_the_csps_are_the_fixed_skeleton_with_the_computed_hashes():
+    skeleton = ("default-src 'none'; script-src {script}; style-src {style}; connect-src 'self'; "
+                "form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
+    assert signin.PAGE_CSP == skeleton.format(script=signin.SCRIPT_HASH, style=signin.STYLE_HASH)
+    assert signin.DONE_CSP == ("default-src 'none'; style-src " + signin.STYLE_HASH
+                               + "; form-action 'none'; base-uri 'none'; frame-ancestors 'none'")

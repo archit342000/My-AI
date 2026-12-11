@@ -11,16 +11,27 @@ import { useMatch, useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { modelConfigQuery, modelsApi, settingsKeys, skillsApi } from '../../api/settings';
 import { Icon } from '../../components/icons/Icon';
-import { cx, Notice, Popover, rovingTarget, showToast } from '@archit342000/console-react';
+import {
+  cx,
+  MessageBox,
+  Notice,
+  Popover,
+  PHONE_QUERY,
+  rovingTarget,
+  showToast,
+  useMediaQuery,
+} from '@archit342000/console-react';
 import { deleteFile, uploadFile } from '../../api/files';
 import { useAttachmentStore } from '../../state/attachment-store';
 import type { UploadedFile } from '../../api/completions';
 import { useSettingsStore } from '../../state/settings-store';
 import { queryKeys } from '../../api/chats';
 import { useUiStore } from '../../state/ui-store';
+import { discardTemporaryChat, startTemporaryChat } from '../chat/temporary-chat';
+import { discardNewChatDraft } from './draft-cleanup';
 import { useStreamStore } from '../../state/stream-store';
 import { sendTurn, stopTurn } from '../chat/send-turn';
-import { rippleSphere } from '../../lib/sphere-signal';
+import { rippleSphere } from '@archit342000/console-sphere';
 import { useOnline } from '../../hooks/useOnline';
 import { ActiveTools } from '../tools/ActiveTools';
 import { useChatDetail } from '../chat/useChatQueries';
@@ -29,6 +40,9 @@ import { matchSlashCommands, slashCommandsFor, type SlashCommand } from './slash
 import { allReady, nextToUpload, toUploadedFiles, type Attachment } from './attachments';
 import { AttachmentChip } from './AttachmentChip';
 import { HelpDialog } from './HelpDialog';
+import { TemporaryNote } from './TemporaryNote';
+import { ClarificationPrompt } from '../chat/ClarificationPrompt';
+import { useSlashComboboxAttrs } from './useSlashComboboxAttrs';
 import { filesIn, useFileDrop } from './useFileDrop';
 import { ToolsMenu } from '../tools/ToolsMenu';
 import { useOpenSettings } from '../settings/settings-nav';
@@ -92,7 +106,6 @@ export function Composer() {
   // there is refused with an explanation.
   const openChatId = routeChatId ?? temporaryChatId;
   const streaming = useStreamStore((s) => openChatId !== null && s.chatId === openChatId);
-  const stopping = useStreamStore((s) => s.stopping);
   // What was last sent, to put back if the server refuses it after the box was cleared.
   const lastSent = useRef<{ chatId: string; text: string; attachments: Attachment[] } | null>(null);
   const openChat = useRef(openChatId);
@@ -100,6 +113,14 @@ export function Composer() {
     openChat.current = openChatId;
   }, [openChatId]);
   const detail = useChatDetail(routeChatId);
+  // A question the assistant has asked while it works. The stream store holds one turn, so only the
+  // open chat's own question is docked here.
+  // A turn that was stopped or failed keeps its live data until it ends, but it asks nothing now.
+  const request = useStreamStore((s) =>
+    openChatId !== null && s.chatId === openChatId && s.interrupted?.chatId !== openChatId
+      ? (s.live?.pendingRequest ?? null)
+      : null,
+  );
   // Staged files belong to the chat they were uploaded for: the open chat, the temporary chat, or the draft id
   // of the next new chat. The list shown is the open chat's own.
   const draftChatId = useAttachmentStore((s) => s.draftChatId);
@@ -117,6 +138,9 @@ export function Composer() {
     setText('');
   }, [routeChatId]);
 
+  // The box is not drawn while a chat that failed to load is shown; the effects below follow its
+  // mounting.
+  const boxShown = !(routeChatId && detail.isError && !detail.data);
   // The transcript pads its bottom by the composer's height, so the last message clears it (F-19).
   useEffect(() => {
     const el = inputArea.current;
@@ -130,14 +154,14 @@ export function Composer() {
       observer.disconnect();
       root.style.removeProperty('--composer-h');
     };
-  }, []);
+  }, [boxShown]);
 
   useEffect(() => {
     const el = area.current;
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, MAX_TEXTAREA_PX)}px`;
-  }, [text]);
+  }, [text, boxShown]);
 
   // Upload queue: start queued chips of every chat up to the concurrency limit. `started` guards against a
   // second start when the effect runs twice (StrictMode) before the status update lands.
@@ -188,14 +212,16 @@ export function Composer() {
     }
   }, [lists, refreshChatList]);
 
+  const phone = useMediaQuery(PHONE_QUERY);
   const commands = useMemo(() => slashCommandsFor(skills.data), [skills.data]);
   const slashMatches = matchSlashCommands(commands, text);
   const slashOpen = slashMatches.length > 0 && dismissedFor !== text;
   const active = Math.min(activeIndex, Math.max(0, slashMatches.length - 1));
   const ready = allReady(attachments);
   const nothingToSend = text.trim().length === 0 && attachments.length === 0;
-  // Only a running upload or a missing model disables the button; with an empty box it stays blue (as in the
-  // legacy UI) and a click does nothing. Another chat that is generating is explained by the refusal toast.
+  // Send is off while an upload runs, no model is chosen or there is no connection. The library box
+  // also treats empty words as nothing to send, so a message of only files cannot be sent. Another
+  // chat that is generating is explained by the refusal toast.
   const sendBlocked = !hasModel || !ready || !online;
   const canSend = !streaming && !sendBlocked && !nothingToSend;
 
@@ -228,7 +254,7 @@ export function Composer() {
     [key],
   );
 
-  const { dragging } = useFileDrop(inputArea, addFiles);
+  const { dragging } = useFileDrop(inputArea, addFiles, boxShown);
 
   function retry(attachmentKey: string) {
     useAttachmentStore.getState().update(key, attachmentKey, { status: 'queued', error: null });
@@ -265,6 +291,23 @@ export function Composer() {
     if (content === '/skills') {
       setText('');
       openSettings('skills');
+      return;
+    }
+    // The same two actions as the panel's New chat and Temporary chat rows.
+    if (content === '/new') {
+      setText('');
+      void discardTemporaryChat(queryClient);
+      void discardNewChatDraft(queryClient);
+      useUiStore.getState().setNewChatWorkspaceId(null);
+      navigate('/');
+      return;
+    }
+    if (content === '/temp') {
+      setText('');
+      // Leaves any temporary chat that is open first, so the one started is a fresh one.
+      if (useUiStore.getState().temporaryChatId) await discardTemporaryChat(queryClient);
+      navigate('/');
+      startTemporaryChat();
       return;
     }
     if (content === '/help') {
@@ -313,8 +356,14 @@ export function Composer() {
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    // Enter while an IME is composing confirms the candidate, it must not send (F-21).
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    // Safari ends a composition with an Enter whose `isComposing` is already false (key code 229):
+    // it confirms the candidate and must not send. The box checks `isComposing` only, so take the
+    // key.
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode === 229) {
+      event.preventDefault();
+      return;
+    }
+    if (event.nativeEvent.isComposing) return;
     if (slashOpen) {
       const next = rovingTarget(event.key, active, slashMatches.length);
       if (next !== null && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
@@ -335,25 +384,31 @@ export function Composer() {
         return;
       }
     }
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      void send();
-    }
+    // Any other Enter is the box's own: it sends, or makes a new line with Shift.
   }
 
-  // A chat that failed to load has nothing to send to.
-  if (routeChatId && detail.isError && !detail.data) return null;
-
   const listId = 'slash-command-listbox';
+  useSlashComboboxAttrs(area, slashOpen, listId, active);
+
+  // A chat that failed to load has nothing to send to.
+  if (!boxShown) return null;
+
   return (
     <div
       id="chat-input-area"
       ref={inputArea}
       style={{ transform: keyboard ? `translateY(-${keyboard}px)` : undefined }} // dynamic-style
     >
+      <TemporaryNote />
+      {request && openChatId ? (
+        <ClarificationPrompt key={request.id} chatId={openChatId} request={request} />
+      ) : null}
       {!online ? (
         <Notice tone="warn" className="offline-notice">
-          No connection. Everything here is saved; sending is paused until you are back online.
+          <b>No connection.</b>{' '}
+          {phone
+            ? 'Sending is paused until you are back online.'
+            : 'Everything here is saved; sending is paused until you are back online.'}
         </Notice>
       ) : null}
       <HelpDialog
@@ -364,31 +419,19 @@ export function Composer() {
         }}
         commands={commands}
       />
-      {!hasModel ? (
-        <div className="composer-hint" role="note">
-          Choose a model in Settings first
-        </div>
-      ) : null}
+      {!hasModel ? <Notice>Choose a model in Settings first</Notice> : null}
 
       <div
-        className={cx('input-container', dragging && 'input-container--drop')}
+        className={cx(
+          'input-container',
+          dragging && 'input-container--drop',
+          (sendBlocked || streaming) && 'input-container--send-off',
+        )}
         ref={inputContainer}
       >
         {dragging ? (
           <div className="composer-drop-hint" role="status">
             Drop files to attach
-          </div>
-        ) : null}
-        {attachments.length > 0 ? (
-          <div className="composer-chips" aria-label="Attached files">
-            {attachments.map((a) => (
-              <AttachmentChip
-                key={a.key}
-                item={a}
-                onRemove={() => remove(a.key)}
-                onRetry={() => retry(a.key)}
-              />
-            ))}
           </div>
         ) : null}
         <Popover
@@ -427,22 +470,19 @@ export function Composer() {
           aria-hidden="true"
           onChange={(e) => onFiles(e)}
         />
-        <textarea
-          id="chat-textarea"
-          ref={area}
-          rows={1}
+        <MessageBox
           value={text}
-          role="combobox"
-          aria-expanded={slashOpen}
-          aria-controls={slashOpen ? listId : undefined}
-          aria-autocomplete="list"
-          aria-activedescendant={slashOpen ? `${listId}-${active}` : undefined}
-          placeholder={online ? 'Start a conversation…' : 'Waiting for a connection…'}
-          disabled={!online}
-          onChange={(e) => {
-            setText(e.target.value);
+          onChange={(value) => {
+            setText(value);
             setActiveIndex(0);
           }}
+          onSend={() => void send()}
+          onStop={() => void stopTurn()}
+          busy={streaming}
+          placeholder={online ? 'Start a conversation…' : 'Waiting for a connection…'}
+          label="Message"
+          disabled={!online}
+          sendDisabled={!hasModel || !ready}
           onKeyDown={onKeyDown}
           onPaste={(e) => {
             // A pasted file is staged; pasted text still goes into the box.
@@ -451,51 +491,32 @@ export function Composer() {
             e.preventDefault();
             addFiles(pasted);
           }}
+          inputRef={area}
+          tools={
+            <>
+              <button
+                type="button"
+                className="ui-icon-button"
+                title="Attach files"
+                aria-label="Attach files"
+                onClick={() => fileInput.current?.click()}
+              >
+                <Icon name="attach" size={19} />
+              </button>
+              <ToolsMenu onOpenHelp={() => setHelpOpen(true)} />
+              {/* The chips step aside while a command list or a question is open, as drawn. */}
+              {slashOpen || request ? null : <ActiveTools />}
+              {attachments.map((a) => (
+                <AttachmentChip
+                  key={a.key}
+                  item={a}
+                  onRemove={() => remove(a.key)}
+                  onRetry={() => retry(a.key)}
+                />
+              ))}
+            </>
+          }
         />
-        <div className="composer-row">
-          <div className="composer-left">
-            <button
-              id="attach-btn"
-              type="button"
-              className="ui-icon-button"
-              title="Attach files"
-              aria-label="Attach files"
-              onClick={() => fileInput.current?.click()}
-            >
-              <Icon name="attach" size={19} />
-            </button>
-            <ToolsMenu sheetAnchorRef={inputContainer} />
-            <ActiveTools />
-          </div>
-          <div id="send-btn-wrapper">
-            {streaming ? (
-              <button
-                id="send-btn"
-                type="button"
-                className="ui-button ui-button--primary send-btn"
-                title={stopping ? 'Stopping' : 'Stop'}
-                aria-label={stopping ? 'Stopping' : 'Stop generating'}
-                disabled={stopping}
-                onClick={() => void stopTurn()}
-              >
-                <span className="send-btn__stop" aria-hidden="true" />
-              </button>
-            ) : (
-              <button
-                id="send-btn"
-                type="button"
-                className="ui-button ui-button--primary send-btn"
-                title="Send"
-                aria-label="Send message"
-                disabled={sendBlocked}
-                aria-disabled={nothingToSend ? true : undefined}
-                onClick={() => void send()}
-              >
-                <Icon name="send" size={20} />
-              </button>
-            )}
-          </div>
-        </div>
       </div>
     </div>
   );

@@ -1,12 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
+import { bareThings, litPixels } from './bare-things';
 
 // The screens that need no saved data (home, every part of settings, logs, the two dead ends), at
 // computer, tablet and phone widths, day and night: the page never scrolls sideways, nothing is
-// logged as an error, and no words sit on the bare sphere without their fade behind them. The
+// logged as an error, and the sphere's dots give way to everything that stands bare on it (rule book
+// 3.3): no lit pixel of its canvas inside the box of any bare thing, which is told to the sphere. The
 // devices part is drawn from a list this spec answers itself.
 
-const SCREENS = [
-  { name: 'home', path: '/' },
+const SCREENS: ReadonlyArray<{ name: string; path: string; words?: readonly string[] }> = [
+  { name: 'home', path: '/', words: ['Hello there', 'How can I help you today?', 'Ready'] },
   { name: 'settings, list of parts', path: '/?settings=list' },
   { name: 'settings', path: '/?settings=chat' },
   { name: 'settings, models', path: '/?settings=models' },
@@ -17,9 +19,9 @@ const SCREENS = [
   { name: 'settings, agents', path: '/?settings=agents' },
   { name: 'settings, system', path: '/?settings=system' },
   { name: 'logs', path: '/logs' },
-  { name: 'page not found', path: '/no-such-page' },
-  { name: 'chat not found', path: '/chat/no-such-chat' },
-] as const;
+  { name: 'page not found', path: '/no-such-page', words: ['This page does not exist.'] },
+  { name: 'chat not found', path: '/chat/no-such-chat', words: ['no longer exists', 'Ready'] },
+];
 
 const SIZES = [
   { name: 'computer', width: 1440, height: 900 },
@@ -29,50 +31,86 @@ const SIZES = [
 
 const THEMES = ['light', 'dark'] as const;
 
-/** Visible words whose nearest painted surface is the page itself (the sphere), not a panel or a fade. */
-function wordsOnBareSphere(page: Page) {
-  return page.evaluate(() => {
-    const painted = (el: Element) => {
-      if (el.classList.contains('on-sphere')) return true;
-      const style = getComputedStyle(el);
-      const filter = style.backdropFilter || style.getPropertyValue('-webkit-backdrop-filter');
-      if (filter && filter !== 'none') return true;
-      if (style.backgroundImage !== 'none') return true;
-      const alpha = /rgba?\(([^)]+)\)/.exec(style.backgroundColor)?.[1]?.split(/[,/ ]+/)[3];
-      return style.backgroundColor !== 'transparent' && (alpha === undefined || Number(alpha) > 0);
-    };
-    const found: string[] = [];
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.textContent?.trim();
-      const parent = node.parentElement;
-      if (!text || !parent || parent.closest('script, style, [hidden], [aria-hidden="true"]')) {
-        continue;
-      }
-      const box = parent.getBoundingClientRect();
-      const style = getComputedStyle(parent);
-      // Screen-reader-only text and anything not drawn does not count.
-      if (box.width <= 1 || box.height <= 1 || style.visibility === 'hidden') continue;
-      if (Number(style.opacity) === 0) continue;
-      let el: Element | null = parent;
-      let covered = false;
-      while (el && el !== document.body && el !== document.documentElement) {
-        if (painted(el)) {
-          covered = true;
-          break;
-        }
-        el = el.parentElement;
-      }
-      if (!covered) found.push(text.slice(0, 40));
-    }
-    return found;
-  });
+/** Waits until the bare things stop moving (an entrance, a panel sliding), then returns them. */
+async function settledBareThings(page: Page) {
+  // An entrance or a slide in progress hides things (opacity 0) or moves them: wait for it to end. Asked again
+  // at every look, because one can start after the first (the panel's fade when a screen turns open).
+  const animationsDone = () =>
+    page.waitForFunction(() =>
+      document
+        .getAnimations()
+        .every(
+          (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
+        ),
+    );
+  await animationsDone();
+  let before = JSON.stringify(await bareThings(page));
+  for (let tries = 0; tries < 20; tries++) {
+    await page.waitForTimeout(250);
+    await animationsDone();
+    const now = JSON.stringify(await bareThings(page));
+    if (now === before) return bareThings(page);
+    before = now;
+  }
+  throw new Error('The screen never stood still');
+}
+
+/**
+ * The sphere is told where every bare thing stands, and draws no lit pixel inside any of them: in two
+ * frames while it is awake and, on the home screen, in the still frame after it has come to rest.
+ */
+async function expectDotsGiveWay(
+  page: Page,
+  alsoAtRest: boolean,
+  expectWords: readonly string[] = [],
+) {
+  // A pointer move wakes the sphere; the rest of the check is timed from it.
+  await page.mouse.move(700, 450);
+  await page.mouse.move(720, 470);
+  const things = await settledBareThings(page);
+  // The detector must have found what is on the screen, or an empty list would pass for anything.
+  for (const words of expectWords) {
+    expect(
+      things.map((thing) => thing.what),
+      `a bare thing "${words}"`,
+    ).toContainEqual(expect.stringContaining(words));
+  }
+  expect(
+    things.filter((thing) => !thing.reported).map((thing) => thing.what),
+    'bare things the sphere is not told about (put them in an OnSphere or mark them data-sphere-shape)',
+  ).toEqual([]);
+
+  await page.mouse.move(700, 450);
+  const first = await litPixels(page, things);
+  await page.waitForTimeout(400);
+  const second = await litPixels(page, things);
+  expect(first.inside).toEqual([]);
+  expect(second.inside).toEqual([]);
+  // The sphere is drawing: lit pixels elsewhere, and a moving picture while it is awake.
+  expect(first.outside).toBeGreaterThan(50);
+  expect(second.fingerprint).not.toBe(first.fingerprint);
+
+  if (!alsoAtRest) return;
+  // Left alone it is awake for 2.5 s, then eases to a stop (about 5 s in all): a still frame.
+  let still = await litPixels(page, things);
+  await expect
+    .poll(
+      async () => {
+        const before = still.fingerprint;
+        await page.waitForTimeout(500);
+        still = await litPixels(page, things);
+        return still.fingerprint === before;
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(true);
+  expect(still.inside).toEqual([]);
 }
 
 for (const theme of THEMES) {
   for (const size of SIZES) {
     for (const screen of SCREENS) {
-      test(`${screen.name}, ${size.name}, ${theme}: fits, logs no error, keeps words off the bare sphere`, async ({
+      test(`${screen.name}, ${size.name}, ${theme}: fits, logs no error, gives way to everything bare on it`, async ({
         page,
       }) => {
         const errors: string[] = [];
@@ -121,9 +159,73 @@ for (const theme of THEMES) {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(sideways).toBeLessThanOrEqual(0);
-        expect(await wordsOnBareSphere(page)).toEqual([]);
+        // A phone's chat top bar has no status light (the thought box and the message box say what is going on).
+        const words = (screen.words ?? []).filter(
+          (word) =>
+            !(size.name === 'phone' && screen.path.startsWith('/chat/') && word === 'Ready'),
+        );
+        await expectDotsGiveWay(page, screen.path === '/', words);
         expect(errors).toEqual([]);
       });
     }
   }
 }
+
+// The standard asks for solid panels as well: with them the open home screen looks the same.
+for (const theme of THEMES) {
+  test(`home, computer, ${theme}, solid panels: the dots give way to everything bare on it`, async ({
+    page,
+  }) => {
+    await page.addInitScript((mode) => {
+      localStorage.setItem('my_ai_theme_mode', mode);
+      localStorage.setItem('my_ai_glass_mode', 'solid');
+    }, theme);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await expect(page.locator('#app-root')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.dataset.glass)).toBe('solid');
+    await expectDotsGiveWay(page, true);
+  });
+}
+
+// In a short window the dots reach up behind the header. The header's words and buttons are on the sphere
+// on an open screen, and the sphere must keep giving way to them where they move to: the panel closing and
+// opening and the window changing size both move them without changing the header's own size.
+test('home, short window: the dots give way to the header after the panel and the window change', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('my_ai_theme_mode', 'dark'));
+  await page.setViewportSize({ width: 1440, height: 420 });
+  await page.goto('/');
+  await expect(page.locator('#app-root')).toBeVisible();
+  await expectDotsGiveWay(page, false);
+  await page.getByRole('button', { name: 'Collapse the panel' }).click();
+  await expectDotsGiveWay(page, false);
+  await page.getByRole('button', { name: 'Expand the panel' }).click();
+  await expectDotsGiveWay(page, false);
+  await page.setViewportSize({ width: 1000, height: 420 });
+  await expectDotsGiveWay(page, false);
+});
+
+// The check has to be able to fail: words that nobody told the sphere about, standing in the middle of it,
+// are found, are not reported, and have lit pixels around them.
+test('the check finds bare words that the sphere was not told about', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('my_ai_theme_mode', 'dark'));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(page.locator('#app-root')).toBeVisible();
+  await page.evaluate(() => {
+    const p = document.createElement('p');
+    p.textContent = 'a bare line nobody reported';
+    p.style.cssText = 'position:fixed;left:300px;top:430px;font-size:40px;margin:0;z-index:5';
+    document.body.append(p);
+  });
+  await page.mouse.move(700, 450);
+  const things = await settledBareThings(page);
+  const stray = things.filter((thing) => thing.what.includes('nobody reported'));
+  expect(stray).toHaveLength(1);
+  expect(stray[0]?.reported).toBe(false);
+  await expect
+    .poll(async () => (await litPixels(page, stray)).inside.length, { timeout: 5_000 })
+    .toBeGreaterThan(0);
+});

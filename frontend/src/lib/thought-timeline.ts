@@ -10,7 +10,15 @@ export type TimelineItem =
   | { kind: 'text'; key: string; text: string }
   | { kind: 'event'; key: string; text: string }
   /** One tool call with its answer; `result` is null while the tool is still running. */
-  | { kind: 'tool'; key: string; name: string; args: string; result: string | null }
+  | {
+      kind: 'tool';
+      key: string;
+      name: string;
+      args: string;
+      result: string | null;
+      /** Seconds the call took, when known. */
+      seconds?: number | null;
+    }
   | { kind: 'group'; key: string; label: string; items: TimelineItem[] };
 
 function itemsOf(step: Step, key: string): TimelineItem[] {
@@ -23,7 +31,16 @@ function itemsOf(step: Step, key: string): TimelineItem[] {
     case 'event':
       return step.text ? [{ kind: 'event', key, text: step.text }] : [];
     case 'tool':
-      return [{ kind: 'tool', key, name: step.name, args: step.args, result: step.result }];
+      return [
+        {
+          kind: 'tool',
+          key,
+          name: step.name,
+          args: step.args,
+          result: step.result,
+          ...(step.seconds === undefined ? {} : { seconds: step.seconds }),
+        },
+      ];
   }
 }
 
@@ -52,27 +69,26 @@ export function timelineOf(steps: Step[]): TimelineItem[] {
   return out;
 }
 
-/** The live status line: the latest activity, an event or a tool still running, else nothing. */
+/** The live status line: the latest activity, an event or a tool still running ("Run code: npm test"), else nothing. */
 export function statusOf(steps: Step[], toolLabel: (name: string) => string): string | null {
   for (const s of [...steps].reverse()) {
     if (s.kind === 'event' && s.text) return s.text;
-    if (s.kind === 'tool' && s.result === null) return toolLabel(s.name);
+    if (s.kind === 'tool' && s.result === null) {
+      const detail = toolDetail(s.args);
+      return detail ? `${toolLabel(s.name)}: ${detail}` : toolLabel(s.name);
+    }
   }
   return null;
 }
 
-/** How many tool calls a timeline holds, counting those inside sub-agent groups. */
+/** How many tool calls a timeline holds, counting those inside sub-agent groups and the question put to the person (the drawing counts it). */
 export function toolCount(items: TimelineItem[]): number {
   return items.reduce(
-    (n, item) => n + (item.kind === 'tool' ? 1 : item.kind === 'group' ? toolCount(item.items) : 0),
+    (n, item) =>
+      n +
+      (item.kind === 'tool' ? 1 : item.kind === 'group' ? toolCount(item.items) : 0),
     0,
   );
-}
-
-/** "3 tools used", "1 tool used", or "" when no tool was called. */
-export function toolSummary(items: TimelineItem[]): string {
-  const n = toolCount(items);
-  return n === 0 ? '' : `${n} ${n === 1 ? 'tool' : 'tools'} used`;
 }
 
 /**

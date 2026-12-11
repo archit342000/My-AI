@@ -5,6 +5,7 @@ describe('ui-store initial sidebar state (F3)', () => {
 
   afterEach(() => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+    localStorage.removeItem('my_ai_sidebar_collapsed');
     vi.resetModules();
   });
 
@@ -21,6 +22,13 @@ describe('ui-store initial sidebar state (F3)', () => {
 
   it('starts expanded on a wide viewport', async () => {
     expect(await loadAtWidth(1280)).toBe(false);
+  });
+
+  it('starts as the rail on a tablet when nothing was chosen, and keeps a stored choice', async () => {
+    localStorage.removeItem('my_ai_sidebar_collapsed');
+    expect(await loadAtWidth(820)).toBe(true);
+    localStorage.setItem('my_ai_sidebar_collapsed', '0');
+    expect(await loadAtWidth(820)).toBe(false);
   });
 });
 
