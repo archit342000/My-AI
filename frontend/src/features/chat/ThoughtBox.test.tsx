@@ -78,6 +78,11 @@ describe('ThoughtBox', () => {
     // The window's own Close button (the last one); the header has a cross as well.
     fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement);
     expect(screen.queryByRole('dialog')).toBeNull();
+    // The box was folded behind the window, as drawn, and stays so.
+    expect(
+      screen.getByRole('button', { name: /Thought process/ }).getAttribute('aria-expanded'),
+    ).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: /Thought process/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Open bigger' }));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();

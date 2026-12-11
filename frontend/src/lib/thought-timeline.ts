@@ -4,7 +4,6 @@
  */
 import type { Step } from './chat-model';
 import { agentLabel } from './labels';
-import { CLARIFICATION_TOOL } from './clarification';
 
 export type TimelineItem =
   | { kind: 'reasoning'; key: string; text: string }
@@ -82,18 +81,12 @@ export function statusOf(steps: Step[], toolLabel: (name: string) => string): st
   return null;
 }
 
-/** How many tool calls a timeline holds, counting those inside sub-agent groups. */
+/** How many tool calls a timeline holds, counting those inside sub-agent groups and the question put to the person (the drawing counts it). */
 export function toolCount(items: TimelineItem[]): number {
   return items.reduce(
     (n, item) =>
       n +
-      (item.kind === 'tool'
-        ? item.name === CLARIFICATION_TOOL
-          ? 0
-          : 1
-        : item.kind === 'group'
-          ? toolCount(item.items)
-          : 0),
+      (item.kind === 'tool' ? 1 : item.kind === 'group' ? toolCount(item.items) : 0),
     0,
   );
 }

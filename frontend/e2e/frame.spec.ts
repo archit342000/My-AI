@@ -67,7 +67,7 @@ test('the navigation panel, the rail and the header measure as rule book 5.3 and
   const panel = page.locator('#sidebar');
   // Computer: a floating panel 252 wide, frosted.
   await expect(panel).toBeVisible();
-  await expect.poll(async () => Math.round((await panel.boundingBox())?.width ?? 0)).toBe(252);
+  await expect.poll(async () => Math.round((await panel.boundingBox())?.width ?? 0)).toBe(237);
   const header = page.locator('.main-head');
   expect(Math.round((await header.boundingBox())?.height ?? 0)).toBe(58);
   const rule = page.locator('.main-rule');
@@ -97,10 +97,10 @@ test('a tablet starts as the rail, until the person chooses otherwise', async ({
   const panel = page.locator('#sidebar');
   await expect.poll(async () => Math.round((await panel.boundingBox())?.width ?? 0)).toBe(70);
   await page.locator('#sidebar-toggle').click();
-  await expect.poll(async () => Math.round((await panel.boundingBox())?.width ?? 0)).toBe(252);
+  await expect.poll(async () => Math.round((await panel.boundingBox())?.width ?? 0)).toBe(237);
   // The choice is kept.
   await page.reload();
-  await expect.poll(async () => Math.round((await panel.boundingBox())?.width ?? 0)).toBe(252);
+  await expect.poll(async () => Math.round((await panel.boundingBox())?.width ?? 0)).toBe(237);
 });
 
 test('the Files button is off until its panel opens, then it is no longer the off look', async ({

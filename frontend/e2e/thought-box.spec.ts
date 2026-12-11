@@ -88,15 +88,15 @@ test('a box opened while the turn streams stays open on the saved reply, and the
   await expect(saved.locator('.ui-fold__body .timeline-reasoning')).toHaveCount(2);
   await expect(saved.locator('.ui-fold__body .activity-type')).toHaveText(['List files']);
 
-  // Full view: opens a dialog with every step and closes with Escape, returning focus to its button.
-  const fullView = saved.locator('.thought-full-view-btn');
-  await fullView.click();
+  // Full view: opens a dialog with every step (the box folds behind it) and closes with Escape, returning focus to the box.
+  await saved.locator('.thought-full-view-btn').click();
+  await expect(saved.locator('.ui-fold__head[aria-expanded="true"]')).toHaveCount(0);
   const dialog = page.getByRole('dialog');
   // The small window: the steps ticked in order (the tool, then the answer) and a note.
   await expect(dialog.locator('.ui-steps li')).toHaveCount(2);
   await expect(dialog.locator('.thought-full-view__note')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(fullView).toBeFocused();
+  await expect(saved.locator('.ui-fold__head')).toBeFocused();
   expect(errors).toEqual([]);
 });

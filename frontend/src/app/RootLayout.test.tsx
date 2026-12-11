@@ -18,7 +18,7 @@ function LocationProbe() {
 describe('RootLayout', () => {
   afterEach(() => {
     vi.restoreAllMocks();
-    useUiStore.setState({ artifactsOpen: false });
+    useUiStore.setState({ artifactsOpen: false, chatLoading: false });
   });
 
   it('renders the sidebar, the main area and the artifacts toggle', () => {
@@ -65,6 +65,17 @@ describe('RootLayout', () => {
     chat.unmount();
     renderWithProviders(<RootLayout />, { route: '/logs', path: '/logs' });
     expect(screen.queryByRole('button', { name: 'Files' })).toBeNull();
+  });
+
+  it('has no files button while the chat page says its chat is loading (the bar is the title alone)', () => {
+    vi.spyOn(chatsApi, 'list').mockResolvedValue([]);
+    vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue([]);
+    useUiStore.setState({ chatLoading: true });
+    const view = renderWithProviders(<RootLayout />, { route: '/chat/c1', path: '/chat/:chatId' });
+    expect(screen.queryByRole('button', { name: 'Files' })).toBeNull();
+    act(() => useUiStore.setState({ chatLoading: false }));
+    expect(screen.getByRole('button', { name: 'Files' })).toBeTruthy();
+    view.unmount();
   });
 
   it('has no files button on a workspace page (its page always shows the files)', () => {

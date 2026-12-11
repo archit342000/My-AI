@@ -62,10 +62,6 @@ export function PortalDialog({ open, onClose }: { open: boolean; onClose: () => 
             />
           )}
         </div>
-        <p className="ui-hint tool-window__hint">
-          This is the AI's own browser. You can click and type in it yourself, for example to sign
-          in to a site for it.
-        </p>
       </div>
     </Window>
   );

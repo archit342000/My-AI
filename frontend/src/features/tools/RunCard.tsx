@@ -42,7 +42,7 @@ function runName(firstLine: string): string | null {
 
 /**
  * One code run as a flat card (rule book 14.7): what was run, a light and a word for how it ended, and
- * what it printed, all in view. The code itself is one press away when it is more than a line.
+ * what it printed (labelled Output, also when it is an error), all in view. The code itself is one press away when it is more than a line.
  */
 export function RunCard({ run }: { run: CodeRun }) {
   const { label, tone } = outcome(run);
@@ -57,7 +57,8 @@ export function RunCard({ run }: { run: CodeRun }) {
         </span>
         <StatusLight label={label} tone={tone} />
       </div>
-      <div className="code-run__metas">
+      {/* As drawn, a card shows no language, time or date line; screen readers still get it. */}
+      <div className="code-run__metas visually-hidden">
         <span className="code-run__language">{languageLabel(run.language)}</span>
         {run.execution_time_ms !== null ? (
           <span className="dat keep code-run__meta">{took(run.execution_time_ms)}</span>
@@ -67,18 +68,18 @@ export function RunCard({ run }: { run: CodeRun }) {
       {lines.length > 1 ? (
         <details className="code-run__code">
           <summary>Code</summary>
-          <div role="group" aria-label="Code" className="code-run__group">
+          <div role="group" aria-label="Code" data-label="Code" className="code-run__group">
             <pre className="font-mono code-run__block code-run__block--code">{run.code}</pre>
           </div>
         </details>
       ) : null}
       {run.stdout ? (
-        <div role="group" aria-label="Output" className="code-run__group">
+        <div role="group" aria-label="Output" data-label="Output" className="code-run__group">
           <pre className="font-mono code-run__block">{run.stdout}</pre>
         </div>
       ) : null}
       {run.stderr ? (
-        <div role="group" aria-label="Errors" className="code-run__group">
+        <div role="group" aria-label="Errors" data-label="Output" className="code-run__group">
           <pre className="font-mono code-run__block code-run__block--error">{run.stderr}</pre>
         </div>
       ) : null}

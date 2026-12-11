@@ -581,3 +581,33 @@
     flex: none;
   }
 }
+
+/* ── The chat while it loads: flat rounded bars, and what was asked as a bubble holding one bar (as drawn) ── */
+
+.chat-loading {
+  gap: 10px;
+}
+.chat-loading .skel {
+  height: 14px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  animation: none;
+}
+.chat-loading .chat-loading__asked {
+  align-self: flex-end;
+  box-sizing: border-box;
+  width: 62%;
+  margin-bottom: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--edge);
+  border-radius: 14px 14px 14px 3px;
+  background: var(--glass-strong);
+}
+.chat-loading__asked .skel {
+  width: 100%;
+}
+
+/* The thought box and its window share one wrapper (for the focus that returns to the box); it adds no box. */
+.thought-wrap {
+  display: contents;
+}

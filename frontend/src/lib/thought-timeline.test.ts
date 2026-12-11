@@ -164,11 +164,11 @@ describe('toolFailed', () => {
 });
 
 describe('toolCount and a question to the person', () => {
-  it('does not count request_clarification as a tool of the reply', () => {
+  it('counts request_clarification like any other tool, as the drawing does', () => {
     const items: TimelineItem[] = [
       { kind: 'tool', key: '0', name: 'read_file', args: '{}', result: 'ok' },
       { kind: 'tool', key: '1', name: 'request_clarification', args: '{}', result: null },
     ];
-    expect(toolCount(items)).toBe(1);
+    expect(toolCount(items)).toBe(2);
   });
 });

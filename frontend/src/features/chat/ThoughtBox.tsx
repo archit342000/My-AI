@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Button, ThoughtProcess } from '@archit342000/console-react';
 import { useThoughtStore } from '../../state/thought-store';
 import { toolCount, type TimelineItem } from '../../lib/thought-timeline';
@@ -35,6 +36,7 @@ export function ThoughtBox({
   // The small window's open flag lives in the store too: the live row is replaced by the saved one when the turn ends.
   const fullView = useThoughtStore((s) => Boolean(s.full[turnKey]));
   const setFull = useThoughtStore((s) => s.setFull);
+  const wrap = useRef<HTMLDivElement>(null);
   const elapsed = useElapsed(active);
   const took = active
     ? durationLabel(elapsed)
@@ -42,7 +44,7 @@ export function ThoughtBox({
       ? durationLabel(tookSeconds)
       : undefined;
   return (
-    <>
+    <div ref={wrap} className="thought-wrap">
       <ThoughtProcess
         busy={active && !waiting}
         activity={active && !waiting ? (status ?? undefined) : undefined}
@@ -58,7 +60,11 @@ export function ThoughtBox({
                 variant="ghost"
                 size="sm"
                 className="thought-full-view-btn"
-                onClick={() => setFull(turnKey, true)}
+                onClick={() => {
+                  // The window stands over a folded box, as drawn; closing it leaves the box folded.
+                  if (expanded) toggle(turnKey);
+                  setFull(turnKey, true);
+                }}
               >
                 Open bigger
               </Button>
@@ -71,11 +77,17 @@ export function ThoughtBox({
       </ThoughtProcess>
       <ThoughtFullView
         open={fullView}
-        onClose={() => setFull(turnKey, false)}
+        onClose={() => {
+          setFull(turnKey, false);
+          // "Open bigger" folded the box, so its button is gone: focus goes to the box's head instead.
+          requestAnimationFrame(() =>
+            wrap.current?.querySelector<HTMLElement>('.ui-fold__head')?.focus(),
+          );
+        }}
         items={items}
         active={active}
         tookSeconds={tookSeconds}
       />
-    </>
+    </div>
   );
 }

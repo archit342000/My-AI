@@ -13,6 +13,9 @@ interface UiState {
   artifactsOpen: boolean;
   /** True while a page that has a files drawer is open (a file link can be followed there). */
   filesAvailable: boolean;
+  /** The chat page is still loading its chat: the header's Files button waits. */
+  chatLoading: boolean;
+  setChatLoading: (loading: boolean) => void;
   setFilesAvailable: (available: boolean) => void;
   /** A file the transcript asked the files panel to select (by title or file name), or null. */
   requestedArtifactPath: string | null;
@@ -43,7 +46,7 @@ const SIDEBAR_COLLAPSED_KEY = 'my_ai_sidebar_collapsed';
 
 export const SIDEBAR_MIN_WIDTH = 200;
 export const SIDEBAR_MAX_WIDTH = 480;
-export const SIDEBAR_DEFAULT_WIDTH = 252;
+export const SIDEBAR_DEFAULT_WIDTH = 237;
 
 export function clampSidebarWidth(width: number): number {
   return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(width)));
@@ -103,6 +106,8 @@ export const useUiStore = create<UiState>((set) => ({
   },
   artifactsOpen: false,
   filesAvailable: false,
+  chatLoading: false,
+  setChatLoading: (loading) => set({ chatLoading: loading }),
   setFilesAvailable: (available) => set({ filesAvailable: available }),
   requestedArtifactPath: null,
   openArtifact: (path) => set({ artifactsOpen: true, requestedArtifactPath: path }),

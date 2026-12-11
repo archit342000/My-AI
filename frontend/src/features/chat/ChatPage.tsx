@@ -1,7 +1,7 @@
 import { GonePage } from '../../app/DeadEnds';
 import { PageActions } from '../../app/PageActions';
 import { PageTitle } from '../../app/PageTitle';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
@@ -111,7 +111,9 @@ function ChatTitle({
 function ChatSkeleton() {
   return (
     <div className="chat-loading" role="status" aria-label="Loading the chat" aria-busy="true">
-      <Skeleton className="chat-loading__asked" width="34%" height="40px" />
+      <div className="chat-loading__asked">
+        <Skeleton />
+      </div>
       {['92%', '97%', '64%', '88%', '40%'].map((w) => (
         <Skeleton key={w} width={w} />
       ))}
@@ -132,6 +134,12 @@ export function ChatPage() {
     ?.find((c) => c.id === chatId);
   const streaming = useStreamStore((s) => s.chatId);
   const artifactsOpen = useUiStore((s) => s.artifactsOpen);
+
+  // The header's Files button waits for the chat: a loading chat has the title alone, as drawn.
+  useLayoutEffect(() => {
+    useUiStore.getState().setChatLoading(isPending);
+    return () => useUiStore.getState().setChatLoading(false);
+  }, [isPending]);
 
   // A file request belongs to the chat it was made in: leaving the chat drops it.
   useEffect(() => () => useUiStore.getState().clearRequestedArtifact(), [chatId]);

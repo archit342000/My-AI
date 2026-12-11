@@ -17,11 +17,14 @@ export function FilesButton() {
   const artifactsOpen = useUiStore((s) => s.artifactsOpen);
   const noFiles = useChatHasNoFiles();
   const temporary = useUiStore((s) => s.temporaryChatId !== null);
+  // While a chat loads there is nothing to show files of: the top bar is the title alone, as drawn.
+  const loading = useUiStore((s) => s.chatLoading);
 
   if (path !== '/' && !path.startsWith('/chat/')) return null;
   if (path === '/' && !phone) return null;
   // A temporary chat has no files: its top bar is the title alone, as drawn.
   if (path === '/' && temporary) return null;
+  if (loading && path.startsWith('/chat/')) return null;
 
   if (phone) {
     return (
