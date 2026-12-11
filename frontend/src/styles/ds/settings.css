@@ -683,6 +683,18 @@
   .set-part .set-lead:not(.set-lead--kept) {
     display: none;
   }
+  /* Group headings sit closer than on a computer, as drawn: about 15 under the top bar's line and
+     16 under the group above (the heading's own margins make up the rest). */
+  .set-part .set-sub {
+    margin-top: 4px;
+  }
+  .set-part .set-section__title + .set-sub,
+  .set-part .set-lead + .set-sub {
+    margin-top: 0;
+  }
+  .set-part .set-sub .sec {
+    margin: 4px 0 12px;
+  }
   .set-row {
     gap: var(--space-3);
   }
@@ -831,4 +843,15 @@
     padding: 0 18px;
     font-size: inherit;
   }
+}
+
+/* The settings page covers the message box, so a toast does not rise above a box nobody can see:
+   it rests near the bottom edge, as drawn. */
+html[data-settings='open'] .ui-toast-viewport {
+  bottom: calc(40px + env(safe-area-inset-bottom));
+}
+
+/* A skill's row is drawn 65 tall (its /name over one line of what it does). */
+[data-section='skills'] .crud-rows .ui-row {
+  min-height: 65px;
 }

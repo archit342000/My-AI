@@ -42,7 +42,6 @@ export function SkillsSection() {
         describe={(s) => ({
           id: s.id,
           title: `/${s.name}`,
-          mono: true,
           subtitle: s.description,
           fullText: s.description,
         })}
