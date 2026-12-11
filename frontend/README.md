@@ -22,7 +22,7 @@ React 19 + TypeScript + Vite single-page app. Replaces the legacy UI in `static/
 | `src/app/`        | `UserGate` (loads `/api/me` first), router, root layout, sidebar                                                                                                       |
 | `src/components/` | `icons/`, `markdown/`, `background/` (the app's sphere and, until MA-142, its `DeadEnd`); the controls come from `@archit342000/console-react` |
 | `src/features/`   | Feature folders: `chat/`, `composer/`, `sidebar/`, `artifacts/`, `workspace/`, `settings/`, `tools/`, `logs/`, `home/`, `dev/` (dev-only primitives page at `/dev/ui`) |
-| `public/`         | Files copied as-is to the `dist/` root (`theme-init.js`, loaded from `index.html` before the app)                                                                      |
+| `public/`         | Files copied as-is to the `dist/` root: `theme-init.js` (loaded from `index.html` before the app) and the seven icon files (see "The icon and the mark")                                                                      |
 | `src/lib/`        | Pure logic with unit tests: markdown pipeline, chat model, scroll, particles, theme                                                                                    |
 | `src/state/`      | Zustand stores (UI state, current user `user-store.ts`)                                                                                                                |
 | `src/styles/`     | `fonts.css` and `ds/` (the app's own sheets, one per area); values and the controls' styles come from the packages |
@@ -33,6 +33,10 @@ React 19 + TypeScript + Vite single-page app. Replaces the legacy UI in `static/
 - Server state goes through TanStack Query; UI state through Zustand.
 - Markdown HTML is always sanitised by DOMPurify before it reaches the DOM.
 - Every modal must close on Escape (use `Modal`, which handles the stack). Layers close newest first (`Modal`, `Window`, `Sheet`, `Popover`); the settings page closes on Escape once nothing is open on top of it.
+
+## The icon and the mark
+
+The seven icon files in `public/` (`favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `site.webmanifest`) are copied unchanged from `icons/myai/` of the design repository, and the icon lines in `index.html` are its `head.html` as generated; fix a wrong file there, never here. The manifest link keeps `crossorigin="use-credentials"`: every route checks the sign-in, and a browser fetches a manifest without it unless the line says so. The name in the navigation panel and the phone's drawer carries the library's `Mark` (`app="myai"`, 26 across, decoration beside the name); pressing it sends the sphere's ripple.
 
 ## Design system packages
 
