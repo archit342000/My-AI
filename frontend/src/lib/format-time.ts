@@ -66,8 +66,10 @@ export function fullDateTime(value: number | string | null | undefined): string 
   return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}, ${clockTime(date)}`;
 }
 
-/** 46 s, 2 min 5 s, 1 h 3 min. */
+/** 0.3 s, 46 s, 2 min 5 s, 1 h 3 min. Under a second it keeps one decimal (rule book Part 9). */
 export function durationLabel(seconds: number): string {
+  const tenths = Math.round(Math.max(0, seconds) * 10) / 10;
+  if (tenths > 0 && tenths < 1) return `${tenths.toFixed(1)} s`;
   const total = Math.max(0, Math.round(seconds));
   if (total < 60) return `${total} s`;
   const minutes = Math.floor(total / 60);
@@ -78,6 +80,12 @@ export function durationLabel(seconds: number): string {
   const hours = Math.floor(minutes / 60);
   const restMinutes = minutes % 60;
   return restMinutes ? `${hours} h ${restMinutes} min` : `${hours} h`;
+}
+
+/** A run's time from milliseconds: 0.4 s, 1.8 s, 46.0 s, then 1 min 40 s. */
+export function runDurationLabel(ms: number): string {
+  const seconds = Math.max(0, ms) / 1000;
+  return seconds < 60 ? `${seconds.toFixed(1)} s` : durationLabel(seconds);
 }
 
 export type DayGroup = 'today' | 'earlier';

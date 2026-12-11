@@ -1,4 +1,5 @@
 import type { StatusTone } from '@archit342000/console-react';
+import { runDurationLabel } from '../../lib/format-time';
 
 export interface RunResult {
   state: 'running' | 'done' | 'failed';
@@ -21,8 +22,7 @@ export function runWord(run: RunResult): { word: string; tone: StatusTone } {
     : { word: 'Errors', tone: 'bad' };
 }
 
-/** "1.8 s", or "420 ms" for a quick run. */
+/** "1.8 s", or "0.4 s" for a quick run (rule book Part 9). */
 export function runTime(ms: number): string {
-  const whole = Math.round(ms);
-  return whole < 1000 ? `${whole} ms` : `${(whole / 1000).toFixed(1)} s`;
+  return runDurationLabel(ms);
 }
