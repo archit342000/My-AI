@@ -44,7 +44,7 @@ describe('ErrorBoundary', () => {
     expect(screen.queryByText(/x is undefined/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Show details' }));
     expect(screen.getByText('TypeError: x is undefined')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Go to Home' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Go home' })).toBeTruthy();
   });
 
   it('Try again draws the screen once more', () => {
@@ -85,13 +85,13 @@ describe('dead-end pages', () => {
   it('an address that leads nowhere says so and leads home', () => {
     at(<NotFoundPage />);
     expect(screen.getByRole('alert')).toHaveTextContent('This page does not exist.');
-    fireEvent.click(screen.getByRole('link', { name: 'Go to Home' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Go home' }));
     expect(screen.getByText('home')).toBeTruthy();
   });
 
   it.each(['chat', 'workspace'] as const)('a %s that is gone says so', (what) => {
     at(<GonePage what={what} />);
     expect(screen.getByRole('alert')).toHaveTextContent(`This ${what} no longer exists.`);
-    expect(screen.getByRole('link', { name: 'Go to Home' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: 'Go home' }).getAttribute('href')).toBe('/');
   });
 });

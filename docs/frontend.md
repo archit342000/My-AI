@@ -67,9 +67,9 @@ A React build missing from `dist/` returns 503 with the build command.
   saved value when a request omits it, so reopening the chat brings it back.
 - **Current user:** `app/UserGate.tsx` loads `GET /api/me` before anything user-dependent renders (no retry on 401), records
   the user in `state/user-store.ts`, calls `initUserStorage` and `settings-store.hydrate()` (the only place that reads
-  storage), then renders the app. A 401 shows "Your session has expired." with a Reload button (full page from the gate,
-  banner from `RootLayout` for a later request); a 403 shows a toast and still throws `ApiError`.
-- **Admin gating:** the UI hides what the server refuses for a user (`useIsAdmin()`): the Logs link and page, the
+  storage), then renders the app. A 401 shows "Your session has ended." with a Sign in again button (from the gate); a later 401 makes `RootLayout` show the "Your session has expired." dead end with a Reload button in place of the navigation and the page (the sphere, dialogs and toasts stay); a 403 shows a toast and still throws `ApiError`.
+- **Logs and workspace pages:** which log is a segmented control, the app log's levels are filter chips, and the entries are a table on the computer (`ui-table` in its own scroll box, so a wide table scrolls sideways there and never the page) and ruled rows on the phone (both are in the page; `logs.css` shows one). A level is a light and a word. An entry opens with its disclosure button on the computer and by pressing the row on the phone (no chevron, no entry count). The filter is one 40 px line (the library's search box with a magnifier; the icon set has no funnel). On a phone Version history is a screen of its own: Back, not an X, closes it. A user who is not the administrator gets the "Not available" dead end. In Logs the levels (Info, Warning and Error on, Debug off) are chips on the Events and App logs; an entry that names no level always shows; Info has a word and no light; the table's From is the entry's source (its event, method or first value) and its chat is a link in the row. The workspace page is one reading column: a tile with the icon, the name, `N chats · M files`, New chat here and a More menu (Rename, Change icon and Delete workspace; delete says its files go, its chats stay and that it cannot be undone), then Chats and Files as boxed rows. A file row opens the file in a window that holds the shared file browser. The header has New chat here only while the workspace has anything in it, and an empty workspace is the empty state alone, with its one action.
+- **Admin gating:** the UI hides what the server refuses for a user (`useIsAdmin()`): the Logs link and page, the System link, the
   admin-only parts of Settings (model loading, providers, agents, runner, git agent: GitHub token and allowed git commands), the Git agent toggle
   (a user's `gitMode` stays off) and the browser portal button. This is convenience only; the server enforces it.
 
@@ -168,14 +168,14 @@ project simulates the keyboard by shrinking `visualViewport.height` (`e2e/mobile
 
 ## Files panel
 
-One browser (`features/artifacts/FileBrowser.tsx`: tree, search, editor, preview, run output) is used beside a chat
+One browser (`features/artifacts/FileBrowser.tsx`: heads, tree, search, editor, preview, run output) is used beside a chat
 (`ArtifactDrawer`, an `<aside aria-label="Files">`), on the workspace page and full screen. `ArtifactPanel` moves the same DOM box between
 those places, so the open file, undo history, scroll positions and width survive. From 1024px the drawer is a third panel of the frame beside the chat
 (its width is `--artifact-width`), so `main` narrows; on a tablet it overlays; on a phone it takes the screen. Edits save by themselves after a short
 pause (`useAutoSave`); switching file or closing saves first and stays put if that fails, so there is no "discard changes?" prompt. File
 actions: Rename, Move (a place picker), Download, Copy, New file or folder, Delete (the server only removes an empty folder; a file read
 from disk cannot be renamed or moved). Version history is a two-pane window: pick a version, see it or its difference from the current one,
-restore after a confirmation. Run and version history need a chat: for a file opened in a workspace they are shown switched off, with the reason.
+restore after a confirmation (Restore is the main button, in the window's foot with Compare with current; the versions are the library's `Rows`, newest first, the newest earlier one picked at first; on a phone the list comes first and the picked version opens on a press of it or of Compare). The browser draws its own heads: the list's (Files, +, close) and the file's (back, name, close); Code / Preview is offered for every file (the preview of code is the text in a code block); a row shows only its name and a light for a file that waits, and its More menu appears on hover, focus or when it is the open file (it is also on a right-click). A file the research agent has put up for a go-ahead carries an amber light in the list; its go-ahead bar sits at the foot of the file (a light, one sentence, Approve as the one main button, Suggest changes beside it). Run output sits under the editor: a light and a word (Running, Passed, Errors, Timed out), how long the run took and the output in mono. The run service answers with text only, so Errors is an answer that starts with `Error:` (or a failed request) and Timed out one of those that says it timed out. Run and version history need a chat: for a file opened in a workspace they are shown switched off, with the reason.
 
 ## Design rework (MA-144 part 5)
 
@@ -186,4 +186,6 @@ The screens were put beside the hand-off drawings and brought to them. What is a
 - Per-agent renderers (research, browsing) do not exist; sub-agent steps show as a labelled group of entries.
 - The code-execution WebSocket (live runs) is not wired; history is read-only.
 - File search matches names, and text only in files opened so far (the server has no content search).
+- Workspace page: a chat or file is a row you press (no middle-click open in a new tab). A chat row says its day and message count (`message_count` in the chat list); a file row says the chat it was made from and its size (`source_chat_id`, `file_size` in the file list). A file made on the workspace page, or before the column existed, has no source chat, so its line is the size alone. Logs has no library table piece (it uses `ui-table`), and keeps the App log the hand-off leaves out. Library open items (1.7.1, not patched): the dead end's title is 24 px in the muted text colour where the drawings have 18 px in the ink colour; `SearchBox` is the composer box (56 px, with a shadow) with a magnifier where the Logs drawing has a one-line box with a funnel; the library has no table piece; its `SegmentedControl` keeps its options in a row where the phone drawings stack them.
+- Run output reads Timed out from the text of an error (the run service sends text only). Go home is a main button as drawn; rule book 7.13 allows a quiet one. The amber light in the Files list follows the file's type, the go-ahead bar the live question, so after a reload the light can show until the list is read again.
 - The previous vanilla UI in `static/` (served at `/legacy/`) keeps its old look until it is removed (`docs/release.md`).

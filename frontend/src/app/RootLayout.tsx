@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Button,
+  DeadEnd,
   IconButton,
   isPhoneWidth,
   PHONE_QUERY,
@@ -11,6 +13,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { discardTemporaryChat, shouldDiscardTemporaryChat } from '../features/chat/temporary-chat';
 import { Outlet, useLocation } from 'react-router';
+import { Icon } from '../components/icons/Icon';
 import { usePlatformClass } from '../hooks/usePlatformClass';
 import { useThemeSync } from '../hooks/useThemeSync';
 import { useModalStore } from '../state/modal-store';
@@ -91,56 +94,60 @@ export function RootLayout() {
     drawerWasOpen.current = open;
   }, [sidebarCollapsed]);
 
+  const reloadButton = (
+    <Button variant="primary" onClick={() => window.location.reload()}>
+      <Icon name="refresh-cw" size={16} />
+      Reload
+    </Button>
+  );
+
   return (
     <ChatMenuProvider>
-      {sessionExpired ? (
-        <div className="session-banner" role="alert">
-          <span>Your session has expired.</span>
-          <button
-            type="button"
-            className="ui-button ui-button--secondary ui-button--sm"
-            onClick={() => window.location.reload()}
-          >
-            Reload
-          </button>
-        </div>
-      ) : null}
       <Sphere />
-      <div id="app-root">
-        <Sidebar />
-        <main>
-          <header className="main-head">
-            <OnOpenSphere className="main-head__row">
-              <IconButton
-                ref={menuButton}
-                className="mobile-topbar"
-                icon="menu"
-                label={sidebarCollapsed ? 'Open the panel' : 'Close the panel'}
-                tooltip={false}
-                aria-expanded={!sidebarCollapsed}
-                hidden={!sidebarCollapsed}
-                onClick={() => useUiStore.getState().toggleSidebar()}
-              />
-              <div className="main-title" ref={setTitleSlot} />
-              <div className="main-head__right">
-                {lightInHeader ? <HeaderStatus /> : null}
-                <FilesButton />
-                <div className="main-head__actions" ref={setActionsSlot} />
-              </div>
-            </OnOpenSphere>
-          </header>
-          <TickRule className="main-rule" />
-          <PageTitleSlot.Provider value={titleSlot}>
-            <PageActionsSlot.Provider value={actionsSlot}>
-              <Outlet />
-            </PageActionsSlot.Provider>
-          </PageTitleSlot.Provider>
-          {/* One composer for the landing page and chats, so a route change never remounts it. */}
-          {path === '/' || path.startsWith('/chat/') ? <Composer /> : null}
-          {/* Settings lie over the page: what is underneath stays as it was (a chat keeps its own values). */}
-          {settingsOpen ? <SettingsPage /> : null}
-        </main>
-      </div>
+      {sessionExpired ? (
+        // Nothing in the navigation can be used any more, so only the way on is shown.
+        <div id="app-root" className="session-ended">
+          <DeadEnd quiet drawing="offline" title="Your session has expired." actions={reloadButton}>
+            Reload to sign in again. Nothing you typed has been sent.
+          </DeadEnd>
+        </div>
+      ) : (
+        <div id="app-root">
+          <Sidebar />
+          <main>
+            <header className="main-head">
+              <OnOpenSphere className="main-head__row">
+                <IconButton
+                  ref={menuButton}
+                  className="mobile-topbar"
+                  icon="menu"
+                  label={sidebarCollapsed ? 'Open the panel' : 'Close the panel'}
+                  tooltip={false}
+                  aria-expanded={!sidebarCollapsed}
+                  hidden={!sidebarCollapsed}
+                  onClick={() => useUiStore.getState().toggleSidebar()}
+                />
+                <div className="main-title" ref={setTitleSlot} />
+                <div className="main-head__right">
+                  {lightInHeader ? <HeaderStatus /> : null}
+                  <FilesButton />
+                  <div className="main-head__actions" ref={setActionsSlot} />
+                </div>
+              </OnOpenSphere>
+            </header>
+            <TickRule className="main-rule" />
+            <PageTitleSlot.Provider value={titleSlot}>
+              <PageActionsSlot.Provider value={actionsSlot}>
+                <Outlet />
+              </PageActionsSlot.Provider>
+            </PageTitleSlot.Provider>
+            {/* One composer for the landing page and chats, so a route change never remounts it. */}
+            {path === '/' || path.startsWith('/chat/') ? <Composer /> : null}
+            {/* Settings lie over the page: what is underneath stays as it was (a chat keeps its own values). */}
+            {settingsOpen ? <SettingsPage /> : null}
+          </main>
+        </div>
+      )}
       <DialogHost />
       <ToastViewport />
     </ChatMenuProvider>

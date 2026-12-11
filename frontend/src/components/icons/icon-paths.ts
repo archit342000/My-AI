@@ -65,6 +65,7 @@ export const UI_ICON_PATHS = {
   device: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 18h2"/>',
   picture:
     '<rect x="3" y="5" width="18" height="14" rx="2.500"/><circle cx="9" cy="10.500" r="1.600"/><path d="M4 17l5-4.500 3.500 3 3-2.500L20 17"/>',
+  code: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4"/>',
 } as const;
 
 export type UiIconName = keyof typeof UI_ICON_PATHS;

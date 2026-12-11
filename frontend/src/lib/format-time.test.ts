@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   clockTime,
+  clockTimeSeconds,
   dayGroup,
   daysAgo,
   durationLabel,
@@ -29,6 +30,7 @@ describe('times and dates', () => {
   it('uses the 24-hour clock with two digits', () => {
     expect(clockTime(new Date(2026, 0, 5, 9, 4))).toBe('09:04');
     expect(clockTime(new Date(2026, 0, 5, 14, 2))).toBe('14:02');
+    expect(clockTimeSeconds(new Date(2026, 0, 5, 14, 2, 11))).toBe('14:02:11');
   });
 
   it('writes the day before the month, with the year only when it differs', () => {

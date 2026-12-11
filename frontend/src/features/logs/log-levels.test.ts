@@ -76,6 +76,7 @@ describe('logSummary', () => {
       tone: 'bad',
       when: null,
       what: 'ERROR',
+      source: '',
       detail: 'could not reach the server',
       chatId: null,
     });
@@ -86,6 +87,7 @@ describe('logSummary', () => {
       tone: 'neutral',
       when: '2026-11-11T04:52:07',
       what: 'DEBUG',
+      source: '',
       detail: 'backend.db | [DB CONNECTION] opened',
       chatId: null,
     });
@@ -109,7 +111,9 @@ describe('logSummary', () => {
       tone: 'ok',
       when: '2026-11-10T14:01:31',
       what: 'POST',
-      detail: '/v1/chat · 200 · c1',
+      // The method is the source; the chat is a link, so neither repeats in the line.
+      source: 'POST',
+      detail: '/v1/chat · 200',
       chatId: 'c1',
     });
     expect(logSummary({ ...row, status: 404 }).tone).toBe('warn');
@@ -119,6 +123,7 @@ describe('logSummary', () => {
   it('an event leads with its event name; a row with a level leads with the level', () => {
     expect(logSummary({ ts: 5, event: 'tool.finished', tool: 'web_search' })).toMatchObject({
       what: 'tool.finished',
+      source: 'tool.finished',
       detail: 'web_search',
       when: 5,
     });

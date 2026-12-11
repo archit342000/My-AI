@@ -171,6 +171,21 @@ for (const theme of THEMES) {
   }
 }
 
+// The session-expired dead end replaces the layout once a request answers 401: the same check.
+for (const theme of THEMES) {
+  test(`session expired, computer, ${theme}: the dots give way to everything bare on it`, async ({
+    page,
+  }) => {
+    await page.addInitScript((mode) => localStorage.setItem('my_ai_theme_mode', mode), theme);
+    await page.route(/\/api\/chats$/, (route) =>
+      route.fulfill({ status: 401, json: { error: 'expired' } }),
+    );
+    await page.goto('/');
+    await expect(page.getByText('Your session has expired.')).toBeVisible();
+    await expectDotsGiveWay(page, false, ['Your session has expired.']);
+  });
+}
+
 // The standard asks for solid panels as well: with them the open home screen looks the same.
 for (const theme of THEMES) {
   test(`home, computer, ${theme}, solid panels: the dots give way to everything bare on it`, async ({

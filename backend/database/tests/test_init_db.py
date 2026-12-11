@@ -1481,3 +1481,11 @@ def test_thinking_rollback_statements_are_documented_verbatim():
     text = (Path(__file__).resolve().parents[3] / "docs" / "data.md").read_text(encoding="utf-8")
     block = text.split("### Signed thinking column and rollback", 1)[1].split("```sql\n", 1)[1].split("\n```", 1)[0]
     assert block == "\n".join(THINKING_ROLLBACK_STATEMENTS)
+
+
+def test_source_chat_rollback_statements_are_documented_verbatim():
+    from pathlib import Path
+    from backend.database.init_db import SOURCE_CHAT_ROLLBACK_STATEMENTS
+    text = (Path(__file__).resolve().parents[3] / "docs" / "data.md").read_text(encoding="utf-8")
+    block = text.split("### Source chat column and rollback", 1)[1].split("```sql\n", 1)[1].split("\n```", 1)[0]
+    assert block == "\n".join(SOURCE_CHAT_ROLLBACK_STATEMENTS)

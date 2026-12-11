@@ -1,8 +1,6 @@
 /** Log levels: what a line or a row says about how serious it is. */
 export type LogLevel = 'DEBUG' | 'INFO' | 'WARNING' | 'ERROR';
 
-export const LOG_LEVELS: LogLevel[] = ['DEBUG', 'INFO', 'WARNING', 'ERROR'];
-
 const LEVEL_RE = /\b(DEBUG|INFO|WARNING|WARN|ERROR|CRITICAL)\b/;
 
 /** Finds the level named in a log line. `WARN` and `CRITICAL` map to WARNING and ERROR. */
@@ -74,6 +72,8 @@ export interface LogSummary {
   when: string | number | null;
   /** The short name of the entry: its level, method, event or first value. */
   what: string;
+  /** Where it came from: its named key (method, event ...), or, with no level to name it, its first value. */
+  source: string;
   /** The rest of the line, cut by the page to one line. */
   detail: string;
   /** The chat the entry belongs to, when it names one. */
@@ -119,6 +119,7 @@ export function logSummary(entry: unknown): LogSummary {
       tone: toneOf(entry, level),
       when: stamped ? `${stamped[1]}T${stamped[2]}` : null,
       what: level ?? 'Line',
+      source: '',
       detail: rest || line,
       chatId: null,
     };
@@ -128,6 +129,7 @@ export function logSummary(entry: unknown): LogSummary {
       tone: 'neutral',
       when: null,
       what: 'Entry',
+      source: '',
       detail: JSON.stringify(entry) ?? '',
       chatId: null,
     };
@@ -143,10 +145,15 @@ export function logSummary(entry: unknown): LogSummary {
       key !== timeKey &&
       !LEVEL_KEYS.includes(key),
   );
-  const whatKey = WHAT_KEYS.find((k) => scalars.some(([key]) => key === k)) ?? scalars[0]?.[0];
+  const namedKey = WHAT_KEYS.find((k) => scalars.some(([key]) => key === k));
+  const whatKey = namedKey ?? scalars[0]?.[0];
   const what = level ?? (whatKey !== undefined ? String(row[whatKey]) : 'Entry');
+  // Where it came from: its named key, or, with no level to name it, its first value.
+  const sourceKey = namedKey ?? (level === null ? whatKey : undefined);
+  const source = sourceKey !== undefined ? String(row[sourceKey]) : '';
+  // The source has its own place, and the chat is reached by a link: neither repeats in the line.
   const detail = scalars
-    .filter(([key]) => level !== null || key !== whatKey)
+    .filter(([key]) => key !== sourceKey && key !== 'chat_id')
     .slice(0, 5)
     .map(([, value]) => String(value))
     .join(' · ');
@@ -154,6 +161,7 @@ export function logSummary(entry: unknown): LogSummary {
     tone: toneOf(entry, level),
     when,
     what,
+    source,
     detail,
     chatId: typeof row.chat_id === 'string' && row.chat_id ? row.chat_id : null,
   };
