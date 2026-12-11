@@ -2,8 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, shouldRetryQuery } from '../api/client';
 import { meApi, meKeys } from '../api/me';
-import { Button, StatusLight } from '@archit342000/console-react';
-import { DeadEnd } from '../components/background/DeadEnd';
+import { Button, DeadEnd, Sphere, StatusLight } from '@archit342000/console-react';
 import { initUserStorage } from '../lib/user-storage';
 import { useSettingsStore } from '../state/settings-store';
 import { useUserStore } from '../state/user-store';
@@ -36,21 +35,26 @@ export function UserGate({ children }: { children: ReactNode }) {
 
   if (error) {
     const expired = error instanceof ApiError && error.status === 401;
+    // The sphere comes first: its strength watcher must exist before the dead end says "open".
     return (
-      <DeadEnd
-        drawing={expired ? 'gone' : 'broke'}
-        title={expired ? 'Your session has ended.' : "Couldn't load your account."}
-        details={expired || !(error instanceof Error) ? undefined : error.message}
-        actions={
-          <Button variant="primary" onClick={reload}>
-            {expired ? 'Sign in again' : 'Try again'}
-          </Button>
-        }
-      >
-        {expired
-          ? 'Sign in again to carry on. Nothing you saved is lost.'
-          : 'The app is not answering. Check your connection, then try again.'}
-      </DeadEnd>
+      <>
+        <Sphere />
+        <DeadEnd
+          quiet
+          drawing={expired ? 'offline' : 'broke'}
+          title={expired ? 'Your session has ended.' : "Couldn't load your account."}
+          details={expired || !(error instanceof Error) ? undefined : error.message}
+          actions={
+            <Button variant="primary" onClick={reload}>
+              {expired ? 'Sign in again' : 'Try again'}
+            </Button>
+          }
+        >
+          {expired
+            ? 'Sign in again to carry on. Nothing you saved is lost.'
+            : 'The app is not answering. Check your connection, then try again.'}
+        </DeadEnd>
+      </>
     );
   }
   if (!ready) {

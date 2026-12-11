@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { GonePage, NotFoundPage } from './DeadEnds';
@@ -14,6 +14,20 @@ describe('ErrorBoundary', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     broken = true;
+    document.documentElement.removeAttribute('data-dim');
+  });
+
+  it('draws its own sphere at open strength: the layout that holds the usual one is gone', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // The page starts as a reading screen (index.html); the dead end says it is open.
+    document.documentElement.dataset.dim = 'read';
+    const { container } = render(
+      <ErrorBoundary>
+        <Flaky />
+      </ErrorBoundary>,
+    );
+    const dots = container.querySelector('.sphere__dots') as HTMLElement;
+    await waitFor(() => expect(dots.style.getPropertyValue('--sphere-strength')).toBe('1'));
   });
 
   it('shows "Something broke on our side" instead of a blank page, with the error behind Show details', () => {
@@ -30,7 +44,7 @@ describe('ErrorBoundary', () => {
     expect(screen.queryByText(/x is undefined/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Show details' }));
     expect(screen.getByText('TypeError: x is undefined')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Go to Home' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Go home' })).toBeTruthy();
   });
 
   it('Try again draws the screen once more', () => {
@@ -71,13 +85,13 @@ describe('dead-end pages', () => {
   it('an address that leads nowhere says so and leads home', () => {
     at(<NotFoundPage />);
     expect(screen.getByRole('alert')).toHaveTextContent('This page does not exist.');
-    fireEvent.click(screen.getByRole('link', { name: 'Go to Home' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Go home' }));
     expect(screen.getByText('home')).toBeTruthy();
   });
 
   it.each(['chat', 'workspace'] as const)('a %s that is gone says so', (what) => {
     at(<GonePage what={what} />);
     expect(screen.getByRole('alert')).toHaveTextContent(`This ${what} no longer exists.`);
-    expect(screen.getByRole('link', { name: 'Go to Home' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: 'Go home' }).getAttribute('href')).toBe('/');
   });
 });

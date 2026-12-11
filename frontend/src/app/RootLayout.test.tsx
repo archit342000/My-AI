@@ -18,7 +18,7 @@ function LocationProbe() {
 describe('RootLayout', () => {
   afterEach(() => {
     vi.restoreAllMocks();
-    useUiStore.setState({ artifactsOpen: false });
+    useUiStore.setState({ artifactsOpen: false, chatLoading: false });
   });
 
   it('renders the sidebar, the main area and the artifacts toggle', () => {
@@ -54,17 +54,28 @@ describe('RootLayout', () => {
     expect(useUiStore.getState().artifactsOpen).toBe(true);
   });
 
-  it('the files button is shown but disabled on Home, enabled on a chat and absent on the logs page', () => {
+  it('the files button is absent on Home on a computer (a phone has it, switched off), enabled on a chat and absent on the logs page', () => {
     vi.spyOn(chatsApi, 'list').mockResolvedValue([]);
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue([]);
     const home = renderWithProviders(<RootLayout />);
-    expect(screen.getByRole('button', { name: 'Files' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Files' })).toBeNull();
     home.unmount();
     const chat = renderWithProviders(<RootLayout />, { route: '/chat/c1', path: '/chat/:chatId' });
     expect(screen.getByRole('button', { name: 'Files' })).toBeEnabled();
     chat.unmount();
     renderWithProviders(<RootLayout />, { route: '/logs', path: '/logs' });
     expect(screen.queryByRole('button', { name: 'Files' })).toBeNull();
+  });
+
+  it('has no files button while the chat page says its chat is loading (the bar is the title alone)', () => {
+    vi.spyOn(chatsApi, 'list').mockResolvedValue([]);
+    vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue([]);
+    useUiStore.setState({ chatLoading: true });
+    const view = renderWithProviders(<RootLayout />, { route: '/chat/c1', path: '/chat/:chatId' });
+    expect(screen.queryByRole('button', { name: 'Files' })).toBeNull();
+    act(() => useUiStore.setState({ chatLoading: false }));
+    expect(screen.getByRole('button', { name: 'Files' })).toBeTruthy();
+    view.unmount();
   });
 
   it('has no files button on a workspace page (its page always shows the files)', () => {
@@ -168,7 +179,7 @@ describe('RootLayout', () => {
     });
   });
 
-  it('dims the files button while the open chat has no files, but keeps it enabled', async () => {
+  it('marks the files button while the open chat has no files, and keeps it enabled', async () => {
     vi.spyOn(chatsApi, 'list').mockResolvedValue([]);
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue([]);
     vi.spyOn(artifactsApi, 'list').mockResolvedValue([]);
@@ -178,7 +189,7 @@ describe('RootLayout', () => {
     expect(button).toBeEnabled();
   });
 
-  it('does not dim the files button for a chat with files, and un-dims it when a file appears', async () => {
+  it('marks the files button only while the chat has no files', async () => {
     vi.spyOn(chatsApi, 'list').mockResolvedValue([]);
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue([]);
     const list = vi.spyOn(artifactsApi, 'list').mockResolvedValue([]);
@@ -228,13 +239,17 @@ describe('RootLayout', () => {
     });
   });
 
-  it('shows a reload banner once the session has expired, and not before', () => {
+  it('shows the session-expired dead end without the navigation once the session has expired, and not before', () => {
     vi.spyOn(chatsApi, 'list').mockResolvedValue([]);
     vi.spyOn(chatsApi, 'listWorkspaces').mockResolvedValue([]);
     renderWithProviders(<RootLayout />);
     expect(screen.queryByText('Your session has expired.')).toBeNull();
+    expect(document.getElementById('sidebar')).not.toBeNull();
     act(() => useUserStore.getState().setSessionExpired(true));
     expect(screen.getByText('Your session has expired.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+    expect(document.getElementById('sidebar')).toBeNull();
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByRole('main')).toBeNull();
   });
 });

@@ -15,6 +15,7 @@ import './styles/ds/workspace.css';
 import './styles/ds/settings.css';
 import './styles/ds/logs.css';
 import './styles/ds/tools.css';
+import './styles/ds/layers.css';
 import './styles/ds/phone.css';
 import './styles/ds/dev.css';
 import { App } from './app/App';

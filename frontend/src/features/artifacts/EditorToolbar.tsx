@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react';
 import {
-  Chip,
   IconButton,
   Menu,
   type MenuEntry,
   SegmentedControl,
   StatusLight,
+  TickRule,
 } from '@archit342000/console-react';
-import { languageLabel } from '../../lib/labels';
 import type { SaveState } from './useAutoSave';
 
 const SAVE_WORD: Record<SaveState, string> = {
@@ -21,12 +20,10 @@ export type EditorMode = 'code' | 'preview';
 
 export interface EditorToolbarProps {
   path: string;
-  language: string | undefined;
-  /** The file's current version number, when it has a history. */
-  version: number | null;
   saveState: SaveState;
   onBack: () => void;
-  /** Code / Preview is offered only for a file that has a preview. */
+  /** Closes the whole browser; left out where the page gives its own way out. */
+  onClose?: () => void;
   mode: EditorMode | null;
   onMode: (mode: EditorMode) => void;
   canUndo: boolean;
@@ -51,7 +48,7 @@ export interface EditorToolbarProps {
 export function EditorToolbar(p: EditorToolbarProps): ReactNode {
   return (
     <>
-      <div className="fb-bar">
+      <div className="fb-bar fb-filehead">
         <IconButton
           icon="chevron-left"
           className="fb-back"
@@ -59,18 +56,26 @@ export function EditorToolbar(p: EditorToolbarProps): ReactNode {
           tooltip={false}
           onClick={p.onBack}
         />
-        <span className="fb-name" title={p.path}>
+        <h2 className="fb-name" title={p.path}>
           {p.path.split('/').pop()}
-        </span>
-        {p.language ? <Chip>{languageLabel(p.language)}</Chip> : null}
-        {p.version !== null ? <Chip tint>v{p.version}</Chip> : null}
+        </h2>
         <StatusLight
           className="fb-state"
           label={SAVE_WORD[p.saveState]}
           tone={p.saveState === 'saved' ? 'ok' : p.saveState === 'error' ? 'bad' : 'neutral'}
           busy={p.saveState === 'saving' || p.saveState === 'unsaved'}
         />
+        {p.onClose ? (
+          <IconButton
+            icon="close"
+            className="fb-fileclose"
+            label="Close"
+            tooltip={false}
+            onClick={p.onClose}
+          />
+        ) : null}
       </div>
+      <TickRule />
       <div className="fb-bar fb-acts">
         {p.mode ? (
           <SegmentedControl
@@ -84,8 +89,8 @@ export function EditorToolbar(p: EditorToolbarProps): ReactNode {
           />
         ) : null}
         <span className="fb-acts__gap" />
-        <IconButton icon="undo" size="sm" label="Undo" disabled={!p.canUndo} onClick={p.onUndo} />
-        <IconButton icon="redo" size="sm" label="Redo" disabled={!p.canRedo} onClick={p.onRedo} />
+        <IconButton icon="chevron-left" size="sm" label="Undo" disabled={!p.canUndo} onClick={p.onUndo} />
+        <IconButton icon="chevron-right" size="sm" label="Redo" disabled={!p.canRedo} onClick={p.onRedo} />
         <IconButton icon="copy" size="sm" label="Copy" onClick={p.onCopy} />
         <IconButton
           icon="play"

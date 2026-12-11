@@ -16,6 +16,12 @@
   padding-right: max(var(--space-4), env(safe-area-inset-right, 0px));
 }
 
+/* The session has ended: no panels, only the dead end, in the middle of the open sphere. */
+#app-root.session-ended {
+  align-items: center;
+  justify-content: center;
+}
+
 /* ── Navigation panel ── */
 
 #sidebar {
@@ -24,10 +30,10 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: var(--space-4);
-  width: var(--sidebar-expanded-width, var(--side));
+  gap: var(--space-2);
+  width: var(--sidebar-expanded-width, 237px);
   min-width: 0;
-  padding: var(--space-4) var(--space-3);
+  padding: 9px var(--space-3) 10px;
   border: 1px solid var(--edge);
   border-radius: var(--r-panel);
   background: var(--glass);
@@ -92,40 +98,32 @@
   background: transparent;
   color: var(--fg);
   font-family: var(--display);
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.01em;
   cursor: pointer;
-}
-.sidebar-brand svg {
-  flex: none;
-  color: var(--accent);
 }
 .sidebar-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.sidebar-text.side-state {
+  /* A sentence of help, not a name: it wraps instead of being cut at the edge. */
+  white-space: normal;
+}
 .sidebar-actions {
   display: flex;
   flex: none;
-  gap: 6px;
-}
-.sidebar-action-btn {
-  flex: 1;
-  justify-content: flex-start;
-  min-width: 0;
-  padding: 0 14px;
-}
-.temp-chat-btn--dim {
-  opacity: 0.55;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .sidebar-content {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 18px;
+  gap: 6px;
   min-height: 0;
   overflow-y: auto;
 }
@@ -138,20 +136,44 @@
   gap: 2px;
 }
 .chat-history-scroll {
-  gap: 18px;
+  gap: 6px;
 }
+/* A group name: Workspaces, Today, Earlier. The workspaces' one carries "New workspace" at its end. */
 .sidebar-section-label {
-  padding: 0 var(--space-2) var(--space-2);
+  padding: 11px var(--space-3) 2px;
+}
+.sidebar-section-label--add {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 3px 7px;
+  padding-right: 0;
+}
+/* The plus is taller than the label: it overhangs, so the label keeps the drawn height. */
+.sidebar-section-label--add button {
+  margin-block: -8px;
+}
+/* The drawing's label stands alone; where a pointer can hover, the plus shows when the list is reached. */
+@media (hover: hover) {
+  .sidebar-section-label--add button {
+    opacity: 0;
+    transition: opacity var(--t-base) var(--ease-spring);
+  }
+  #folders-sidebar-section:hover .sidebar-section-label--add button,
+  .sidebar-section-label--add button:focus-visible {
+    opacity: 1;
+  }
 }
 
-/* A row in the panel: Settings, System, Logs. */
+/* A row in the panel (rule book 5.3): New chat, Temporary chat, a workspace, a chat, Logs, Settings. */
 .nav-item {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: var(--touch);
-  padding: 0 10px;
+  /* 38 with the 2px gap between rows: the drawn rows are 40 apart. */
+  min-height: calc(var(--menu-item) - 2px);
+  padding: 0 var(--space-3);
   border: 0;
   border-radius: var(--r-sm);
   background: transparent;
@@ -169,67 +191,32 @@
   flex: none;
   color: var(--muted);
 }
-.nav-item.active {
-  background: var(--glass-strong);
+/* The place you are in takes the blue tint. */
+.nav-item.active,
+.nav-item[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
   font-weight: 500;
 }
-.nav-item.active svg {
+.nav-item.active svg,
+.nav-item[aria-current='page'] svg {
   color: var(--accent-text);
 }
 
-/* A workspace: its row, and its chats folded under it. */
+/* A workspace: a row with its icon, its name and how many chats it holds. */
 .folder-item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-}
-.folder-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--touch);
-  padding: 0 10px 0 var(--space-1);
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  transition: background-color var(--t-base) var(--ease-spring);
-}
-.folder-header:hover,
-.folder-header.drag-over {
-  background: var(--well);
 }
 .folder-header.drag-over {
   box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-.folder-chevron-wrapper {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 36px;
-  color: var(--muted);
-}
-.folder-chevron {
-  transition: transform var(--t-base) var(--ease-spring);
-}
-.folder-item.expanded .folder-chevron {
-  transform: rotate(90deg);
-}
-.folder-title {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.folder-icon {
-  flex: none;
-  color: var(--muted);
 }
 .folder-emoji {
   flex: none;
 }
 .folder-name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -241,77 +228,43 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.folder-content {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-left: var(--space-4);
-}
 
-/* A chat: its name, when it was last used, and its menu. */
+/* A chat: a row with a chat icon and its name, and its menu on hover (a long press on a phone). */
 .chat-row {
   position: relative;
   display: flex;
   align-items: center;
 }
 .chat-list-item {
-  display: flex;
   flex: 1;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
-  min-height: var(--touch);
-  padding: var(--space-2);
-  border-radius: var(--r-sm);
-  color: var(--fg);
-  text-decoration: none;
-  transition: background-color var(--t-base) var(--ease-spring);
-}
-.chat-list-item:hover {
-  background: var(--well);
-}
-.chat-list-item.active {
-  background: var(--glass-strong);
-  font-weight: 500;
-}
-.chat-list-item-title {
-  display: flex;
   min-width: 0;
 }
 .chat-list-item-text {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.chat-list-item-when {
-  flex: none;
 }
 .chat-row__more {
   position: absolute;
   top: 4px;
   right: 4px;
+  /* A reveal on hover or focus: a movement, not a dimmed control. */
   opacity: 0;
+  transition: opacity var(--t-base) var(--ease-spring);
 }
 .chat-row:hover .chat-row__more,
 .chat-row:focus-within .chat-row__more {
   opacity: 1;
-}
-.chat-row:hover .chat-list-item-when,
-.chat-row:focus-within .chat-list-item-when {
-  visibility: hidden;
 }
 
 .sidebar-footer {
   display: flex;
   flex: none;
   flex-direction: column;
+  gap: 2px;
   margin-top: auto;
-}
-.sidebar-user {
-  padding: var(--space-2) 10px 0;
-  font-size: var(--text-small);
-  color: var(--muted);
 }
 
 /* Collapsed: a slim rail of icons, each with a name tag on hover. */
@@ -330,6 +283,10 @@
 .sidebar-collapsed .nav-item {
   justify-content: center;
   padding: 0;
+}
+.sidebar-collapsed .sidebar-actions,
+.sidebar-collapsed .sidebar-footer {
+  align-items: center;
 }
 .sidebar-collapsed .sidebar-footer .ui-tooltip-anchor {
   display: flex;
@@ -382,6 +339,18 @@ main {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/*
+ * The whole header row. On an open screen it is the block the sphere is told about, and it is as wide as
+ * the header, so it changes size whenever the page does (a panel opening, the window resized) and the
+ * sphere measures the header's words and buttons again where they have moved to.
+ */
+.main-head__row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
 .main-head__right {
   display: flex;
   flex: none;
@@ -389,11 +358,22 @@ main {
   gap: 6px;
   margin-left: auto;
 }
+.main-head__actions {
+  display: flex;
+  align-items: center;
+}
 .main-status {
   display: flex;
   align-items: center;
   min-height: var(--touch);
   padding: 0 var(--space-3);
+}
+.main-head__actions {
+  display: flex;
+  align-items: center;
+}
+.main-head__actions:empty {
+  display: none;
 }
 .main-rule {
   margin: 0 var(--pad);
@@ -402,14 +382,36 @@ main {
 :root[data-dim='open'] .main-title {
   visibility: hidden;
 }
-.top-right-btn--empty {
-  opacity: 0.55;
+/* A chat with no files: the same plain control with muted words, still pressable (as drawn, never a filled block). */
+.ui-icon-button.top-right-btn--empty:not([aria-pressed='true']),
+.ui-button.top-right-btn--empty:not([aria-pressed='true']) {
+  color: var(--muted);
 }
 .mobile-topbar {
   display: none;
 }
-.sidebar-scrim {
-  display: none;
+
+/* The chat's name in the header with its menu button beside it: the name gives way and the
+   button stays. */
+.chat-title-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+/* Its negative margin pulls it left by `--space-2`; the limit allows for that so short words
+   are not clipped. */
+.chat-title-bar .chat-title-display {
+  min-width: 0;
+  max-width: calc(100% + var(--space-2));
+}
+/* A forked chat shows where it came from after the title: the title still gives way first. */
+.chat-title-bar .chat-title-header:has(.fork-origin) .chat-title-display {
+  max-width: calc(100% + var(--space-2));
+}
+/* The button sits in the library's tooltip anchor, which is what the row keeps whole. */
+.chat-title-bar > .ui-tooltip-anchor {
+  flex: none;
 }
 
 /* The chat's name in the header: press it to rename. */
@@ -463,65 +465,15 @@ input.chat-title-input {
   outline: 0;
 }
 
-/* Your session has expired: a strip across the top, above everything. */
-.session-banner {
-  position: fixed;
-  top: var(--space-3);
-  left: 50%;
-  z-index: var(--z-top);
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
-  border-radius: var(--r-ctl);
-  background: var(--pop);
-  box-shadow: var(--shadow-lift);
-  translate: -50% 0;
-}
-
-/* ── Phone: the panel becomes a drawer that slides in over the screen ── */
+/*
+ * ── Phone: the navigation is the library's Drawer (see Sidebar.tsx); the page takes the whole
+ * width ──
+ */
 
 @media (max-width: 599px) {
   #app-root {
     gap: 0;
     padding: 0;
-  }
-  #sidebar {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    z-index: var(--z-popup);
-    width: min(300px, 86%);
-    padding-top: max(var(--space-4), env(safe-area-inset-top));
-    padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
-    border-width: 0 1px 0 0;
-    border-radius: 0;
-    /* Opaque: the page beneath never shows through the drawer. */
-    background-color: var(--bg);
-    background-image: linear-gradient(var(--pop), var(--pop));
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  #sidebar.sidebar-collapsed {
-    width: min(300px, 86%);
-    transform: translateX(-110%);
-    visibility: hidden;
-  }
-  .sidebar-scrim {
-    position: fixed;
-    inset: 0;
-    z-index: calc(var(--z-popup) - 1);
-    display: block;
-    padding: 0;
-    border: 0;
-    background: var(--scrim);
-    animation: fade var(--t-base) ease-out;
-  }
-  .resize-handle,
-  #sidebar-toggle {
-    display: none;
   }
   .mobile-topbar {
     display: inline-flex;
@@ -536,16 +488,33 @@ input.chat-title-input {
     box-shadow: none;
   }
   .main-head {
-    min-height: 52px;
-    padding: env(safe-area-inset-top) 6px 0;
+    min-height: 56px;
+    padding: env(safe-area-inset-top) 12px 0 6px;
   }
+  /* The rule under the bar is a plain line here, as drawn (the dotted one is the computer's). */
+  .main-rule {
+    height: 2px;
+    margin: 0;
+    background: var(--edge);
+  }
+  /* The title keeps room for itself: the menu, Files and More are icons here. */
+  .main-head,
+  .main-head__row {
+    gap: var(--space-1);
+  }
+  .main-title {
+    font-size: 18px;
+  }
+  .chat-title-display {
+    margin-left: 0;
+    padding: 0 var(--space-1);
+  }
+  /* The rename pencil only shows on hover, which a phone has not; its room goes to the title. */
+  .chat-title-display .header-rename-icon {
+    display: none;
+  }
+  /* A chat's menu is a long press here, and the header has the same menu. */
   .chat-row__more {
-    opacity: 1;
-  }
-  .chat-list-item {
-    padding-right: var(--touch);
-  }
-  .chat-list-item-when {
     display: none;
   }
 }
@@ -575,4 +544,25 @@ a.fork-origin {
 }
 a.fork-origin:hover {
   color: var(--fg);
+}
+
+/*
+ * The navigation inside the library's Drawer: the same content as the panel, in the drawer's own
+ * column.
+ */
+.sidebar-drawer-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+}
+
+/* The broke screen as drawn: its buttons sit 100 px under the title, and the Show details link below them is not counted in the centring.
+   Only the broke screen carries Show details, so the rule finds it by that; gone, expired and the other quiet dead ends keep the library's centring. */
+.dead-end--quiet:has(.dead-end__details) .dead-end__actions {
+  margin-top: 15px;
+}
+.dead-end--quiet:has(.dead-end__details) {
+  padding-top: calc(var(--space-6) + 132px);
 }

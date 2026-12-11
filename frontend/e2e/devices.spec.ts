@@ -36,7 +36,7 @@ async function openDevices(page: Page) {
   return settings;
 }
 
-test('signed-in devices: the list shows each phone, there is no add action, and sign out asks first', async ({
+test('signed-in devices: the list shows each phone, there is no add action, and sign out asks in the row', async ({
   page,
 }) => {
   await mockDevices(page, [
@@ -47,20 +47,42 @@ test('signed-in devices: the list shows each phone, there is no add action, and 
       last_seen_at: null,
       revoked_at: null,
     },
+    {
+      id: '0193a1b2-c3db-7000-8111-22223333444c',
+      name: 'Galaxy Tab S9',
+      created_at: Date.now(),
+      last_seen_at: null,
+      revoked_at: null,
+    },
   ]);
   const settings = await openDevices(page);
   await expect(settings.getByRole('heading', { name: 'Signed-in devices' })).toBeVisible();
   await expect(settings.getByText('Pixel 9')).toBeVisible();
-  await expect(settings.getByText('Never used')).toBeVisible();
+  await expect(settings.getByText('Never used').first()).toBeVisible();
   await expect(settings.getByRole('button', { name: /add/i })).toHaveCount(0);
   await expect(page.locator('svg[role="img"], .qr')).toHaveCount(0);
 
   await settings.getByRole('button', { name: 'Sign out Pixel 9' }).click();
-  const confirm = page.getByRole('dialog', { name: 'Sign out this device?' });
-  await expect(confirm).toContainText('Pixel 9');
-  await confirm.getByRole('button', { name: 'Sign out' }).click();
+  // The row has become the question: no pop-up, Keep has the focus, and the other row is not
+  // dimmed.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const question = settings.getByRole('group', { name: /Sign out Pixel 9\?/ });
+  await expect(question).toContainText('It stops syncing at once.');
+  await expect(question.getByRole('button', { name: 'Keep' })).toBeFocused();
+  await expect(settings.getByRole('button', { name: 'Sign out Galaxy Tab S9' })).toBeEnabled();
+
+  await question.getByRole('button', { name: 'Keep' }).click();
+  await expect(question).toHaveCount(0);
+  await expect(settings.getByRole('button', { name: 'Sign out Pixel 9' })).toBeFocused();
+
+  await settings.getByRole('button', { name: 'Sign out Pixel 9' }).click();
+  await settings
+    .getByRole('group', { name: /Sign out Pixel 9\?/ })
+    .getByRole('button', { name: 'Sign out' })
+    .click();
   await expect(settings.getByText('Signed out', { exact: true })).toBeVisible();
   await expect(settings.getByRole('button', { name: 'Sign out Pixel 9' })).toHaveCount(0);
+  await expect(page.getByText('Device signed out')).toBeVisible();
 });
 
 test('with no devices the section says so and offers no action', async ({ page }) => {
@@ -117,6 +139,21 @@ test.describe('on a phone', () => {
     const signOut = settings.getByRole('button', { name: /^Sign out N/ });
     await expect(signOut).toBeVisible();
     const box = must(await signOut.boundingBox(), 'button box');
+    // The full-size button of the hand-off (padding 18px each side), not the small one.
+    expect(box.width).toBeGreaterThanOrEqual(90);
+    // The layout height, not the drawn one: the page may still be settling into place.
+    expect(await signOut.evaluate((el) => (el as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(
+      48,
+    );
+    // The question that replaces the row has two buttons, both full height.
+    await signOut.click();
+    const heights = await settings
+      .getByRole('group')
+      .getByRole('button')
+      .evaluateAll((els) => els.map((el) => (el as HTMLElement).offsetHeight));
+    expect(heights).toHaveLength(2);
+    for (const height of heights) expect(height).toBeGreaterThanOrEqual(48);
+    await settings.getByRole('button', { name: 'Keep' }).click();
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(390);
     const overflow = await page.evaluate(

@@ -146,6 +146,14 @@ ALTER TABLE messages DROP COLUMN anthropic_thinking
 ALTER TABLE sub_agent_messages DROP COLUMN anthropic_thinking
 ```
 
+### Source chat column and rollback
+
+`file_systems.source_chat_id` is a nullable chat id: the chat a workspace file was made from (set when a chat creates a file under `workspace/`; `NULL` for files made on the workspace page and for chat-owned files). The Workspace page reads it to show where a file came from; it is server-only and not part of the sync contract. The list route also returns each file's `file_size` in bytes, and `GET /api/chats` returns `message_count` (user and assistant messages) per chat. Rollback never runs automatically and is only needed to remove the column (an older release ignores it). Stop the app and run this statement in one transaction (`BEGIN;` before, `COMMIT;` after; SQLite 3.35 or newer):
+
+```sql
+ALTER TABLE file_systems DROP COLUMN source_chat_id
+```
+
 ## Vector store
 
 - ChromaDB collections are managed only by `RAGManager` (`backend/rag/manager.py`). If the embedding model changes dimension, the

@@ -256,7 +256,7 @@
 .crud-rows {
   width: 100%;
 }
-/* The plain list of rows that Models and Signed-in devices still draw. */
+/* The plain list of rows that Models and Providers still draw. */
 .crud-list {
   display: flex;
   flex-direction: column;
@@ -814,13 +814,10 @@
     min-height: 52px;
     padding-inline: var(--pad);
   }
-  /* The part's first line is its top bar's name, and a part carries no lead sentence of its own. */
-  .set-part .set-lead {
+  /* The part's first line is its top bar's name, and a part carries no lead sentence of its own,
+     except where the hand-off draws one (Providers, the signed-in devices: leadOnPhone). */
+  .set-part .set-lead:not(.set-lead--keep) {
     display: none;
-  }
-  /* Providers keeps its lead on the list (as drawn). */
-  .set-part .set-lead.set-lead--keep {
-    display: block;
   }
   /* Group headings sit closer than on a computer, as drawn: about 15 under the top bar's line and
      16 under the group above (the heading's own margins make up the rest). */
@@ -996,8 +993,32 @@
 .dev > .ui-notice {
   width: 100%;
 }
-.dev__sub {
+/* A device's name wraps rather than being cut, so a long one stays readable. */
+.dev-row .ui-row__title,
+.dev-row .ui-row__sub {
   overflow-wrap: anywhere;
+  white-space: normal;
+}
+.dev-row--out .ui-row__title,
+.dev-row--out .ui-row__start {
+  color: var(--muted);
+}
+.dev__note {
+  margin: 0;
+}
+/* On a phone the row's Sign out takes the library's base button padding (0 18px) and inherited font size;
+   phone.css already lifts its height to a touch target. */
+@media (max-width: 599px) {
+  /* The part is its own screen on a phone, so an empty list sits in the middle of it, as drawn. 9rem is
+     the top bar, its dotted rule and the page padding above and below the part, and the notch is taken off too. */
+  .dev--empty {
+    justify-content: center;
+    min-height: calc(100dvh - 9rem - env(safe-area-inset-top, 0px));
+  }
+  .dev-row .ui-button--sm {
+    padding: 0 18px;
+    font-size: inherit;
+  }
 }
 
 /* The settings page covers the message box, so a toast does not rise above a box nobody can see:

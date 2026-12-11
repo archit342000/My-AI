@@ -13,7 +13,7 @@ export function SettingsSection({
   title: string;
   /** One line under the title saying what this part is. */
   lead?: ReactNode;
-  /** Keep the lead on a phone, where a part drops it by default (the drawing of Providers keeps it). */
+  /** Keep the lead on a phone, where a part drops it by default (the hand-off draws it on Providers and the signed-in devices). */
   leadOnPhone?: boolean;
   children: ReactNode;
 }) {

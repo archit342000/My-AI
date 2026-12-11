@@ -934,6 +934,12 @@ def test_a_workspace_listing_names_workspace_as_its_root_and_keeps_every_path(cl
     assert any(f.get('id') == 'fs2' and f['filename'] == 'workspace/note.md' for f in body["file_systems"])  # paths unchanged
 
 
+def test_every_listed_file_says_its_size_in_bytes(client):
+    body = _list(client, '?workspace_id=w1')
+    note = next(f for f in body["file_systems"] if f.get('id') == 'fs2')
+    assert note["file_size"] == 1  # the stubbed content is "c"
+
+
 def test_a_chat_listing_has_no_root_so_the_workspace_mount_stays_visible(client):
     body = _list(client, '?chat_id=c1')
     assert body["root"] == ""

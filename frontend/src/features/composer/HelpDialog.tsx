@@ -1,7 +1,10 @@
-import { Window } from '@archit342000/console-react';
+import { Button, Modal, Row, Rows } from '@archit342000/console-react';
 import type { SlashCommand } from './slash';
 
-/** What `/help` shows: the built-in commands and the user's skills, each with its description. */
+/**
+ * What `/help` shows (the Tools menu has it too): a small pop-up, a sheet on a phone. The one line that
+ * says how to use a command comes first, then each command in mono with what it does, in ruled rows.
+ */
 export function HelpDialog({
   open,
   onClose,
@@ -12,18 +15,31 @@ export function HelpDialog({
   commands: readonly SlashCommand[];
 }) {
   return (
-    <Window open={open} onClose={onClose} title="Commands and skills" maxWidth={560}>
-      <ul className="help-list">
-        {commands.map((c) => (
-          <li key={c.name} className="help-list__item">
-            <span className="help-list__name font-mono">{c.name}</span>
-            <span className="help-list__desc">{c.description}</span>
-          </li>
-        ))}
-      </ul>
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Commands and skills"
+      hideClose
+      grip
+      maxWidth={520}
+      footer={
+        <Button variant="ghost" onClick={onClose}>
+          Close
+        </Button>
+      }
+    >
       <p className="help-list__note">
         Type a command in the message box and press Enter; a skill runs with its /name.
       </p>
-    </Window>
+      <Rows look="ruled" label="Commands and skills" className="help-rows">
+        {commands.map((c) => (
+          <Row
+            key={c.name}
+            start={<span className="help-list__command">{c.name}</span>}
+            title={c.kind === 'skill' ? `Skill: ${c.description}` : c.description}
+          />
+        ))}
+      </Rows>
+    </Modal>
   );
 }

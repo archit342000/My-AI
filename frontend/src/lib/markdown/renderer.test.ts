@@ -103,3 +103,17 @@ describe('renderMarkdown', () => {
     expect(html).not.toContain('style=');
   });
 });
+
+describe('citations and code blocks as drawn', () => {
+  it('turns [[n]] into a numbered chip that names its source, and leaves a longer number as text', () => {
+    const html = renderMarkdown('Takes longer [[3]]. Odd [[1234]].');
+    expect(html).toContain('<span class="ui-cite" role="img" aria-label="Source 3">3</span>');
+    expect(html).toContain('[[1234]]');
+  });
+  it("labels a code block with the language's name and a plain Copy", () => {
+    const html = renderMarkdown('```typescript\nconst a = 1;\n```');
+    expect(html).toContain('<span class="code-block-lang">TypeScript</span>');
+    expect(html).toContain('<span>Copy</span>');
+    expect(html).not.toContain('<svg viewBox="0 0 24 24" width="14" height="14"');
+  });
+});

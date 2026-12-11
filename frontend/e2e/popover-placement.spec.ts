@@ -29,16 +29,26 @@ test('on a desktop screen the tools menu is 8px above the wrench, at any window 
   }
 });
 
-test('on a phone the tools menu is a sheet above the composer, 8px from the screen edges', async ({
+test('on a phone the tools menu is a sheet that rises from the bottom, and Back closes it', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const panel = await openTools(page);
   const sheet = await box(panel);
-  const composer = await box(page.locator('.input-container'));
-  expect(sheet.bottom).toBeLessThanOrEqual(composer.y - 7);
-  expect(Math.abs(sheet.x - 8)).toBeLessThanOrEqual(1);
-  expect(Math.abs(390 - sheet.right - 8)).toBeLessThanOrEqual(1);
+  // From the bottom edge of the screen, across the screen, over a veil.
+  const screenHeight = page.viewportSize()?.height ?? 0;
+  expect(Math.abs(screenHeight - sheet.bottom)).toBeLessThanOrEqual(1);
+  expect(sheet.width).toBeGreaterThan(300);
+  await expect(page.locator('.ui-sheet')).toHaveCount(1);
+  // Every row in it can be pressed with a thumb.
+  const pressables = panel.locator('button');
+  expect(await pressables.count()).toBeGreaterThan(0);
+  for (const row of await pressables.all()) {
+    // 48 px; layout rounds a fraction below it (47.99998), so the check allows for that.
+    expect((await box(row)).height).toBeGreaterThanOrEqual(47.9);
+  }
+  await page.goBack();
+  await expect(panel).toHaveCount(0);
 });
 
 test('the model list has no search field and lies inside the screen, wide or narrow', async ({

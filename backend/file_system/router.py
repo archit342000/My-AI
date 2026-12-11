@@ -311,6 +311,8 @@ async def list_file_systems_endpoint():
         content = await get_fs_file_content(file_system['id'], chat_id=actual_chat_id, workspace_id=actual_ws_id)
         file_system_copy = dict(file_system)
         file_system_copy['content'] = content or ""
+        # Size in bytes, as the disk scan below reports it for files that are not in the database.
+        file_system_copy['file_size'] = len(file_system_copy['content'].encode('utf-8'))
         
         # Lazy language inference for existing files
         stored_lang = file_system.get('language', 'markdown')

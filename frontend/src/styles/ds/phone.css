@@ -17,14 +17,11 @@
   .ui-menu__item,
   .ui-select__option,
   .action-btn,
-  .thought-toggle,
   .activity-header,
-  .log-row__head,
   .code-run__head,
   .fb-row__main,
-  .chat-error__action,
   .mermaid-ctrl-btn,
-  .logs-level,
+  .nav-item,
   .chat-list-item,
   .folder-header,
   .foot-item,
@@ -52,7 +49,8 @@
   .ui-chip__remove:hover {
     background: transparent;
   }
-  .composer-tools {
+  /* The row scrolls sideways, so the touch area of its chips is made inside it, not beyond it. */
+  .ui-composer__tools {
     margin-block: -8px;
     padding-block: 8px;
   }

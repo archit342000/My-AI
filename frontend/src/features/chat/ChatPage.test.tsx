@@ -126,7 +126,7 @@ describe('ChatPage', () => {
   it('offers a way back from a missing chat', async () => {
     vi.spyOn(chatsApi, 'get').mockRejectedValue(new ApiError(404, {}, 'missing'));
     renderWithProviders(<ChatPage />, { route: '/chat/c1', path: '/chat/:chatId' });
-    fireEvent.click(await screen.findByRole('link', { name: 'Go to Home' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Go home' }));
     expect(await screen.findByTestId('elsewhere')).toBeTruthy();
   });
 
@@ -154,7 +154,7 @@ describe('ChatPage', () => {
     get.mockRejectedValue(new ApiError(404, {}, 'missing'));
     await client.invalidateQueries({ queryKey: ['chat', 'c1'] });
     expect(await screen.findByRole('alert')).toHaveTextContent('This chat no longer exists.');
-    expect(screen.getByRole('link', { name: 'Go to Home' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go home' })).toBeTruthy();
     expect(screen.queryByText('first answer')).toBeNull();
   });
 
@@ -193,6 +193,8 @@ describe('ChatPage', () => {
     await waitFor(() => expect(chatsApi.get).toHaveBeenCalled());
     expect(screen.queryByRole('alert')).toBeNull();
     expect(container.querySelector('.chat-loading')).not.toBeNull();
+    // The header's Files button waits for the chat.
+    expect(useUiStore.getState().chatLoading).toBe(true);
   });
 
   it('shows the error message for other failures', async () => {

@@ -1,3 +1,4 @@
+import { subscribeSphere } from '@archit342000/console-sphere';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { emptyLiveTurn } from '../features/chat/stream-reducer';
 import { useStreamStore } from './stream-store';
@@ -20,7 +21,9 @@ describe('stream store', () => {
       stopping: true,
     });
     const controller = new AbortController();
-    useStreamStore.getState().start('c1', { text: 'hi', images: [], files: [], ordinal: 1 }, controller);
+    useStreamStore
+      .getState()
+      .start('c1', { text: 'hi', images: [], files: [], ordinal: 1 }, controller);
     expect(useStreamStore.getState()).toMatchObject({
       chatId: 'c1',
       pending: { text: 'hi' },
@@ -31,10 +34,39 @@ describe('stream store', () => {
     });
   });
 
+  it('start turns the sphere pulse on and finish turns it off, also after a stop', () => {
+    // Other tests reset the store without finishing a turn: start from an idle pulse.
+    useStreamStore.getState().finish();
+    const seen: boolean[] = [];
+    const off = subscribeSphere((signal) => {
+      if (signal.type === 'busy') seen.push(signal.busy);
+    });
+    useStreamStore.getState().start('c1', null, new AbortController());
+    useStreamStore.getState().setStopping(true);
+    useStreamStore.getState().finish();
+    off();
+    // The first entry is the state delivered at subscription (idle).
+    expect(seen).toEqual([false, true, false]);
+  });
+
   it('update replaces the live turn', () => {
     const live = { ...emptyLiveTurn(), model: 'm' };
     useStreamStore.getState().update(live);
     expect(useStreamStore.getState().live).toBe(live);
+  });
+
+  it('interrupt closes a question the turn was waiting on, so nothing can answer it afterwards', () => {
+    const asking = {
+      ...emptyLiveTurn(),
+      pendingRequest: { id: 'q1', question: 'Which?', options: ['A'] },
+    };
+    useStreamStore.setState({ chatId: 'c1', live: asking });
+    useStreamStore
+      .getState()
+      .interrupt({ chatId: 'c1', live: asking, kind: 'stopped', message: null });
+    expect(useStreamStore.getState().live?.pendingRequest).toBeNull();
+    expect(useStreamStore.getState().interrupted?.live.pendingRequest).toBeNull();
+    expect(useStreamStore.getState().interrupted?.chatId).toBe('c1');
   });
 
   it('interrupt keeps the partial reply while the turn is still in flight', () => {

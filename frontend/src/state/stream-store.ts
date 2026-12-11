@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { setSphereBusy } from '../lib/sphere-signal';
+import { setSphereBusy } from '@archit342000/console-sphere';
 import type { LiveTurn } from '../features/chat/stream-reducer';
 import type { UploadedFile } from '../api/completions';
 
@@ -56,7 +56,13 @@ export const useStreamStore = create<StreamState>((set) => ({
     set({ chatId, pending, controller, interrupted: null, live: null, stopping: false });
   },
   update: (live) => set({ live }),
-  interrupt: (turn) => set({ interrupted: turn }),
+  // The live data stays until `finish` (the screen draws the partial reply from `interrupted`),
+  // but a question the turn was waiting on is over: nothing may answer it now.
+  interrupt: (turn) =>
+    set((state) => ({
+      interrupted: { ...turn, live: { ...turn.live, pendingRequest: null } },
+      live: state.live ? { ...state.live, pendingRequest: null } : null,
+    })),
   dismissInterrupted: () => set({ interrupted: null }),
   finish: () => {
     setSphereBusy(false);

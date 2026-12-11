@@ -575,6 +575,12 @@ THINKING_ROLLBACK_STATEMENTS = (
     "ALTER TABLE sub_agent_messages DROP COLUMN anthropic_thinking",
 )
 
+# Rollback of `file_systems.source_chat_id`. Never run automatically; `docs/data.md` repeats it verbatim. It deletes only the
+# remembered source chat of workspace files.
+SOURCE_CHAT_ROLLBACK_STATEMENTS = (
+    "ALTER TABLE file_systems DROP COLUMN source_chat_id",
+)
+
 # Rollback of `_migrate_provider_schema`. Never run automatically; `docs/data.md` repeats it verbatim. It deletes every
 # provider and its stored key.
 PROVIDER_ROLLBACK_STATEMENTS = (
@@ -822,6 +828,7 @@ def init_db():
                 language TEXT DEFAULT 'markdown',
                 navigation_history TEXT DEFAULT '[]',
                 navigation_index INTEGER DEFAULT -1,
+                source_chat_id TEXT,
                 CHECK ((chat_id IS NOT NULL AND workspace_id IS NULL) OR (chat_id IS NULL AND workspace_id IS NOT NULL)),
                 FOREIGN KEY(chat_id) REFERENCES chats(id) ON DELETE CASCADE,
                 FOREIGN KEY(workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE,
@@ -1080,6 +1087,10 @@ def init_db():
         except sqlite3.OperationalError: pass
         try:
             c.execute("ALTER TABLE file_systems ADD COLUMN navigation_index INTEGER DEFAULT -1")
+        except sqlite3.OperationalError: pass
+        # The chat a workspace file was made from (a chat has no such file of its own; it owns it already).
+        try:
+            c.execute("ALTER TABLE file_systems ADD COLUMN source_chat_id TEXT")
         except sqlite3.OperationalError: pass
 
         # Files Migrations

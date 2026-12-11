@@ -1,7 +1,7 @@
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Icon } from '../../components/icons/Icon';
 import { IconButton } from '@archit342000/console-react';
-import { countFiles, type TreeNode } from './artifact-tree';
+import { fileIconName, PLAN_PENDING, type TreeNode } from './artifact-tree';
 
 /** Where a row's menu was asked for: at the pointer (right-click) or at its More button. */
 export interface RowMenuRequest {
@@ -28,19 +28,13 @@ function menuPoint(event: ReactMouseEvent<HTMLElement>): { x: number; y: number 
   return atRow ? { x: box.left + 24, y: box.bottom } : { x: event.clientX, y: event.clientY };
 }
 
-/** Folders and files as a nested list. Folders show how many files they hold; every row has a More menu. */
+/** Folders and files as a nested list: a name each, with a light for a file that waits. A row's More shows on hover or focus. */
 export function FileTree(props: FileTreeProps) {
   return (
     <ul className="fb-files" aria-label="Files">
       <Rows {...props} />
     </ul>
   );
-}
-
-/** "login.spec.ts" gives "ts": the kind of file, shown at the end of its row. */
-function extensionOf(name: string): string {
-  const dot = name.lastIndexOf('.');
-  return dot > 0 && dot < name.length - 1 ? name.slice(dot + 1).toLowerCase() : '';
 }
 
 function Rows({ nodes, ...rest }: FileTreeProps) {
@@ -79,10 +73,9 @@ function Rows({ nodes, ...rest }: FileTreeProps) {
                 if (e.key === 'Delete') onDeleteKey(node);
               }}
             >
-              <Icon name="chevron-right" size={14} className="fb-row__chevron" />
               <Icon name="folder" size={18} />
               <span className="fb-row__name">{node.name}</span>
-              <span className="dat keep fb-row__count">{countFiles(node)}</span>
+              <Icon name="chevron-down" size={14} className="fb-row__chevron" />
             </button>
             {more}
           </div>
@@ -112,10 +105,13 @@ function Rows({ nodes, ...rest }: FileTreeProps) {
               if (e.key === 'Delete') onDeleteKey(node);
             }}
           >
-            <Icon name="file" size={18} />
+            <Icon name={fileIconName(node.name)} size={18} />
             <span className="fb-row__name">{node.name}</span>
-            {extensionOf(node.name) ? (
-              <span className="dat keep fb-row__count">{extensionOf(node.name)}</span>
+            {a.file_system_type === PLAN_PENDING ? (
+              <>
+                <span className="led warn fb-row__wait" aria-hidden="true" />
+                <span className="fb-row__wait-text">Waits for your go-ahead</span>
+              </>
             ) : null}
           </button>
           {more}

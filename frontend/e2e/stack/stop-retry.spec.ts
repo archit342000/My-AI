@@ -9,11 +9,11 @@ test('stopping keeps the partial reply and the send button comes back', async ({
     'Slow paragraph',
     { timeout: 30_000 },
   );
-  await page.locator('#send-btn[aria-label="Stop generating"]').click();
+  await page.getByRole('button', { name: 'Stop the reply' }).click();
   await waitIdle(page);
   // The partial text is still there and nothing is left running.
   await expect(page.locator('.bot-message').last()).toContainText('Slow paragraph');
-  await expect(page.locator('#send-btn[aria-label="Send message"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
 });
 
 test('Retry regenerates the reply: still one assistant row', async ({ page }) => {

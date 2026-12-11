@@ -53,7 +53,7 @@ test.beforeEach(async ({ page }) => {
 test('the first send shows no error, keeps focus and lists the chat at once', async ({ page }) => {
   const releaseCreate = await mockServer(page, 'Say hello');
   await page.goto('/');
-  await page.locator('#chat-textarea').fill('Say hello');
+  await page.getByLabel('Message', { exact: true }).fill('Say hello');
   await page.keyboard.press('Enter');
   await page.keyboard.type('and more');
 
@@ -62,8 +62,8 @@ test('the first send shows no error, keeps focus and lists the chat at once', as
   await expect(page).toHaveURL(/\/chat\/[a-z0-9]+$/);
   await expect(page.locator('.user-message').first()).toContainText('Say hello');
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page.locator('#chat-textarea')).toBeFocused();
-  await expect(page.locator('#chat-textarea')).toHaveValue('and more');
+  await expect(page.getByLabel('Message', { exact: true })).toBeFocused();
+  await expect(page.getByLabel('Message', { exact: true })).toHaveValue('and more');
   await expect(page.locator('#sidebar .chat-list-item.active')).toContainText('Say hello');
 
   releaseCreate();
@@ -75,7 +75,7 @@ test('a temporary chat sends and streams its reply', async ({ page }) => {
   (await mockServer(page, 'Say hello'))();
   await page.goto('/');
   await page.getByRole('button', { name: 'Temporary chat' }).first().click();
-  await page.locator('#chat-textarea').fill('Say hello');
+  await page.getByLabel('Message', { exact: true }).fill('Say hello');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Hello there, friend!').first()).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
