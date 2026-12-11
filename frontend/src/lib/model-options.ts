@@ -25,12 +25,15 @@ export function isLlamaCppModel(m: ModelLike): boolean {
   return !m.provider || m.provider.kind === 'llamacpp';
 }
 
-/** A context window as "262k" or "1.5M" (a small k, rule book Part 9); nothing for an unknown or non-positive window. */
+/**
+ * A context window as "32k" or "1.5M" (a small k, rule book Part 9); nothing for an unknown or non-positive
+ * window. A thousand is 1000 and the figure is cut, not rounded, so 32768 reads "32k" and 128000 "128k" as drawn.
+ */
 export function formatContextWindow(n: number | null | undefined): string | undefined {
   if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0) return undefined;
   if (n < 1000) return String(n);
-  if (n >= 999_500) return `${Number((n / 1_000_000).toFixed(1))}M`;
-  return `${Math.round(n / 1000)}k`;
+  if (n >= 1_000_000) return `${Math.floor(n / 100_000) / 10}M`;
+  return `${Math.floor(n / 1000)}k`;
 }
 
 /** "262k context · vision · tools · thinking": only what is known; undefined when nothing is. */

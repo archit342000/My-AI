@@ -880,7 +880,7 @@
   .ui-popover[role='listbox'][aria-label='Model'] {
     /* The library sets the width inline, from the box, and keeps the list on the screen by that width; the
        list is wider than the box, so only a window with room to the right of the box gets it. */
-    width: 380px !important;
+    width: 357px !important;
   }
 }
 .ui-popover[aria-label='Model'] .ui-select__list,
@@ -897,6 +897,11 @@
 .ui-sheet[aria-label='Model'] .ui-select__option {
   padding-inline: var(--space-4);
   border-radius: 0;
+}
+/* A two-line row is 50px, as drawn, so the whole list is 475px and fits a short window. */
+.ui-popover[aria-label='Model'] .ui-select__option-text,
+.ui-sheet[aria-label='Model'] .ui-select__option-text {
+  padding-block: 3px;
 }
 .ui-sheet[role='listbox'][aria-label='Model']::before {
   content: attr(aria-label);

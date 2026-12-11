@@ -226,8 +226,10 @@ describe('model picker grouped by provider', () => {
   it('formatContextWindow', () => {
     expect(formatContextWindow(262144)).toBe('262k');
     expect(formatContextWindow(150000)).toBe('150k');
-    expect(formatContextWindow(999499)).toBe('999k');
-    expect(formatContextWindow(999500)).toBe('1M');
+    expect(formatContextWindow(32768)).toBe('32k');
+    expect(formatContextWindow(128000)).toBe('128k');
+    expect(formatContextWindow(999999)).toBe('999k');
+    expect(formatContextWindow(1000000)).toBe('1M');
     expect(formatContextWindow(1048576)).toBe('1M');
     expect(formatContextWindow(1500000)).toBe('1.5M');
     expect(formatContextWindow(999)).toBe('999');
