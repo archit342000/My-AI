@@ -1,6 +1,7 @@
 import base64
 import json
 import re
+import sqlite3
 import time
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -10,16 +11,18 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from backend import config
-from backend.auth import devices, rate_limit
+from backend.auth import access_tokens, devices, rate_limit
+from backend.auth.access_tokens import AccessTokenError, ServiceToken
 from backend.auth.providers import CloudflareAccessProvider, StaticProvider
 from backend.auth.rate_limit import FixedWindowLimiter
+from backend.auth.tests.fake_access_tokens import FakeAccessTokens
 
 TEAM = "team.cloudflareaccess.com"
 AUD = "aud-tag"
 ISS = f"https://{TEAM}"
 TOKEN = devices.TOKEN_PREFIX + "B" * 43
 USER_ROW = {"id": "u1", "email": "u@x.io", "role": "admin", "is_active": True}
-DEVICE_ROW = {"id": "d1", "name": "Pixel", "revoked_at": None, "user": USER_ROW}
+DEVICE_ROW = {"id": "d1", "name": "Pixel", "revoked_at": None, "access_client_id": "svc-1", "user": USER_ROW}
 
 
 @pytest.fixture(scope="module")
@@ -68,6 +71,18 @@ def events():
 
 
 @pytest.fixture
+def cloudflare():
+    """The fake Cloudflare client every enrolment uses (the real client's own logging is tested in test_access_tokens.py)."""
+    fake = FakeAccessTokens()
+    with patch("backend.auth.access_tokens.get_client", return_value=fake):
+        yield fake
+
+
+def stored_row(user_id, name, token_hash, **kw):
+    return {"id": kw["device_id"], "name": name, "via": "signin"}
+
+
+@pytest.fixture
 def limiter():
     """A failure limiter with an explicit limit of 2 per minute and a clock the test moves."""
     clock = SimpleNamespace(now=1000.0)
@@ -93,9 +108,8 @@ def test_hash_is_sha256_hex_and_differs_from_the_token():
 
 
 def test_payload_and_fragment_round_trip():
-    with patch.multiple(config, PUBLIC_BASE_URL="https://my-ai.example.com", SYNC_ACCESS_CLIENT_ID="cid.access",
-                        SYNC_ACCESS_CLIENT_SECRET="sec"):
-        payload = devices.build_signin_payload({"id": "d1", "name": "Pixel 9"}, TOKEN)
+    with patch.multiple(config, PUBLIC_BASE_URL="https://my-ai.example.com"):
+        payload = devices.build_signin_payload({"id": "d1", "name": "Pixel 9"}, TOKEN, ServiceToken("t-1", "cid.access", "sec"))
     assert payload == {"v": 1, "base_url": "https://my-ai.example.com",
                        "access": {"client_id": "cid.access", "client_secret": "sec"},
                        "device": {"id": "d1", "token": TOKEN}, "name": "Pixel 9"}
@@ -118,30 +132,81 @@ def test_validate_device_name(raw, expected):
     assert devices.validate_device_name(raw) == expected
 
 
-def test_enroll_device_stores_the_hash_only_and_always_as_signin(db, events):
-    db.create_device.side_effect = lambda user_id, name, token_hash: {"id": "d9", "name": name, "via": "signin"}
-    with patch.multiple(config, PUBLIC_BASE_URL="https://my-ai.example.com", SYNC_ACCESS_CLIENT_ID="cid.access",
-                        SYNC_ACCESS_CLIENT_SECRET="sec"):
+def test_enroll_device_stores_the_hash_only_and_always_as_signin(db, events, cloudflare):
+    db.create_device.side_effect = stored_row
+    with patch.multiple(config, PUBLIC_BASE_URL="https://my-ai.example.com"):
         device, payload = devices.enroll_device({"id": "u1"}, "Pixel")
     token = payload["device"]["token"]
     user_id, name, stored_hash = db.create_device.call_args.args
     assert (user_id, name) == ("u1", "Pixel")
     assert stored_hash == devices.hash_token(token) and token not in (user_id, name, stored_hash)
-    assert device["id"] == "d9" and payload["device"]["id"] == "d9"
+    assert device["id"] == payload["device"]["id"] == db.create_device.call_args.kwargs["device_id"]
 
 
-def test_enroll_device_logs_device_signed_in_and_never_the_token_or_secret(db, events):
-    db.create_device.side_effect = lambda user_id, name, token_hash: {"id": "d9", "name": name, "via": "signin"}
-    with patch.multiple(config, PUBLIC_BASE_URL="https://my-ai.example.com", SYNC_ACCESS_CLIENT_ID="cid.access",
-                        SYNC_ACCESS_CLIENT_SECRET="sec-value"):
-        _, payload = devices.enroll_device({"id": "u1"}, "Pixel")
-    events.assert_called_once_with("device_signed_in", {"device_id": "d9", "via": "signin"})
-    logged = json.dumps(events.call_args_list)
-    assert payload["device"]["token"] not in logged and "sec-value" not in logged
+def test_enroll_device_creates_the_devices_own_token_first_and_stores_its_ids(db, events, cloudflare):
+    order = []
+    create = cloudflare.create
+    cloudflare.create = lambda name: order.append("token") or create(name)
+    db.create_device.side_effect = lambda *a, **kw: order.append("row") or stored_row(*a, **kw)
+    device, payload = devices.enroll_device({"id": "u1"}, "Pixel")
+    (name, access), = cloudflare.created
+    kwargs = db.create_device.call_args.kwargs
+    assert order == ["token", "row"]
+    assert name == access_tokens.token_name(device["id"]) == f"my-ai-device-{kwargs['device_id']}"
+    assert (kwargs["access_token_id"], kwargs["access_client_id"]) == (access.id, access.client_id)
+    assert payload["access"] == {"client_id": access.client_id, "client_secret": access.client_secret}
+    assert set(payload) == {"v", "base_url", "access", "device", "name"} and payload["v"] == 1
+
+
+def test_two_enrolments_never_share_a_client_id_or_secret(db, events, cloudflare):
+    db.create_device.side_effect = stored_row
+    _, first = devices.enroll_device({"id": "u1"}, "Pixel")
+    _, second = devices.enroll_device({"id": "u1"}, "Pixel")
+    assert first["access"]["client_id"] != second["access"]["client_id"]
+    assert first["access"]["client_secret"] != second["access"]["client_secret"]
+    assert first["device"]["id"] != second["device"]["id"]
+
+
+def test_a_cloudflare_failure_raises_and_stores_nothing(db, events, cloudflare):
+    cloudflare.fail_create = True
+    with pytest.raises(AccessTokenError):
+        devices.enroll_device({"id": "u1"}, "Pixel")
+    db.create_device.assert_not_called()
+    events.assert_not_called()
+
+
+def test_a_row_failure_deletes_the_token_it_made_and_reraises(db, events, cloudflare):
+    db.create_device.side_effect = sqlite3.OperationalError("database is locked")
+    with pytest.raises(sqlite3.OperationalError):
+        devices.enroll_device({"id": "u1"}, "Pixel")
+    (_, access), = cloudflare.created
+    assert cloudflare.deleted == [access.id] and cloudflare.live_ids() == []
+    events.assert_not_called()
+
+
+def test_a_failed_delete_after_a_row_failure_still_reraises_the_row_error(db, events, cloudflare):
+    db.create_device.side_effect = sqlite3.IntegrityError("UNIQUE constraint failed")
+    cloudflare.fail_delete = True
+    with pytest.raises(sqlite3.IntegrityError):
+        devices.enroll_device({"id": "u1"}, "Pixel")
+    (_, access), = cloudflare.created
+    assert cloudflare.live_ids() == [access.id]
+    events.assert_called_once_with("device_signin_cleanup_error", {"device_id": db.create_device.call_args.kwargs["device_id"],
+                                                                   "access_token_id": access.id})
+
+
+def test_enroll_device_logs_device_signed_in_and_never_the_token_or_secret(db, events, cloudflare):
+    db.create_device.side_effect = stored_row
+    with patch.multiple(config, PUBLIC_BASE_URL="https://my-ai.example.com", CF_ACCESS_API_TOKEN="api-token-value"):
+        device, payload = devices.enroll_device({"id": "u1"}, "Pixel")
+    events.assert_called_once_with("device_signed_in", {"device_id": device["id"], "via": "signin"})
+    logged = json.dumps([c.args for c in events.call_args_list])
+    for secret in (payload["device"]["token"], payload["access"]["client_secret"], "api-token-value"):
+        assert secret not in logged
 
 
 def test_signin_configured_needs_all_three():
-    full = dict(PUBLIC_BASE_URL="https://h.example.com", SYNC_ACCESS_CLIENT_ID="i", SYNC_ACCESS_CLIENT_SECRET="s")
+    full = dict(PUBLIC_BASE_URL="https://h.example.com", CF_ACCOUNT_ID="0" * 32, CF_ACCESS_API_TOKEN="s")
     with patch.multiple(config, **full):
         assert devices.signin_configured() is True
     for name in full:
@@ -199,7 +264,7 @@ def test_missing_claim_logs_claim_names_not_values(provider, key, db, events, li
 
 
 def test_a_custom_claim_name_is_honoured(provider, key, db, events, limiter):
-    h = headers(key, common_name=None, sub="svc-2")
+    h = headers(key, common_name=None, sub="svc-1")  # the stored Client ID, carried in another claim
     assert devices.authenticate_device(provider, h).user is None
     with patch.object(config, "DEVICE_ACCESS_CLAIM", "sub"):
         assert devices.authenticate_device(provider, h).user is not None
@@ -212,6 +277,45 @@ def test_a_jwt_with_an_email_but_no_claim_is_refused(provider, key, db, events, 
 
 def test_blank_claim_value_is_refused(provider, key, db, events, limiter):
     assert devices.authenticate_device(provider, headers(key, common_name="  ")).status == 401
+    db.get_device_with_user.assert_not_called()
+
+
+def test_the_devices_own_service_token_is_accepted(provider, key, db, events, limiter):
+    out = devices.authenticate_device(provider, headers(key, common_name="svc-1"))
+    assert out.status == 200 and out.user["id"] == "u1" and reasons(events) == []
+
+
+def test_another_service_token_is_refused_counted_and_logged_by_reason_only(provider, key, db, events, limiter):
+    out = devices.authenticate_device(provider, headers(key, common_name="other-token.access"))
+    assert (out.status, out.body, out.user) == (401, {"error": "Unauthorized"}, None)
+    assert reasons(events) == ["access_token_mismatch"]
+    assert list(limiter._windows) == ["other-token.access"]
+    logged = json.dumps([c.args for c in events.call_args_list])
+    assert "other-token.access" not in logged and "svc-1" not in logged and TOKEN not in logged
+    db.touch_device.assert_not_called()
+
+
+@pytest.mark.parametrize("claim", ["abc123", "abc123.access.access", "ABC123.access", " abc123.access", "abc123.access "])
+def test_the_claim_must_equal_the_stored_client_id_exactly(provider, key, db, events, limiter, claim):
+    """`common_name` carries the Client ID exactly as Cloudflare returned it: no suffix, case or space folding."""
+    db.get_device_with_user.return_value = {**DEVICE_ROW, "access_client_id": "abc123.access"}
+    assert devices.authenticate_device(provider, headers(key, common_name="abc123.access")).status == 200
+    out = devices.authenticate_device(provider, headers(key, common_name=claim))
+    assert out.status == 401 and reasons(events) == ["access_token_mismatch"]
+
+
+def test_a_device_with_no_stored_service_token_is_refused(provider, key, db, events, limiter):
+    for stored in (None, ""):
+        db.get_device_with_user.return_value = {**DEVICE_ROW, "access_client_id": stored}
+        out = devices.authenticate_device(provider, headers(key))
+        assert (out.status, out.user) == (401, None)
+    assert reasons(events) == ["no_access_token", "no_access_token"]
+    db.touch_device.assert_not_called()
+
+
+def test_a_mismatch_is_limited_like_any_failure(provider, key, db, events, limiter):
+    statuses = [devices.authenticate_device(provider, headers(key, common_name="other")).status for _ in range(3)]
+    assert statuses == [401, 401, 429]
 
 
 @pytest.mark.parametrize("bearer", ["mai_dev_short", "mai_dev_" + "!" * 43, "mai_dev_" + "B" * 44])

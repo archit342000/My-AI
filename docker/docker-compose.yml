@@ -34,11 +34,11 @@ services:
       - ADMIN_EMAIL=${ADMIN_EMAIL:-archit342000@gmail.com}
       - AUTH_STATIC_EMAIL=${AUTH_STATIC_EMAIL:-}
       - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
-      - SYNC_ACCESS_CLIENT_ID=${SYNC_ACCESS_CLIENT_ID:-}
+      - CF_ACCOUNT_ID=${CF_ACCOUNT_ID:-}
       - DEVICE_ACCESS_CLAIM=${DEVICE_ACCESS_CLAIM:-common_name}
     secrets:
       - DATA_DIR
-      - SYNC_ACCESS_CLIENT_SECRET
+      - CF_ACCESS_API_TOKEN
       - AI_URL
       - AI_API_KEY
       - EMBEDDING_URL
@@ -304,8 +304,8 @@ secrets:
     file: ../secrets/HF_TOKEN
   CODE_RUNNER_API_KEY:
     file: ../secrets/CODE_RUNNER_API_KEY
-  SYNC_ACCESS_CLIENT_SECRET:
-    file: ../secrets/SYNC_ACCESS_CLIENT_SECRET
+  CF_ACCESS_API_TOKEN:
+    file: ../secrets/CF_ACCESS_API_TOKEN
   PROVIDER_KEY_SECRET:
     file: ../secrets/PROVIDER_KEY_SECRET
   MYSQL_ROOT_PASSWORD:

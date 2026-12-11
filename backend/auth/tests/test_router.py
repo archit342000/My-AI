@@ -11,11 +11,20 @@ from flask import Flask, g
 from backend import config
 from backend.auth import rate_limit, signin
 from backend.auth.router import devices_bp, signin_bp
+from backend.auth.tests.fake_access_tokens import FakeAccessTokens
 from backend.database.db_wrapper import DatabaseWrapper
 from backend.database.init_db import init_db
 
 ORIGIN = "https://my-ai.example.com"
-SIGNIN = dict(PUBLIC_BASE_URL=ORIGIN, SYNC_ACCESS_CLIENT_ID="cid.access", SYNC_ACCESS_CLIENT_SECRET="the-secret")
+SIGNIN = dict(PUBLIC_BASE_URL=ORIGIN, CF_ACCOUNT_ID="0123456789abcdef" * 2, CF_ACCESS_API_TOKEN="the-api-token")
+
+
+@pytest.fixture(autouse=True)
+def cloudflare():
+    """Every enrolment makes its Access token on this fake (no network)."""
+    fake = FakeAccessTokens()
+    with patch("backend.auth.access_tokens.get_client", return_value=fake):
+        yield fake
 
 
 @pytest.fixture(autouse=True)
@@ -84,18 +93,21 @@ def as_device(app, device_id="d", name="phone"):
     app.config["_AS_DEVICE"] = {"id": device_id, "name": name} if device_id else None
 
 
-def test_enrol_returns_the_payload_once_and_stores_only_the_hash(client, real_db, users):
+def test_enrol_returns_the_payload_once_and_stores_only_the_hash(client, real_db, users, cloudflare):
     response = sign_in(client)
     assert response.status_code == 201
     body = response.get_json()
     token = body["device"]["token"]
+    (name, access), = cloudflare.created
     assert body["v"] == 1 and body["base_url"] == ORIGIN and body["name"] == "Pixel 9"
-    assert body["access"] == {"client_id": "cid.access", "client_secret": "the-secret"}
+    assert body["access"] == {"client_id": access.client_id, "client_secret": access.client_secret}
+    assert name == f"my-ai-device-{body['device']['id']}"
     assert token.startswith("mai_dev_") and len(token) == 51 and "link" not in body
     stored = real_db.get_device_with_user(hashlib.sha256(token.encode()).hexdigest())
     assert stored["id"] == body["device"]["id"] and stored["user"]["id"] == users[0]["id"]
+    assert stored["access_client_id"] == access.client_id
     listed = client.get("/api/devices").get_data(as_text=True)
-    assert token not in listed and "the-secret" not in listed
+    assert token not in listed and access.client_secret not in listed and access.client_id not in listed
 
 
 def test_post_to_the_collection_is_405_because_nothing_creates_a_device_there(client, real_db):
@@ -214,3 +226,26 @@ def test_signout_is_the_only_device_route_open_to_a_device(client, app):
     as_device(app)
     assert client.post("/api/devices/me/signout").status_code == 404  # reached the handler (unknown id), not the 403 hook
     assert client.get("/api/devices").status_code == 403
+
+
+def test_a_cloudflare_failure_on_enrol_is_503_device_not_added_and_writes_nothing(client, real_db, cloudflare):
+    cloudflare.fail_create = True
+    response = sign_in(client)
+    assert response.status_code == 503
+    assert response.get_json() == {"error": "This phone could not be added just now. Try again in a minute.",
+                                   "code": "device_not_added"}
+    assert real_db.list_devices(g_user_id(client)) == []
+
+
+def test_a_row_failure_on_enrol_deletes_the_new_token(client, real_db, cloudflare):
+    with patch.object(real_db, "create_device", side_effect=RuntimeError("disk full")):
+        client.application.testing = False  # an unexpected error is a 500, not a raised exception
+        response = sign_in(client)
+    assert response.status_code == 500
+    assert len(cloudflare.created) == 1 and cloudflare.live_ids() == []
+    assert real_db.list_devices(g_user_id(client)) == []
+
+
+def test_the_error_page_route_is_browser_only(client, app):
+    as_device(app)
+    assert client.get("/device-signin/error?code=device_not_added").status_code == 403

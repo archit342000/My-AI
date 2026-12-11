@@ -188,7 +188,7 @@ def test_temporary_chat_ttl_defaults_to_a_day_and_reads_the_environment():
 
 def _device_settings(monkeypatch, **env):
     import backend.config as c
-    for key in ("PUBLIC_BASE_URL", "SYNC_ACCESS_CLIENT_ID", "SYNC_ACCESS_CLIENT_SECRET", "DEVICE_ACCESS_CLAIM",
+    for key in ("PUBLIC_BASE_URL", "CF_ACCOUNT_ID", "CF_ACCESS_API_TOKEN", "DEVICE_ACCESS_CLAIM",
                 "RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE", "RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE",
                 "DEVICE_SIGNIN_NONCE_TTL_SECONDS", "DEVICE_SIGNIN_MAX_PENDING"):
         monkeypatch.delenv(key, raising=False)
@@ -202,7 +202,7 @@ def test_device_settings_defaults(clean_env, monkeypatch):
     import backend.config as c
     try:
         c = _device_settings(monkeypatch)
-        assert (c.PUBLIC_BASE_URL, c.SYNC_ACCESS_CLIENT_ID, c.SYNC_ACCESS_CLIENT_SECRET) == ("", "", "")
+        assert (c.PUBLIC_BASE_URL, c.CF_ACCOUNT_ID, c.CF_ACCESS_API_TOKEN) == ("", "", "")
         assert c.DEVICE_ACCESS_CLAIM == "common_name"
         assert c.RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE == 10
         assert (c.RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE, c.DEVICE_SIGNIN_NONCE_TTL_SECONDS, c.DEVICE_SIGNIN_MAX_PENDING) == (10, 300, 1000)
@@ -225,11 +225,11 @@ def test_device_claim_empty_or_blank_falls_back_to_the_default(clean_env, monkey
 def test_device_settings_are_read_and_the_base_url_is_normalised(clean_env, monkeypatch):
     import backend.config as c
     try:
-        c = _device_settings(monkeypatch, PUBLIC_BASE_URL=" https://my-ai.example.com/ ", SYNC_ACCESS_CLIENT_ID="id.access",
-                             SYNC_ACCESS_CLIENT_SECRET=" s3 ", RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE="3",
+        c = _device_settings(monkeypatch, PUBLIC_BASE_URL=" https://my-ai.example.com/ ", CF_ACCOUNT_ID=" " + "AB" * 16 + " ",
+                             CF_ACCESS_API_TOKEN=" s3 ", RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE="3",
                              RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE="4", DEVICE_SIGNIN_NONCE_TTL_SECONDS="60", DEVICE_SIGNIN_MAX_PENDING="5")
         assert c.PUBLIC_BASE_URL == "https://my-ai.example.com"
-        assert c.SYNC_ACCESS_CLIENT_ID == "id.access" and c.SYNC_ACCESS_CLIENT_SECRET == "s3"
+        assert c.CF_ACCOUNT_ID == "ab" * 16 and c.CF_ACCESS_API_TOKEN == "s3"
         assert c.RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE == 3
         assert (c.RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE, c.DEVICE_SIGNIN_NONCE_TTL_SECONDS, c.DEVICE_SIGNIN_MAX_PENDING) == (4, 60, 5)
     finally:
@@ -239,7 +239,7 @@ def test_device_settings_are_read_and_the_base_url_is_normalised(clean_env, monk
 
 def test_empty_signin_settings_do_not_fail_validation():
     from backend.config import validate_auth_config
-    with _auth(PUBLIC_BASE_URL="", SYNC_ACCESS_CLIENT_ID="", SYNC_ACCESS_CLIENT_SECRET="", DEVICE_ACCESS_CLAIM="common_name"):
+    with _auth(PUBLIC_BASE_URL="", CF_ACCOUNT_ID="", CF_ACCESS_API_TOKEN="", DEVICE_ACCESS_CLAIM="common_name"):
         validate_auth_config()
 
 
@@ -257,6 +257,33 @@ def test_valid_public_base_urls(url):
 def test_invalid_public_base_urls_name_the_variable(url):
     from backend.config import validate_auth_config
     with _auth(PUBLIC_BASE_URL=url), pytest.raises(ValueError, match="PUBLIC_BASE_URL"):
+        validate_auth_config()
+
+
+def test_a_valid_account_id_and_api_token_pass_validation():
+    from backend.config import validate_auth_config
+    with _auth(CF_ACCOUNT_ID="0123456789abcdef" * 2, CF_ACCESS_API_TOKEN="tok_ABC-123"):
+        validate_auth_config()
+
+
+@pytest.mark.parametrize("account_id", ["abc", "g" * 32, "0" * 31, "0" * 33, "0123456789abcdef/../" + "0" * 12])
+def test_a_malformed_account_id_is_rejected(account_id):
+    from backend.config import validate_auth_config
+    with _auth(CF_ACCOUNT_ID=account_id), pytest.raises(ValueError, match="CF_ACCOUNT_ID"):
+        validate_auth_config()
+
+
+def test_an_api_token_with_whitespace_is_rejected_without_naming_the_value():
+    from backend.config import validate_auth_config
+    with _auth(CF_ACCESS_API_TOKEN="secret part"), pytest.raises(ValueError, match="CF_ACCESS_API_TOKEN") as raised:
+        validate_auth_config()
+    assert "secret" not in str(raised.value).replace("CF_ACCESS_API_TOKEN", "")
+
+
+@pytest.mark.parametrize("token", ["tok\u00e9n", "tok\x00en", "tok\u200ben"])
+def test_an_api_token_that_cannot_be_an_http_header_is_rejected(token):
+    from backend.config import validate_auth_config
+    with _auth(CF_ACCESS_API_TOKEN=token), pytest.raises(ValueError, match="CF_ACCESS_API_TOKEN"):
         validate_auth_config()
 
 

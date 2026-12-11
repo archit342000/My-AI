@@ -16,11 +16,13 @@ from backend import config
 from backend.auth import devices, rate_limit, signin
 from backend.auth.rate_limit import FixedWindowLimiter
 from backend.auth.router import devices_bp, signin_bp
+from backend.auth.tests.fake_access_tokens import FakeAccessTokens
 from backend.database.db_wrapper import DatabaseWrapper
 from backend.database.init_db import init_db
 
 ORIGIN = "https://my-ai.example.com"
-SIGNIN = dict(PUBLIC_BASE_URL=ORIGIN, SYNC_ACCESS_CLIENT_ID="cid.access", SYNC_ACCESS_CLIENT_SECRET="the-secret-value")
+SIGNIN = dict(PUBLIC_BASE_URL=ORIGIN, CF_ACCOUNT_ID="0123456789abcdef" * 2, CF_ACCESS_API_TOKEN="the-api-token-value")
+NOT_ADDED = "This phone could not be added just now. Try again in a minute."
 
 
 @pytest.fixture
@@ -48,6 +50,14 @@ def users(real_db):
 @pytest.fixture
 def clock():
     return SimpleNamespace(now=1000.0)
+
+
+@pytest.fixture(autouse=True)
+def cloudflare():
+    """Every enrolment makes its Access token on this fake (no network)."""
+    fake = FakeAccessTokens()
+    with patch("backend.auth.access_tokens.get_client", return_value=fake):
+        yield fake
 
 
 @pytest.fixture(autouse=True)
@@ -114,7 +124,7 @@ def test_the_signin_page_is_silent_and_never_shows_email_name_or_a_payload(clien
     text = response.get_data(as_text=True)
     assert response.status_code == 200 and "Signing you in" in text
     for absent in ("a@x.io", "Pixel 9", "Allow", "Cancel", "<button", "<a ", "cancelled",
-                   "the-secret-value", "cid.access", "mai_dev_"):
+                   "the-api-token-value", "fake-secret", ".access", "mai_dev_"):
         assert absent not in text
     assert re.search(r'<body data-nonce="[^"]+">', text)
 
@@ -156,7 +166,9 @@ def test_the_script_builds_its_navigation_from_the_documented_constants():
     ("/device-signin", "invalid_request", 400, {}),
     ("/device-signin?name=", "invalid_request", 400, {}),
     ("/device-signin?name=" + "a" * 81, "invalid_request", 400, {}),
-    ("/device-signin?name=Pixel", "signin_not_configured", 503, {"SYNC_ACCESS_CLIENT_SECRET": ""}),
+    ("/device-signin?name=Pixel", "signin_not_configured", 503, {"CF_ACCESS_API_TOKEN": ""}),
+    ("/device-signin?name=Pixel", "signin_not_configured", 503, {"CF_ACCOUNT_ID": ""}),
+    ("/device-signin/error?code=device_not_added", "device_not_added", 503, {}),
 ])
 def test_error_pages_carry_the_script_and_the_code(client, path, code, status, patches):
     with patch.dict(config.__dict__, patches):
@@ -197,7 +209,7 @@ def test_an_exempt_admin_is_not_limited(client, app, real_db, login_as):
 
 def test_signin_not_configured_on_post_leaves_the_nonce_valid(client, real_db, users):
     nonce = nonce_of(open_page(client))
-    with patch.object(config, "SYNC_ACCESS_CLIENT_ID", ""):
+    with patch.object(config, "CF_ACCOUNT_ID", ""):
         refused = enroll(client, nonce)
     assert refused.status_code == 503 and refused.get_json()["code"] == "signin_not_configured"
     assert real_db.list_devices(users[0]["id"]) == []
@@ -270,6 +282,7 @@ def test_the_device_path_is_refused_on_every_signin_route(app, users, login_as):
     with patch.multiple(config, **SIGNIN):
         client = app.test_client()
         for response in (client.get("/device-signin?name=P"), client.get("/device-signin/done"),
+                         client.get("/device-signin/error?code=device_not_added"),
                          client.post("/api/devices/enroll", json={"nonce": "n"}, headers={"Origin": ORIGIN})):
             assert response.status_code == 403 and response.get_json() == {"error": "Forbidden"}
 
@@ -332,7 +345,7 @@ def test_nothing_logged_holds_the_token_the_nonce_or_the_secret(client, events):
     nonce = nonce_of(open_page(client))
     body = enroll(client, nonce).get_json()
     logged = json.dumps([c for e in events for c in e.call_args_list])
-    for secret in (body["device"]["token"], nonce, body["fragment"], "the-secret-value"):
+    for secret in (body["device"]["token"], nonce, body["fragment"], body["access"]["client_secret"], "the-api-token-value"):
         assert secret not in logged
     events[1].assert_any_call("device_signed_in", {"device_id": body["device"]["id"], "via": "signin"})
 
@@ -368,13 +381,18 @@ def test_the_signin_page_has_the_mark_the_name_and_the_working_dots(client):
     ("invalid_request", "The device name is missing or too long."),
     ("signin_not_configured", "Sign-in is not set up on this server. Ask its owner."),
     ("rate_limited", "Too many tries. Wait a minute and try again."),
+    ("device_not_added", NOT_ADDED),
     ("network", "Something went wrong. Close this page and try again."),
 ])
 def test_each_error_page_says_what_happened_and_what_to_do(code, sentence):
     text = signin.render_error(code)
     assert "<h1>Sign-in did not work</h1>" in text and f'<p class="mut">{sentence}</p>' in text
-    assert "<p>You can close this page.</p>" in text and f'data-error="{code}"' in text
-    assert text.count("<path") == 2 and 'class="draw"' in text and "<button" not in text
+    assert '<p class="mut">You can close this page.</p>' in text and f'data-error="{code}"' in text  # muted, as drawn
+    drawing = re.search(r'<svg class="draw".*?</svg>', text).group(0)
+    assert "<button" not in text and "<path" not in drawing and "stroke" not in drawing
+    # the "something broke" drawing as inline circles, as `drawing('broke')` of the design repo's kit.mjs
+    assert '<svg class="draw" width="52" height="52" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">' in text
+    assert text.count("<circle") == 21 and '<circle cx="6" cy="42" r="2"/>' in text and '<circle cx="24" cy="36" r="2.2"/>' in text
 
 
 def test_the_done_page_has_the_mark_the_name_and_one_line_and_no_script(client):
@@ -402,7 +420,8 @@ def test_the_dots_move_by_style_only_and_stand_still_under_less_motion(client):
     assert "@media(prefers-reduced-motion:reduce){.dots i{animation:none}}" in style
 
 
-@pytest.mark.parametrize("html", [signin.render_signin("n"), signin.render_error("rate_limited"), signin.render_done()])
+@pytest.mark.parametrize("html", [signin.render_signin("n"), signin.render_error("rate_limited"),
+                                  signin.render_error("device_not_added"), signin.render_done()])
 def test_no_page_uses_a_style_attribute_or_loads_anything(html):
     for forbidden in ("style=", "url(", "<img", "<link", "src="):
         assert forbidden not in html
@@ -414,3 +433,58 @@ def test_the_csps_are_the_fixed_skeleton_with_the_computed_hashes():
     assert signin.PAGE_CSP == skeleton.format(script=signin.SCRIPT_HASH, style=signin.STYLE_HASH)
     assert signin.DONE_CSP == ("default-src 'none'; style-src " + signin.STYLE_HASH
                                + "; form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
+
+
+# --- The phone's own Access token (MA-152): a Cloudflare failure adds no phone and shows the drawn page ---
+
+def test_each_sign_in_gets_its_own_access_token_in_the_payload(client, real_db, users, cloudflare):
+    first = enroll(client, nonce_of(open_page(client))).get_json()
+    second = enroll(client, nonce_of(open_page(client))).get_json()
+    assert first["access"]["client_id"] != second["access"]["client_id"]
+    assert first["access"]["client_secret"] != second["access"]["client_secret"]
+    assert [t.client_id for _, t in cloudflare.created] == [first["access"]["client_id"], second["access"]["client_id"]]
+    assert decode(first["fragment"])["access"] == first["access"]
+
+
+def test_a_cloudflare_failure_is_503_device_not_added_and_adds_no_phone(client, real_db, users, cloudflare):
+    cloudflare.fail_create = True
+    response = enroll(client, nonce_of(open_page(client)))
+    assert response.status_code == 503
+    assert response.get_json() == {"error": NOT_ADDED, "code": "device_not_added"}
+    assert "Cloudflare" not in response.get_data(as_text=True)
+    assert real_db.list_devices(users[0]["id"]) == [] and cloudflare.live_ids() == []
+
+
+def test_the_error_page_for_a_phone_that_could_not_be_added(client):
+    response = client.get("/device-signin/error", query_string={"code": "device_not_added"})
+    text = response.get_data(as_text=True)
+    assert response.status_code == 503
+    assert "<h1>Sign-in did not work</h1>" in text and f'<p class="mut">{NOT_ADDED}</p>' in text
+    assert '<p class="mut">You can close this page.</p>' in text and 'data-error="device_not_added"' in text
+    assert "Cloudflare" not in text and f"<script>{signin.SCRIPT}</script>" in text
+    assert response.headers["Content-Security-Policy"] == signin.PAGE_CSP
+    assert response.headers["Cache-Control"] == "no-store" and response.headers["X-Frame-Options"] == "DENY"
+
+
+@pytest.mark.parametrize("query", ["", "?code=", "?code=rate_limited", "?code=invalid_nonce", "?code=%3Cb%3Ex%3C%2Fb%3E"])
+def test_the_error_page_shows_only_the_listed_codes_and_echoes_nothing(client, query):
+    response = client.get("/device-signin/error" + query)
+    text = response.get_data(as_text=True)
+    assert response.status_code == 404 and 'data-error="server_error"' in text
+    assert "<b>" not in text and "&lt;b&gt;" not in text and "invalid_nonce" not in text.split("<script>")[0]
+
+
+def test_the_error_page_is_not_rate_limited(client):
+    with patch.object(rate_limit, "device_enroll_limiter", FixedWindowLimiter(1, 60)):
+        assert open_page(client).status_code == 200
+        assert client.get("/device-signin/error?code=device_not_added").status_code == 503
+        assert open_page(client).status_code == 429
+
+
+def test_the_script_sends_shown_codes_to_the_error_page_and_the_rest_to_the_done_page():
+    script = signin.SCRIPT
+    assert signin.SHOWN_ENROL_ERRORS == ("device_not_added",) and "device_not_added" in signin.ERROR_CODES
+    assert "var SHOW = '/device-signin/error?code=';" in script and "var SHOWN = ['device_not_added'];" in script
+    assert script.index("SHOWN.indexOf(code) >= 0") < script.index("KNOWN.indexOf(code) < 0")
+    assert "function navigate(url)" in script and "function go(fragment) { navigate(DONE + fragment); }" in script
+    assert script.count("location.replace") == 1  # one guarded navigation for both outcomes

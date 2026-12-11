@@ -1489,3 +1489,10 @@ def test_source_chat_rollback_statements_are_documented_verbatim():
     text = (Path(__file__).resolve().parents[3] / "docs" / "data.md").read_text(encoding="utf-8")
     block = text.split("### Source chat column and rollback", 1)[1].split("```sql\n", 1)[1].split("\n```", 1)[0]
     assert block == "\n".join(SOURCE_CHAT_ROLLBACK_STATEMENTS)
+
+
+def test_devices_access_columns_on_fresh_db():
+    init_db()
+    with make_connection() as conn:
+        columns = [r[1] for r in conn.execute("PRAGMA table_info(devices)")]
+    assert columns.count("access_token_id") == 1 and columns.count("access_client_id") == 1

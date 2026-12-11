@@ -373,7 +373,9 @@ SYNC_TABLES_SQL = (
     created_at INTEGER NOT NULL,
     last_seen_at INTEGER,
     revoked_at INTEGER,
-    via TEXT NOT NULL DEFAULT 'pairing'
+    via TEXT NOT NULL DEFAULT 'pairing',
+    access_token_id TEXT DEFAULT NULL,
+    access_client_id TEXT DEFAULT NULL
 )""",
     """CREATE TABLE IF NOT EXISTS user_settings (
     user_id TEXT NOT NULL,
@@ -409,6 +411,7 @@ SYNC_TABLES_SQL = (
     PRIMARY KEY (user_id, sha256)
 )""",
 )
+DEVICE_ACCESS_COLUMNS = ("access_token_id", "access_client_id")
 SYNC_NEW_TABLES = ("sync_changes", "sync_pushes", "devices", "user_settings", "mcp_servers", "attachment_blobs")
 
 # SQL expression for a UUIDv7 made now (48-bit ms timestamp, version 7, variant 10, random rest); no user function
@@ -549,6 +552,12 @@ def _migrate_sync_schema(conn: sqlite3.Connection, c: sqlite3.Cursor) -> None:
         if not _has_columns(c, "devices", "via"):  # a devices table created before sign-in enrolment (`docs/data.md`)
             logger.info("MIGRATION: Adding 'via' column to 'devices' table.")
             c.execute("ALTER TABLE devices ADD COLUMN via TEXT NOT NULL DEFAULT 'pairing'")
+        # The phone's own Access service token (per-device tokens, `docs/sync-device.md`): its Cloudflare id and its Client ID.
+        # Rows created before per-device tokens keep NULL and are refused on the device path.
+        for column in DEVICE_ACCESS_COLUMNS:
+            if not _has_columns(c, "devices", column):
+                logger.info(f"MIGRATION: Adding '{column}' column to 'devices' table.")
+                c.execute(f"ALTER TABLE devices ADD COLUMN {column} TEXT DEFAULT NULL")
         for table in SYNC_UUID_TABLES:
             ts = "timestamp" if _has_columns(c, table, "timestamp") else "NULL"  # tables of very old databases may lack it
             if table == "chats":
