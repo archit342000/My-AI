@@ -38,12 +38,12 @@ My-AI is the hub for the Android client: the server owns the data, the phone kee
 
 | | Browser | Signed-in phone |
 |---|---|---|
-| Access | login, JWT with `email` | service token, JWT without `email` |
+| Access | login, JWT with `email` | the phone's own service token (made at sign-in), JWT without `email`; its claim must match the device row |
 | App identity | the user of that email | `Authorization: Bearer mai_dev_...` of a device row |
 | Role | the account's | always `user` |
 | Enrol by email sign-in, list, sign out a device | yes | no (`403`); it may sign itself out (`POST /api/devices/me/signout`) |
 
-Setup of the service token: `docs/cloudflare-access.md`; release steps: `docs/deploy-sync.md`.
+Setup of the per-phone service tokens: `docs/cloudflare-access.md`; release steps: `docs/deploy-sync.md`.
 
 ## Tool isolation (MCP)
 
