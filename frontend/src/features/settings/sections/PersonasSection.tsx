@@ -177,7 +177,7 @@ function PersonaForm({
         label="Instructions"
         required
         error={touched.content ? (errors.content ?? null) : null}
-        hint="Sets the assistant's role and how it should respond."
+        hint="Sets the assistant’s standing instructions."
       >
         {(c) => (
           <textarea
