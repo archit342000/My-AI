@@ -4,7 +4,8 @@ import { bareThings, litPixels } from './bare-things';
 // The screens that need no saved data (home, every part of settings, logs, the two dead ends), at
 // computer, tablet and phone widths, day and night: the page never scrolls sideways, nothing is
 // logged as an error, and the sphere's dots give way to everything that stands bare on it (rule book
-// 3.3): no lit pixel of its canvas inside the box of any bare thing, which is told to the sphere.
+// 3.3): no lit pixel of its canvas inside the box of any bare thing, which is told to the sphere. The
+// devices part is drawn from a list this spec answers itself.
 
 const SCREENS: ReadonlyArray<{ name: string; path: string; words?: readonly string[] }> = [
   { name: 'home', path: '/', words: ['Hello there', 'How can I help you today?', 'Ready'] },
@@ -14,6 +15,7 @@ const SCREENS: ReadonlyArray<{ name: string; path: string; words?: readonly stri
   { name: 'settings, personas', path: '/?settings=personas' },
   { name: 'settings, skills', path: '/?settings=skills' },
   { name: 'settings, memory', path: '/?settings=memory' },
+  { name: 'settings, devices', path: '/?settings=devices' },
   { name: 'settings, agents', path: '/?settings=agents' },
   { name: 'settings, system', path: '/?settings=system' },
   { name: 'logs', path: '/logs' },
@@ -120,6 +122,34 @@ for (const theme of THEMES) {
         });
         page.on('pageerror', (error) => errors.push(error.message));
         await page.addInitScript((mode) => localStorage.setItem('my_ai_theme_mode', mode), theme);
+        // The devices part draws what the server lists: a signed-in device, one never used, one signed out.
+        await page.route(/\/api\/devices$/, (route) =>
+          route.fulfill({
+            json: [
+              {
+                id: 'a',
+                name: 'Pixel 9',
+                created_at: Date.now(),
+                last_seen_at: Date.now(),
+                revoked_at: null,
+              },
+              {
+                id: 'b',
+                name: 'Galaxy Tab S9',
+                created_at: Date.now(),
+                last_seen_at: null,
+                revoked_at: null,
+              },
+              {
+                id: 'c',
+                name: 'Pixel 7',
+                created_at: Date.now(),
+                last_seen_at: null,
+                revoked_at: Date.now(),
+              },
+            ],
+          }),
+        );
         await page.setViewportSize({ width: size.width, height: size.height });
         await page.goto(screen.path);
         await expect(page.locator('#app-root')).toBeVisible();

@@ -11,7 +11,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'personas', label: 'Personas', icon: 'user', admin: false },
   { id: 'skills', label: 'Skills', icon: 'zap', admin: false },
   { id: 'memory', label: 'Memory', icon: 'bookmark', admin: false },
-  { id: 'devices', label: 'Signed-in devices', icon: 'panel', admin: false },
+  { id: 'devices', label: 'Signed-in devices', icon: 'device', admin: false },
   { id: 'agents', label: 'Agents', icon: 'nodes', admin: true },
   { id: 'system', label: 'System', icon: 'sliders', admin: false },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; icon: IconName; admin: boolean }>;

@@ -90,7 +90,7 @@ You need no signed-in device: the claim check runs before the device token is lo
 
 ## 6. Sign out and rotate
 
-- **Sign out one phone** (lost or sold): Settings, Signed-in devices, Sign out, then Sign out in the dialog. Its next request gets `403 device_revoked`; a response already streaming finishes. The phone can also sign itself out from the app.
+- **Sign out one phone** (lost or sold): Settings, Signed-in devices, Sign out, then Sign out in the row that asks. Its next request gets `403 device_revoked`; a response already streaming finishes. The phone can also sign itself out from the app.
 - **Rotate the service token** (the phone may be read, or the token is near its end date):
   1. Create a new token (part 1) and add it to the Service Auth policy beside the old one.
   2. Put the new secret in `secrets/SYNC_ACCESS_CLIENT_SECRET` and the new id in `SYNC_ACCESS_CLIENT_ID`; recreate the app (part 3).
