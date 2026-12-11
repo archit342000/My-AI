@@ -541,7 +541,13 @@
 }
 /* A heading with a figure or a note at the right of the same line, and no rule. */
 .set-sub--plain {
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
+  gap: var(--space-3);
+}
+.set-sub--plain > .sec {
+  margin: 0;
 }
 .set-sub__end {
   min-width: 0;
