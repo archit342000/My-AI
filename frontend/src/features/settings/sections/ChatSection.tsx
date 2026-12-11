@@ -1,7 +1,8 @@
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useMatch } from 'react-router';
 import { modelsApi, personasApi, settingsKeys, SETTINGS_STALE_MS } from '../../../api/settings';
-import { Button, SegmentedControl, Select, Slider } from '@archit342000/console-react';
+import { Button, Input, SegmentedControl, Select, Slider } from '@archit342000/console-react';
 import { thinkingProfileLabel } from '../../../lib/labels';
 import { modelSelectOptions } from '../../../lib/model-options';
 import { markSaved } from '../../../lib/save-light';
@@ -11,6 +12,50 @@ import { SettingRow, SettingsGroup, SettingsSection, SubHead, ToggleRow } from '
 
 const PROFILES = ['general', 'precision', 'none'];
 const PROFILE_OPTIONS = PROFILES.map((p) => ({ value: p, label: thinkingProfileLabel(p) }));
+
+const MIN_ANSWER = 256;
+const MAX_ANSWER = 32768;
+
+/**
+ * The longest answer, as the drawing has it: a plain number box. What is typed is kept when the box
+ * is left or Enter is pressed, rounded to a whole number inside the allowed range.
+ */
+function AnswerLength({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  const commit = () => {
+    const n = Math.round(Number(text));
+    if (!text.trim() || !Number.isFinite(n)) return setText(String(value));
+    const next = Math.min(MAX_ANSWER, Math.max(MIN_ANSWER, n));
+    setText(String(next));
+    if (next !== value) onChange(next);
+  };
+  return (
+    <Input
+      id={id}
+      aria-label={label}
+      className="set-num"
+      type="number"
+      min={MIN_ANSWER}
+      max={MAX_ANSWER}
+      step={256}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === 'Enter' && commit()}
+    />
+  );
+}
 
 /**
  * A sampling value the model can decide itself. A slider cannot be empty, so while none is chosen it rests
@@ -158,14 +203,11 @@ export function ChatSection() {
           hint="In tokens, roughly three-quarters of a word each."
           wide
         >
-          {() => (
-            <Slider
+          {({ id }) => (
+            <AnswerLength
+              id={id}
               label="Longest answer"
               value={sampling.max_tokens}
-              min={256}
-              max={32768}
-              step={256}
-              decimals={0}
               onChange={(v) => apply(() => store().setSampling({ max_tokens: v }))}
             />
           )}
@@ -248,14 +290,11 @@ export function ChatSection() {
               description="New chats draw on your saved memory and preferences."
             />
             <SettingRow label="Longest answer" wide>
-              {() => (
-                <Slider
+              {({ id }) => (
+                <AnswerLength
+                  id={id}
                   label="Longest answer in new chats"
                   value={defaults.sampling.max_tokens}
-                  min={256}
-                  max={32768}
-                  step={256}
-                  decimals={0}
                   onChange={(v) => apply(() => store().setDefaults({ max_tokens: v }))}
                 />
               )}
