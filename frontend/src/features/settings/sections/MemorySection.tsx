@@ -5,15 +5,25 @@ import {
   Button,
   ConfirmDialog,
   Field,
-  Input,
+  Notice,
+  SearchBox,
   Select,
   showToast,
 } from '@archit342000/console-react';
+import { Icon } from '../../../components/icons/Icon';
+import { shortDate, toDate } from '../../../lib/format-time';
 import { memoryTagLabel } from '../../../lib/labels';
-import { trackSave } from '../../../lib/save-light';
+import { failedSave, trackSave } from '../../../lib/save-light';
 import { CrudList, type FormFooter } from '../CrudList';
-import { SettingsSection, SubHead } from '../forms';
+import { useLeaveGuard } from '../useLeaveGuard';
+import { ActionRow, SettingsGroup, SettingsSection, SubHead } from '../forms';
 import { filterPreferences, tagsOf, type PreferenceSort } from '../../../lib/list-filter';
+
+/** "Saved 2 Dec": when a memory was kept; nothing when the server gave no date. */
+function saved(timestamp: number): string | undefined {
+  const date = toDate(timestamp);
+  return date ? `Saved ${shortDate(date)}` : undefined;
+}
 
 /** Memory: what the model should remember about the person across chats. */
 export function MemorySection() {
@@ -23,7 +33,10 @@ export function MemorySection() {
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState('');
   const [sort, setSort] = useState<PreferenceSort>('newest');
+  const guard = useLeaveGuard();
   const [confirmReset, setConfirmReset] = useState(false);
+  // Counts resets: the list starts afresh after one, so a form open on a forgotten memory goes away.
+  const [resets, setResets] = useState(0);
   const all = list.data ?? [];
   const shown = filterPreferences(all, { query, tag, sort });
   const filtering = query.trim() !== '' || tag !== '';
@@ -32,12 +45,10 @@ export function MemorySection() {
     try {
       await trackSave(preferencesApi.reset());
       showToast('Memory reset', 'success');
+      setResets((n) => n + 1);
       await refresh();
     } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : 'Memory could not be reset. Try again.',
-        'error',
-      );
+      showToast(failedSave('The memory', err, 'reset'), 'error');
     }
   }
 
@@ -48,7 +59,10 @@ export function MemorySection() {
       lead="Things the model should remember about you across chats."
     >
       <CrudList<Preference>
-        noun="preference"
+        key={resets}
+        noun="memory"
+        label="Memory"
+        rowAction="remove"
         emptyText="Nothing saved yet."
         loading={list.isPending}
         items={shown}
@@ -56,12 +70,13 @@ export function MemorySection() {
         toolbar={
           all.length > 0 ? (
             <>
-              <Input
-                type="search"
-                aria-label="Search memory"
+              <SearchBox
+                flat
+                line
+                label="Search memory"
                 placeholder="Search memory"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={setQuery}
               />
               <Select
                 aria-label="Filter by tag"
@@ -87,6 +102,7 @@ export function MemorySection() {
         describe={(p) => ({
           id: p.id,
           title: p.content,
+          subtitle: saved(p.timestamp),
           tag: memoryTagLabel(p.tag),
           fullText: p.content,
         })}
@@ -98,16 +114,18 @@ export function MemorySection() {
           await refresh();
         }}
       />
-      <SubHead danger>Danger zone</SubHead>
-      <div className="set-row">
-        <div className="set-row__text">
-          <div className="set-row__label">Reset memory</div>
-          <div className="ui-hint">Forgets everything saved here. This cannot be undone.</div>
-        </div>
-        <Button variant="danger" onClick={() => setConfirmReset(true)}>
-          Reset memory
-        </Button>
-      </div>
+      <SubHead>Danger zone</SubHead>
+      <SettingsGroup label="Danger zone">
+        <ActionRow
+          title="Reset memory"
+          hint="Forgets everything saved here. This cannot be undone."
+        >
+          <Button variant="secondary" onClick={() => guard.ask(() => setConfirmReset(true))}>
+            <Icon name="trash" size={18} />
+            Reset memory
+          </Button>
+        </ActionRow>
+      </SettingsGroup>
       <ConfirmDialog
         open={confirmReset}
         title="Reset memory?"
@@ -143,8 +161,10 @@ function PreferenceForm({
   const contentRef = useRef<HTMLTextAreaElement>(null);
   const contentError = content.trim() ? null : 'Write the preference in your own words.';
   const valid = !contentError && tag.trim().length > 0;
-  const { setCanSave } = footer;
+  const changed = content !== (initial?.content ?? '') || tag !== (initial?.tag ?? 'preference');
+  const { setCanSave, setDirty } = footer;
   useEffect(() => setCanSave(valid && !busy), [valid, busy, setCanSave]);
+  useEffect(() => setDirty(changed), [changed, setDirty]);
 
   return (
     <form
@@ -167,9 +187,7 @@ function PreferenceForm({
           await onSaved();
           onDone();
         } catch (err) {
-          setError(
-            err instanceof Error ? err.message : 'The preference could not be saved. Try again.',
-          );
+          setError(failedSave('The memory', err));
         } finally {
           setBusy(false);
         }
@@ -212,11 +230,7 @@ function PreferenceForm({
           />
         )}
       </Field>
-      {error ? (
-        <div role="alert" className="crud-error">
-          {error}
-        </div>
-      ) : null}
+      {error ? <Notice tone="bad">{error}</Notice> : null}
     </form>
   );
 }

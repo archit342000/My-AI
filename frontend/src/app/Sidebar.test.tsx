@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { useLocation } from 'react-router';
 import { renderWithProviders } from '../test/render';
+import { resetViewport, setPhone } from '../test/viewport';
 import { Sidebar } from './Sidebar';
 import { useUiStore } from '../state/ui-store';
 import { useModalStore } from '../state/modal-store';
@@ -64,6 +65,17 @@ describe('Sidebar', () => {
     expect(screen.getByTestId('search').textContent).toBe('/chat/c1?settings=chat');
     fireEvent.click(screen.getByRole('button', { name: 'System' }));
     expect(screen.getByTestId('search').textContent).toBe('/chat/c1?settings=system');
+  });
+
+  it('on a phone the Settings button opens the list of parts', () => {
+    setPhone(true);
+    try {
+      renderWithProviders(withProbe, { route: '/chat/c1', path: '/*' });
+      fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+      expect(screen.getByTestId('search').textContent).toBe('/chat/c1?settings=list');
+    } finally {
+      resetViewport();
+    }
   });
 
   it('New chat navigates to the home route', () => {
@@ -174,6 +186,16 @@ describe('Sidebar by role', () => {
     renderWithProviders(<Sidebar />);
     expect(screen.getByRole('link', { name: 'Logs' })).toBeInTheDocument();
     expect(screen.getByText('admin@test.io')).toBeInTheDocument();
+  });
+
+  it("the app's mark is the library's, beside the name, and says nothing itself", () => {
+    renderWithProviders(withProbe);
+    const brand = screen.getByRole('button', { name: 'My AI' });
+    const mark = brand.querySelector('svg.ui-app-mark');
+    expect(mark).not.toBeNull();
+    expect(mark).toHaveAttribute('aria-hidden', 'true');
+    expect(mark).toHaveAttribute('width', '26');
+    expect(brand.querySelectorAll('svg')).toHaveLength(1);
   });
 
   it('pressing the app mark sends a ripple through the sphere', () => {

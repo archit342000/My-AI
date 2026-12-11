@@ -79,4 +79,4 @@ workflow issue. Keep each entry to the core lesson.
   `REPLACE_FS_TEXT_TOOL`, `REPLACE_FS_LINES_TOOL`), and `research_utils.py` calls an undefined `_get_sampling_params`.
   Ruff reports them as `F821`; they are ignored in `pyproject.toml` until fixed. Remove the ignore with the fix.
 
-- **Rocket Loader or auto-minify on the app's host breaks the sign-in page.** The `/device-signin` page runs one inline script pinned by a CSP hash; a rewritten script no longer matches and the page never signs in. Turn both off for the host (`docs/cloudflare-access.md`, part 5).
+- **Rocket Loader or auto-minify on the app's host breaks the sign-in page.** The `/device-signin` page runs one inline script pinned by a CSP hash; a rewritten script no longer matches and the page never signs in; the one inline style is hashed the same way, so a minified style loses the page's look. Turn both off for the host (`docs/cloudflare-access.md`, part 5).

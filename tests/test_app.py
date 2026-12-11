@@ -529,6 +529,35 @@ def test_react_mode_serves_assets(client, tmp_path):
         assert client.get('/assets/missing.js').status_code == 404
 
 
+ICON_FILES = {
+    'favicon.svg': 'image/svg+xml',
+    'favicon.ico': 'image/vnd.microsoft.icon',
+    'apple-touch-icon.png': 'image/png',
+    'icon-192.png': 'image/png',
+    'icon-512.png': 'image/png',
+    'icon-maskable-512.png': 'image/png',
+    'site.webmanifest': 'application/manifest+json',
+}
+
+
+def test_react_mode_serves_each_icon_file_with_its_own_content_type(client):
+    """The seven icon files in frontend/public are files, not the SPA index (the build copies public/ to dist/)."""
+    public = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'frontend', 'public')
+    with patch.object(config, 'FRONTEND', 'react'), patch('app.FRONTEND_DIST', public):
+        for name, mimetype in ICON_FILES.items():
+            response = client.get('/' + name)
+            assert response.status_code == 200, name
+            assert response.mimetype == mimetype, name
+            assert not response.data.lstrip().startswith(b'<!doctype'), name
+
+
+def test_no_icon_file_in_static_shadows_the_built_one():
+    """serve_static answers from static/ before frontend/dist/, so a same-named file there would win."""
+    static = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'static')
+    for name in ICON_FILES:
+        assert not os.path.exists(os.path.join(static, name)), name
+
+
 def test_react_mode_unknown_page_returns_the_index(client, tmp_path):
     """Unknown non-API GET paths are client-side routes (F7): they get the React index."""
     (tmp_path / "index.html").write_text("<div id=root>stub</div>", encoding="utf-8")

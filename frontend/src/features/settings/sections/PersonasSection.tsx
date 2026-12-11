@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personasApi, settingsKeys, type Persona } from '../../../api/settings';
-import { trackSave } from '../../../lib/save-light';
+import { failedSave, trackSave } from '../../../lib/save-light';
 import { CrudList, type FormFooter } from '../CrudList';
-import { SettingsSection } from '../forms';
-import { Field, Toggle } from '@archit342000/console-react';
+import { SettingsSection, ToggleRow } from '../forms';
+import { Field, Notice, Rows } from '@archit342000/console-react';
 import { firstSentencePreview } from '../../../lib/preview-text';
 
 type PersonaBody = Omit<Persona, 'id'>;
@@ -24,10 +24,26 @@ const EMPTY: PersonaBody = {
  * edit resets those two server-side values to their defaults (a backend follow-up).
  */
 const FLAGS: Array<{ key: FlagKey; label: string; description: string }> = [
-  { key: 'is_default', label: 'Default persona', description: 'Used for new chats unless another persona is chosen.' },
-  { key: 'research_mode', label: 'Research mode', description: 'Encourages multi-source research before answering.' },
-  { key: 'file_system_mode', label: 'File system mode', description: 'Allows reading and writing workspace files.' },
-  { key: 'browsing_mode', label: 'Browsing mode', description: 'Allows opening web pages with the browser tool.' },
+  {
+    key: 'is_default',
+    label: 'Default persona',
+    description: 'Used for new chats unless another persona is chosen.',
+  },
+  {
+    key: 'research_mode',
+    label: 'Research mode',
+    description: 'Encourages multi-source research before answering.',
+  },
+  {
+    key: 'file_system_mode',
+    label: 'File system mode',
+    description: 'Allows reading and writing workspace files.',
+  },
+  {
+    key: 'browsing_mode',
+    label: 'Browsing mode',
+    description: 'Allows opening web pages with the browser tool.',
+  },
 ];
 
 /** Personas: standing instructions that can be switched on for a chat. */
@@ -43,6 +59,8 @@ export function PersonasSection() {
     >
       <CrudList<Persona>
         noun="persona"
+        label="Personas"
+        icon="user"
         emptyText="No personas yet."
         loading={list.isPending}
         items={list.data ?? []}
@@ -103,10 +121,13 @@ function PersonaForm({
   const nameRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLTextAreaElement>(null);
   const errors = validatePersona(form);
+  const changed = JSON.stringify(form) !== JSON.stringify(initial ? storedFields(initial) : EMPTY);
   const valid = Object.keys(errors).length === 0;
-  const set = <K extends keyof PersonaBody>(key: K, value: PersonaBody[K]) => setForm((f) => ({ ...f, [key]: value }));
-  const { setCanSave } = footer;
+  const set = <K extends keyof PersonaBody>(key: K, value: PersonaBody[K]) =>
+    setForm((f) => ({ ...f, [key]: value }));
+  const { setCanSave, setDirty } = footer;
   useEffect(() => setCanSave(valid), [valid, setCanSave]);
+  useEffect(() => setDirty(changed), [changed, setDirty]);
 
   return (
     <form
@@ -126,15 +147,14 @@ function PersonaForm({
           await onSaved();
           onDone();
         } catch (err) {
-          setError(err instanceof Error ? err.message : 'The persona could not be saved. Try again.');
+          setError(failedSave('The persona', err));
         }
       }}
     >
       <Field
         label="Name"
         required
-        error={touched.name ? errors.name ?? null : null}
-        hint={touched.name && errors.name ? undefined : 'Shown in this list and where you pick a persona.'}
+        error={touched.name ? (errors.name ?? null) : null}
       >
         {(c) => (
           <input
@@ -150,16 +170,15 @@ function PersonaForm({
       </Field>
       <Field
         label="Instructions"
-        required
-        error={touched.content ? errors.content ?? null : null}
-        hint="Sets the assistant's role and how it should respond."
+        error={touched.content ? (errors.content ?? null) : null}
+        hint="Sets the assistant’s standing instructions."
       >
         {(c) => (
           <textarea
             {...c}
             ref={contentRef}
             className="ui-textarea"
-            rows={6}
+            rows={3}
             placeholder="You are a careful reviewer who explains each finding."
             value={form.content}
             onBlur={() => setTouched((t) => ({ ...t, content: true }))}
@@ -167,9 +186,9 @@ function PersonaForm({
           />
         )}
       </Field>
-      <div className="crud-flags">
+      <Rows look="boxed" label="Modes" className="crud-modes">
         {FLAGS.map(({ key, label, description }) => (
-          <Toggle
+          <ToggleRow
             key={key}
             checked={Boolean(form[key])}
             onChange={(v) => set(key, v ? 1 : 0)}
@@ -177,12 +196,8 @@ function PersonaForm({
             description={description}
           />
         ))}
-      </div>
-      {error ? (
-        <div role="alert" className="crud-error">
-          {error}
-        </div>
-      ) : null}
+      </Rows>
+      {error ? <Notice tone="bad">{error}</Notice> : null}
     </form>
   );
 }

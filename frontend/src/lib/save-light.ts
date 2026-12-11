@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { ApiError } from '../api/client';
 
 export type SaveLightState = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -52,4 +53,20 @@ export function trackSave<T>(save: Promise<T>): Promise<T> {
 /** Back to nothing shown (the page was opened afresh). */
 export function resetSaveLight(): void {
   useSaveLight.getState().set({ state: 'idle', pending: 0 });
+}
+
+/**
+ * What to tell a person when a change did not go through: what happened and what to do. Only the
+ * server's own reason is shown (an `ApiError`); anything else, such as a network failure, gets the
+ * plain sentence.
+ */
+export function failedSave(
+  subject: string,
+  error: unknown,
+  action: 'saved' | 'deleted' | 'removed' | 'reset' = 'saved',
+): string {
+  const reason = error instanceof ApiError ? error.message.trim().replace(/[.\s]+$/, '') : '';
+  return reason
+    ? `${subject} could not be ${action}: ${reason}. Try again.`
+    : `${subject} could not be ${action}. Try again.`;
 }

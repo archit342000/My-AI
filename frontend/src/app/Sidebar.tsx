@@ -8,6 +8,7 @@ import {
   Button,
   cx,
   IconButton,
+  Mark,
   PromptDialog,
   showToast,
   Tooltip,
@@ -19,25 +20,6 @@ import { useUiStore } from '../state/ui-store';
 import { SidebarChats } from '../features/sidebar/RecentChats';
 import { useOpenSettings } from '../features/settings/settings-nav';
 import { useIsAdmin, useUserStore } from '../state/user-store';
-
-/** The app's mark: two dotted rings, the dot sphere in small. Pressing it sends a ripple through the sphere. */
-function AppMark() {
-  return (
-    <svg
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="9" strokeWidth="2.2" strokeDasharray="0.1 4.6" />
-      <circle cx="12" cy="12" r="4.6" strokeWidth="2" strokeDasharray="0.1 4.8" />
-      <circle cx="12" cy="12" r="0.6" strokeWidth="2" />
-    </svg>
-  );
-}
 
 /**
  * The navigation panel (rule book 5.3): the app mark, the three start actions, workspaces and
@@ -109,7 +91,7 @@ export function Sidebar() {
           aria-label="My AI"
           onClick={() => rippleSphere()}
         >
-          <AppMark />
+          <Mark app="myai" size={26} />
           <span className="sidebar-text">My AI</span>
         </button>
         <IconButton
@@ -171,7 +153,7 @@ export function Sidebar() {
           icon="sliders"
           label="Settings"
           collapsed={collapsed}
-          onClick={() => openSettings('chat')}
+          onClick={() => openSettings('list')}
         />
         <FootItem
           id="system-settings-trigger"
