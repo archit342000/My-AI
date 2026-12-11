@@ -75,6 +75,59 @@ describe('ChatSection', () => {
     expect(store().model).toBe('openai/gpt-4o');
   });
 
+  it("a model on this server ends in a status word, a provider's model has none", async () => {
+    vi.spyOn(modelsApi, 'list').mockResolvedValue([
+      {
+        id: 'm1',
+        status: { value: 'loaded' },
+        provider: { id: 'p0', name: 'llamacpp', kind: 'llamacpp' },
+      },
+      {
+        id: 'm0',
+        status: { value: 'unloaded' },
+        provider: { id: 'p0', name: 'llamacpp', kind: 'llamacpp' },
+      },
+      {
+        id: 'openai/gpt-4o',
+        status: { value: 'available' },
+        provider: { id: 'p1', name: 'openai', kind: 'openai' },
+      },
+    ] as never);
+    renderWithProviders(<ChatSection />);
+    fireEvent.click(screen.getByRole('combobox', { name: 'Model' }));
+    const listbox = await screen.findByRole('listbox');
+    await within(listbox).findByRole('option', { name: /^m1/ });
+    const option = (name: RegExp) => within(listbox).getByRole('option', { name });
+    expect(within(option(/^m1/)).getByText('Loaded')).toBeTruthy();
+    expect(within(option(/^m0/)).getByText('Not loaded')).toBeTruthy();
+    expect(within(option(/openai\/gpt-4o/)).queryByText(/Loaded|Loading|Not loaded/)).toBeNull();
+  });
+
+  it('the picker has no search box, its pop-up carries the box name the list styles key on, and a model that cannot chat reads so', async () => {
+    vi.spyOn(modelsApi, 'list').mockResolvedValue([
+      {
+        id: 'm1',
+        status: { value: 'loaded' },
+        provider: { id: 'p0', name: 'llamacpp', kind: 'llamacpp' },
+      },
+      {
+        id: 'nomic-embed-text',
+        status: { value: 'loaded' },
+        provider: { id: 'p0', name: 'llamacpp', kind: 'llamacpp' },
+        capabilities: { embedding: true },
+      },
+    ] as never);
+    renderWithProviders(<ChatSection />);
+    fireEvent.click(screen.getByRole('combobox', { name: 'Model' }));
+    const listbox = await screen.findByRole('listbox');
+    // `settings.css` styles the Model list through this label (width, rows, the sheet's title).
+    expect(listbox.getAttribute('aria-label')).toBe('Model');
+    expect(within(listbox).queryByRole('searchbox')).toBeNull();
+    const other = await within(listbox).findByRole('option', { name: /nomic-embed-text/ });
+    expect(within(other).getByText('Cannot answer chat')).toBeTruthy();
+    expect(within(other).queryByText(/Loaded|Loading|Not loaded/)).toBeNull();
+  });
+
   it('the thinking profile is a choice of three; None turns thinking off', () => {
     renderWithProviders(<ChatSection />);
     const group = screen.getByRole('radiogroup', { name: 'Thinking profile' });

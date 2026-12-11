@@ -51,16 +51,37 @@ test('on a phone the tools menu is a sheet that rises from the bottom, and Back 
   await expect(panel).toHaveCount(0);
 });
 
-test('the model select keeps its search field inside the panel', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
-  await page.locator('#settings-trigger').click();
+test('the model list has no search field and lies inside the screen, wide or narrow', async ({
+  page,
+}) => {
+  for (const width of [1440, 1100, 1000, 700]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await page.locator('#settings-trigger').click();
+    await page.getByRole('combobox', { name: 'Model', exact: true }).click();
+    await page.waitForTimeout(400);
+    await expect(page.locator('.ui-select__search')).toHaveCount(0);
+    const list = await box(page.locator('.ui-popover').last());
+    expect(list.x).toBeGreaterThanOrEqual(0);
+    expect(list.right).toBeLessThanOrEqual(width);
+    // The hand-off's list is about 357 wide (as measured on the drawing) where the window has room for it.
+    if (width >= 1100) expect(Math.abs(Math.round(list.width) - 357)).toBeLessThanOrEqual(2);
+  }
+});
+
+test('on a phone the model list is a sheet titled Model, inside the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/?settings=chat');
   await page.getByRole('combobox', { name: 'Model', exact: true }).click();
   await page.waitForTimeout(400);
-  const list = await box(page.locator('.ui-popover').last());
-  const search = await box(page.locator('.ui-select__search'));
-  expect(search.right).toBeLessThanOrEqual(list.right);
-  expect(search.x).toBeGreaterThanOrEqual(list.x);
+  const sheet = page.locator('.ui-sheet[aria-label="Model"]');
+  await expect(sheet).toBeVisible();
+  await expect(page.locator('.ui-select__search')).toHaveCount(0);
+  await expect(sheet.locator('.ui-select__sheet-title')).toHaveText('Model');
+  const b = await box(sheet);
+  expect(b.x).toBeGreaterThanOrEqual(0);
+  expect(b.right).toBeLessThanOrEqual(390);
+  expect(b.bottom).toBeLessThanOrEqual(800);
 });
 
 test('a chat context menu opened low in the sidebar lies inside the screen', async ({ page }) => {
