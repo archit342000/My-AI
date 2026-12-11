@@ -174,7 +174,7 @@ export function Sidebar() {
           collapsed={collapsed}
           onClick={() => {
             closeDrawer();
-            openSettings('chat');
+            openSettings('list');
           }}
         />
       </div>
@@ -216,33 +216,7 @@ export function Sidebar() {
         onCancel={() => setCreating(false)}
         onSubmit={(v) => void createWorkspace(v)}
       />
-
-      <div className="sidebar-footer">
-        <FootItem
-          id="settings-trigger"
-          icon="sliders"
-          label="Settings"
-          collapsed={collapsed}
-          onClick={() => openSettings('list')}
-        />
-        <FootItem
-          id="system-settings-trigger"
-          icon="chip"
-          label="System"
-          collapsed={collapsed}
-          onClick={() => openSettings('system')}
-        />
-        {isAdmin ? <FootItem icon="list" label="Logs" collapsed={collapsed} to="/logs" /> : null}
-        {user && !collapsed ? (
-          <div
-            className="sidebar-user sidebar-text"
-            title={`Signed in as ${user.email} (${user.role})`}
-          >
-            {user.email}
-          </div>
-        ) : null}
-      </div>
-    </aside>
+    </>
   );
 }
 

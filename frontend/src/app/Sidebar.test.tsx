@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useLocation } from 'react-router';
 import { renderWithProviders } from '../test/render';
-import { resetViewport, setPhone } from '../test/viewport';
 import { Sidebar } from './Sidebar';
 import { useUiStore } from '../state/ui-store';
 import { useModalStore } from '../state/modal-store';
@@ -65,17 +64,6 @@ describe('Sidebar', () => {
     expect(screen.getByTestId('search').textContent).toBe('/chat/c1?settings=chat');
     // As drawn, the panel has no System row and no account line.
     expect(screen.queryByRole('button', { name: 'System' })).toBeNull();
-  });
-
-  it('on a phone the Settings button opens the list of parts', () => {
-    setPhone(true);
-    try {
-      renderWithProviders(withProbe, { route: '/chat/c1', path: '/*' });
-      fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-      expect(screen.getByTestId('search').textContent).toBe('/chat/c1?settings=list');
-    } finally {
-      resetViewport();
-    }
   });
 
   it('New chat navigates to the home route', () => {
@@ -234,6 +222,14 @@ describe('Sidebar by role', () => {
     afterEach(() => {
       vi.unstubAllGlobals();
       localStorage.removeItem('my_ai_sidebar_collapsed');
+    });
+
+    it('the Settings button opens the list of parts', () => {
+      useUiStore.setState({ sidebarCollapsed: true });
+      renderWithProviders(withProbe, { route: '/chat/c1', path: '/*' });
+      act(() => useUiStore.setState({ sidebarCollapsed: false })); // as the header menu button does
+      fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+      expect(screen.getByTestId('search').textContent).toBe('/chat/c1?settings=list');
     });
 
     it('the navigation is the library drawer: nothing while it is shut, a dialog named Chats when open', () => {
