@@ -629,9 +629,9 @@ main > .chat-error {
     box-sizing: border-box;
     flex: 1 0 calc(100% - 7px - var(--space-3));
   }
+  /* The library (1.7.2) already lines the action up under the words on a phone. */
   .fork-notice .ui-button {
     flex: none;
-    margin-left: calc(7px + var(--space-3));
     min-height: var(--touch);
   }
 }
