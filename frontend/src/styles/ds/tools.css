@@ -21,7 +21,20 @@
 /* ── Browser window: the remote screen is a picture of another computer, dark day and night ── */
 
 .portal-status {
+  display: flex;
   flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.portal-address {
+  font-family: var(--mono);
+  font-size: var(--text-small);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .portal-screen {
   display: flex;
@@ -319,6 +332,11 @@
 /* ── Phone: each window is a full screen; versions are a list, then the chosen one ── */
 
 @media (max-width: 599px) {
+  /* The window's top bar as drawn: the cross first, at the left, then the title. */
+  .ui-modal--bar.ui-modal--window .ui-modal__header-row > .ui-icon-button:last-child {
+    order: -1;
+    margin-left: calc(var(--space-2) * -1);
+  }
   .portal-screen {
     flex: none;
     aspect-ratio: 16 / 11;

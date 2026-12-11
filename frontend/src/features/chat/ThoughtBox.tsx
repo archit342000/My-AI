@@ -86,6 +86,7 @@ export function ThoughtBox({
         }}
         items={items}
         active={active}
+        runningSeconds={elapsed}
         tookSeconds={tookSeconds}
       />
     </div>

@@ -24,7 +24,9 @@ const tool = (id: string, result: string | null = null, agent: string | null = n
 describe('applyChunk', () => {
   it('ignores a sources chunk (source chips are a follow-up)', () => {
     const base = applyChunk(emptyLiveTurn(), delta({ content: 'Answer [[1]]' }));
-    const sources = [{ n: 1, kind: 'web' as const, title: 'A', locator: 'https://a', detail: null }];
+    const sources = [
+      { n: 1, kind: 'web' as const, title: 'A', locator: 'https://a', detail: null },
+    ];
     expect(applyChunk(base, { sources })).toEqual(base);
   });
 
@@ -38,7 +40,9 @@ describe('applyChunk', () => {
       steps_total: 1,
       pages_read: 2,
     };
-    expect(applyChunk(base, { parent_type: 'research', research_progress: progress })).toEqual(base);
+    expect(applyChunk(base, { parent_type: 'research', research_progress: progress })).toEqual(
+      base,
+    );
   });
 
   it('ignores an agent_run chunk (the helpers card is a follow-up)', () => {

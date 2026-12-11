@@ -30,6 +30,7 @@ export function ThoughtFullView({
   onClose,
   items,
   active = false,
+  runningSeconds,
   tookSeconds,
 }: {
   open: boolean;
@@ -37,6 +38,8 @@ export function ThoughtFullView({
   items: TimelineItem[];
   /** The reply is still being written. */
   active?: boolean;
+  /** How long the live reply has been running, in seconds: the figure of the step being worked on. */
+  runningSeconds?: number;
   /** How long the saved reply took, in seconds. */
   tookSeconds?: number | null;
 }) {
@@ -50,7 +53,12 @@ export function ThoughtFullView({
       label: detail ? `${name}: ${detail}` : name,
       // A call with no answer is in progress only while the reply is still being written.
       state: tool.result === null && active ? 'now' : 'done',
-      figure: typeof tool.seconds === 'number' ? durationLabel(tool.seconds) : undefined,
+      figure:
+        typeof tool.seconds === 'number'
+          ? durationLabel(tool.seconds)
+          : tool.result === null && active && typeof runningSeconds === 'number'
+            ? durationLabel(runningSeconds)
+            : undefined,
     };
   });
   steps.push({

@@ -23,10 +23,11 @@ export function ResumeBanner({ chatId }: { chatId: string }) {
     }
   }
 
-  // As drawn: Resume is the notice's action and Dismiss a plain word beside it (under the sentence on a phone).
+  // As drawn: Resume is the notice's action and Dismiss a plain word beside it (Dismiss first, Resume last, at the right).
   return (
     <Notice
       tone="warn"
+      className="chat-notice chat-notice--resume"
       actionLabel="Resume"
       onAction={() => void resumeTurn(queryClient, chatId)}
       dismissAs="text"

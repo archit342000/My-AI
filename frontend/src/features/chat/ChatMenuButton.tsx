@@ -15,6 +15,8 @@ export function ChatMenuButton({ chat }: { chat: ChatSummary }) {
     <IconButton
       ref={button}
       icon="more"
+      // The menu it opens is the label; a tooltip would sit over that menu.
+      tooltip={false}
       label="More for this chat"
       aria-haspopup="menu"
       onClick={() => {

@@ -337,6 +337,10 @@
   #chat-input-area {
     padding: var(--space-2) var(--pad) max(var(--space-3), env(safe-area-inset-bottom));
   }
+  /* The empty chat's box stands 15 px higher, as drawn (a home bar is under it). */
+  main:has(#welcome-hero) #chat-input-area {
+    padding-bottom: calc(max(var(--space-3), env(safe-area-inset-bottom)) + 15px);
+  }
   .composer-chip__body {
     max-width: 9rem;
   }
@@ -407,4 +411,19 @@
   background:
     linear-gradient(var(--accent-soft), var(--accent-soft)),
     linear-gradient(var(--pop), var(--pop)), var(--bg);
+}
+
+/* The ring on the message box is for the box itself: the Tools or Attach button inside it does not light it. */
+.ui-composer:focus-within:not(:has(.ui-composer__input:focus)) {
+  border-color: var(--edge-control);
+  box-shadow: var(--shadow);
+}
+
+/* A touch leaves :hover behind where the finger was: a sheet's rows and its plain Cancel stay unfilled. */
+@media (max-width: 599px) and (hover: none) {
+  .ui-confirm-dialog .modal-footer .ui-button--ghost:hover:not(:disabled),
+  .tools-panel > .ui-button:hover:not(:disabled),
+  .tools-panel .ui-toggle:hover {
+    background: transparent;
+  }
 }

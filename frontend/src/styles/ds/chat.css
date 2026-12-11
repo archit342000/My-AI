@@ -573,3 +573,36 @@
 .thought-wrap {
   display: contents;
 }
+
+/* The notices of a chat keep their action inline at the right, also on a phone (the library puts it under the words). */
+.chat-notice--resume .ui-notice__actions {
+  flex-direction: row-reverse;
+}
+@media (max-width: 599px) {
+  .chat-notice {
+    flex-wrap: nowrap;
+  }
+  .chat-notice .ui-notice__text {
+    flex: 1 1 auto;
+  }
+  .chat-notice .ui-notice__actions {
+    flex: none;
+    padding-left: 0;
+  }
+  /* The thought window on a phone lists the steps without their times. */
+  .thought-full-view .ui-steps__figure {
+    display: none;
+  }
+  /* A question put to the person stands alone: the thought row above it is hidden. */
+  main:has(.clarify) #messages .message-row:last-child .thought-wrap {
+    display: none;
+  }
+}
+/* On a computer the conversation column is 664 wide with 14 px text, as drawn. */
+@media (min-width: 600px) {
+  .messages-list,
+  #chat-input-area {
+    --measure: 664px;
+    --text-body: 14px;
+  }
+}

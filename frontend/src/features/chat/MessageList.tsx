@@ -346,6 +346,7 @@ function InterruptedAssistant({
     interrupted.kind === 'error' ? (
       <Notice
         tone="bad"
+        className="chat-notice"
         actionLabel={busy ? undefined : 'Try again'}
         onAction={busy ? undefined : onRetry}
       >
