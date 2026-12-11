@@ -107,12 +107,12 @@ function ChatTitle({
   );
 }
 
-/** The shape of a conversation while it loads: what was asked on the right, an answer below it. */
+/** The shape of a conversation while it loads: what was asked on the right, then the lines of an answer in the order drawn. */
 function ChatSkeleton() {
   return (
     <div className="chat-loading" role="status" aria-label="Loading the chat" aria-busy="true">
       <Skeleton className="chat-loading__asked" width="34%" height="40px" />
-      {['30%', '92%', '97%', '84%', '58%'].map((w) => (
+      {['92%', '97%', '64%', '88%', '40%'].map((w) => (
         <Skeleton key={w} width={w} />
       ))}
     </div>

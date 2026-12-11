@@ -6,7 +6,6 @@ import { StreamingMarkdown } from '../../components/markdown/StreamingMarkdown';
 import {
   Button,
   cx,
-  EmptyState,
   Notice,
   Picture,
   showToast,
@@ -516,11 +515,11 @@ export function MessageList({
         ),
       )}
       {turns.length === 0 && !pending && !streaming && !interrupted ? (
-        <EmptyState
-          className="chat-empty"
-          title="Nothing here yet"
-          description="Send a message to start the conversation."
-        />
+        // The library's EmptyState always draws its dotted picture; this screen is drawn without it.
+        <div className="ui-empty chat-empty">
+          <div className="ui-empty__title">Nothing here yet</div>
+          <div className="ui-empty__description">Send a message to start the conversation.</div>
+        </div>
       ) : null}
       {pending ? <LiveUser pending={pending} sending={!interrupted} /> : null}
       {/* A stopped or failed turn has its own row: the live row never shows next to it. */}

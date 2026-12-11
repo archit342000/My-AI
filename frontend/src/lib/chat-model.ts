@@ -27,6 +27,8 @@ export type Step =
       args: string;
       result: string | null;
       agent: string | null;
+      /** Seconds the call took, when the server has said; null or absent otherwise. */
+      seconds?: number | null;
     };
 
 export type Turn =
@@ -215,17 +217,30 @@ export function parseAttachments(raw: unknown): UploadedFile[] {
   return files;
 }
 
+/** Tool answers by call id: the words and how long the call took. */
+type Results = Map<string, { text: string; seconds: number | null }>;
+
+const secondsOf = (ms: unknown): number | null =>
+  typeof ms === 'number' && ms >= 0 ? ms / 1000 : null;
+
 type Row = Pick<StoredSubAgentRow, 'content' | 'reasoning_content' | 'tool_calls'>;
 
 /** Reasoning, text, then tool steps of one stored assistant row, in the order the stream sends them. */
-function assistantSteps(row: Row, agent: string | null, results: Map<string, string>): Step[] {
+function assistantSteps(row: Row, agent: string | null, results: Results): Step[] {
   const { thoughts, cleaned } = parseContent(clean(row.content));
   const reasoning = [clean(row.reasoning_content), thoughts].filter(Boolean).join('\n');
   const steps: Step[] = [];
   if (reasoning) steps.push({ kind: 'reasoning', text: reasoning, agent });
   if (cleaned) steps.push({ kind: 'text', text: cleaned, agent });
   for (const call of parseToolCalls(row.tool_calls)) {
-    steps.push({ kind: 'tool', ...call, result: results.get(call.id) ?? null, agent });
+    const answer = results.get(call.id);
+    steps.push({
+      kind: 'tool',
+      ...call,
+      result: answer?.text ?? null,
+      agent,
+      seconds: answer?.seconds ?? null,
+    });
   }
   return steps;
 }
@@ -234,7 +249,7 @@ function assistantSteps(row: Row, agent: string | null, results: Map<string, str
 function withSubAgentSteps(
   own: Step[],
   sub: StoredSubAgentRow[],
-  results: Map<string, string>,
+  results: Results,
 ): Step[] {
   if (sub.length === 0) return own;
   let lastTool = -1;
@@ -269,14 +284,20 @@ function withSubAgentSteps(
 }
 
 export function toTurns(messages: StoredMessage[]): Turn[] {
-  const results = new Map<string, string>();
+  const results: Results = new Map();
   for (const m of messages) {
     if (m.role === 'tool' && !isAbsent(m.tool_call_id)) {
-      results.set(String(m.tool_call_id), clean(m.content));
+      results.set(String(m.tool_call_id), {
+        text: clean(m.content),
+        seconds: secondsOf(m.duration_ms),
+      });
     }
     for (const sub of m.sub_agent_history ?? []) {
       if (sub.role === 'tool' && !isAbsent(sub.tool_call_id)) {
-        results.set(String(sub.tool_call_id), clean(sub.content));
+        results.set(String(sub.tool_call_id), {
+          text: clean(sub.content),
+          seconds: secondsOf(sub.duration_ms),
+        });
       }
     }
   }

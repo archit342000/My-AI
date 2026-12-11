@@ -71,9 +71,13 @@
  * depends on the box (the sphere measures bare words again only when their block changes size).
  */
 @media (min-width: 600px) {
+  /* As drawn, the greeting and the box are one group centred on the page: the greeting is lifted so the box under it sits in the middle. */
+  #welcome-hero {
+    padding-bottom: 216px;
+  }
   main:has(#welcome-hero) #chat-input-area {
     position: absolute;
-    top: calc(50% + 34px + 76px);
+    top: calc(50% + 26px);
     right: 0;
     left: 0;
     width: min(640px, calc(100% - var(--pad) * 2));
@@ -329,11 +333,26 @@
 }
 
 @media (max-width: 599px) {
+  /* The box keeps the page's side padding (16), as drawn. */
   #chat-input-area {
-    padding: var(--space-2) var(--space-3) max(var(--space-3), env(safe-area-inset-bottom));
+    padding: var(--space-2) var(--pad) max(var(--space-3), env(safe-area-inset-bottom));
   }
   .composer-chip__body {
     max-width: 9rem;
+  }
+  /*
+   * The tools that are on sit close, so both chips fit between Attach, Tools and Send at the page's
+   * side padding: the cross is a 16-wide slot with its 48 touch area reaching past the chip.
+   */
+  .composer-tools {
+    gap: var(--space-1);
+  }
+  .composer-tools .ui-chip {
+    gap: var(--space-1);
+    padding-right: var(--space-1);
+  }
+  .composer-tools .ui-chip__remove {
+    margin: -8px -16px;
   }
 }
 

@@ -1,6 +1,6 @@
-import { Button, Modal, Steps } from '@archit342000/console-react';
+import { Button, Modal, PHONE_QUERY, Steps, useMediaQuery } from '@archit342000/console-react';
 import { durationLabel } from '../../lib/format-time';
-import { CLARIFICATION_TOOL } from '../../lib/clarification';
+import { CLARIFICATION_TOOL, parseClarification } from '../../lib/clarification';
 import { toolDetail, type TimelineItem } from '../../lib/thought-timeline';
 import { friendlyToolName } from './tool-names';
 
@@ -22,7 +22,7 @@ function noteOf(items: TimelineItem[]): string {
 }
 
 /**
- * The thought process in a small window (rule book 14.3): each step ticked in order, the one being worked
+ * The thought process in a small window on a computer and a full-screen layer on a phone (rule book 14.3): each step ticked in order, the one being worked
  * on with the working dots, the answer last, and a short note. The folded box holds each tool's own detail.
  */
 export function ThoughtFullView({
@@ -40,14 +40,17 @@ export function ThoughtFullView({
   /** How long the saved reply took, in seconds. */
   tookSeconds?: number | null;
 }) {
-  // A question put to the person is not a tool of the reply (the folded box does not count it either).
-  const tools = toolsIn(items).filter((tool) => tool.name !== CLARIFICATION_TOOL);
-  const steps: StepRow[] = tools.map((tool) => {
-    const detail = toolDetail(tool.args);
+  // The folded box does not count a question put to the person as a tool, but it is a step of the
+  // reply: "Asked: …" with how long the answer took.
+  const steps: StepRow[] = toolsIn(items).map((tool) => {
+    const asked = tool.name === CLARIFICATION_TOOL;
+    const detail = asked ? parseClarification('', tool.args).question : toolDetail(tool.args);
+    const name = asked ? 'Asked' : friendlyToolName(tool.name);
     return {
-      label: detail ? `${friendlyToolName(tool.name)}: ${detail}` : friendlyToolName(tool.name),
+      label: detail ? `${name}: ${detail}` : name,
       // A call with no answer is in progress only while the reply is still being written.
       state: tool.result === null && active ? 'now' : 'done',
+      figure: typeof tool.seconds === 'number' ? durationLabel(tool.seconds) : undefined,
     };
   });
   steps.push({
@@ -58,16 +61,20 @@ export function ThoughtFullView({
   // Steps are keyed by their words, so two calls of the same tool and detail stay apart.
   const keyed = steps.map((s, i) => ({ ...s, label: s.label + '​'.repeat(i) }));
   const note = noteOf(items);
+  const phone = useMediaQuery(PHONE_QUERY);
   return (
     <Modal
       open={open}
       onClose={onClose}
       title="Thought process"
       maxWidth={600}
+      variant={phone ? 'window' : 'popup'}
       footer={
-        <Button variant="ghost" onClick={onClose}>
-          Close
-        </Button>
+        phone ? undefined : (
+          <Button variant="ghost" onClick={onClose}>
+            Close
+          </Button>
+        )
       }
     >
       <div className="thought-full-view">

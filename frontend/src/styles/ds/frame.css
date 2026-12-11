@@ -360,10 +360,9 @@ main {
 :root[data-dim='open'] .main-title {
   visibility: hidden;
 }
-/* A chat with no files: the solid off look, still pressable. */
+/* A chat with no files: the same plain control with muted words, still pressable (as drawn, never a filled block). */
 .ui-icon-button.top-right-btn--empty:not([aria-pressed='true']),
 .ui-button.top-right-btn--empty:not([aria-pressed='true']) {
-  background: var(--well);
   color: var(--muted);
 }
 .mobile-topbar {
@@ -498,6 +497,10 @@ input.chat-title-input {
   .chat-title-display {
     margin-left: 0;
     padding: 0 var(--space-1);
+  }
+  /* The rename pencil only shows on hover, which a phone has not; its room goes to the title. */
+  .chat-title-display .header-rename-icon {
+    display: none;
   }
   /* A chat's menu is a long press here, and the header has the same menu. */
   .chat-row__more {

@@ -28,7 +28,7 @@ async function box(locator: Locator) {
 const THEMES = ['light', 'dark'] as const;
 
 for (const theme of THEMES) {
-  test(`the Files button, off while the chat has no files, keeps a solid look, ${theme}`, async ({
+  test(`the Files button, off while the chat has no files, is a plain control with muted words, ${theme}`, async ({
     page,
   }) => {
     await page.addInitScript((mode) => localStorage.setItem('my_ai_theme_mode', mode), theme);
@@ -43,15 +43,16 @@ for (const theme of THEMES) {
         .poll(() =>
           control.evaluate((el) => {
             const probe = document.createElement('i');
-            probe.style.background = 'var(--well)';
+            probe.style.color = 'var(--muted)';
             document.body.append(probe);
-            const well = getComputedStyle(probe).backgroundColor;
+            const muted = getComputedStyle(probe).color;
             probe.remove();
             const style = getComputedStyle(el);
-            return `${style.opacity} ${style.backgroundColor === well ? 'well' : style.backgroundColor}`;
+            // Plain as drawn: the muted words on no fill.
+            return `${style.opacity} ${style.color === muted ? 'muted' : style.color} ${style.backgroundColor === 'rgba(0, 0, 0, 0)' ? 'bare' : style.backgroundColor}`;
           }),
         )
-        .toBe('1 well');
+        .toBe('1 muted bare');
       // Still pressable: it is off in look only.
       await expect(control).toBeEnabled();
     }
@@ -111,11 +112,11 @@ test('the Files button is off until its panel opens, then it is no longer the of
   const look = () =>
     files.evaluate((el) => {
       const probe = document.createElement('i');
-      probe.style.background = 'var(--well)';
+      probe.style.color = 'var(--muted)';
       document.body.append(probe);
-      const well = getComputedStyle(probe).backgroundColor;
+      const muted = getComputedStyle(probe).color;
       probe.remove();
-      return getComputedStyle(el).backgroundColor === well ? 'off' : 'other';
+      return getComputedStyle(el).color === muted ? 'off' : 'other';
     });
   await expect.poll(look).toBe('off');
   await files.click();

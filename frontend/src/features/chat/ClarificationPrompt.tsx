@@ -3,7 +3,7 @@ import { clarificationApi } from '../../api/tools';
 import { Markdown } from '../../components/markdown/Markdown';
 import {
   Button,
-  ConfirmDialog,
+  Modal,
   RadioCards,
   showToast,
   StatusLight,
@@ -16,7 +16,7 @@ const CUSTOM = 'custom';
 
 /**
  * The question a waiting turn has asked, with its options and a free answer. Answering posts it and the turn
- * continues; Cancel stops the turn (after a confirmation). The prompt hides as soon as the answer is accepted.
+ * continues; Cancel stops the turn (after a confirmation: Keep waiting or Stop reply). The prompt hides as soon as the answer is accepted.
  */
 export function ClarificationPrompt({
   chatId,
@@ -96,18 +96,32 @@ export function ClarificationPrompt({
           Confirm response
         </Button>
       </div>
-      <ConfirmDialog
+      {/* The library's ConfirmDialog words its way out "Cancel" and draws it outlined; as drawn it is "Keep waiting", plain. */}
+      <Modal
         open={confirmingCancel}
+        onClose={() => setConfirmingCancel(false)}
         title="Stop this reply?"
-        message="The assistant is waiting for your answer. Cancelling stops the reply."
-        confirmLabel="Stop reply"
-        danger
-        onCancel={() => setConfirmingCancel(false)}
-        onConfirm={() => {
-          setConfirmingCancel(false);
-          void stopTurn();
-        }}
-      />
+        maxWidth={420}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmingCancel(false)}>
+              Keep waiting
+            </Button>
+            <Button
+              variant="danger"
+              className="clarify__stop"
+              onClick={() => {
+                setConfirmingCancel(false);
+                void stopTurn();
+              }}
+            >
+              Stop reply
+            </Button>
+          </>
+        }
+      >
+        <div>The assistant is waiting for your answer. Cancelling stops the reply.</div>
+      </Modal>
     </section>
   );
 }

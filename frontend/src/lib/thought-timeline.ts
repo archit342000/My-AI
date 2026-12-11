@@ -11,7 +11,15 @@ export type TimelineItem =
   | { kind: 'text'; key: string; text: string }
   | { kind: 'event'; key: string; text: string }
   /** One tool call with its answer; `result` is null while the tool is still running. */
-  | { kind: 'tool'; key: string; name: string; args: string; result: string | null }
+  | {
+      kind: 'tool';
+      key: string;
+      name: string;
+      args: string;
+      result: string | null;
+      /** Seconds the call took, when known. */
+      seconds?: number | null;
+    }
   | { kind: 'group'; key: string; label: string; items: TimelineItem[] };
 
 function itemsOf(step: Step, key: string): TimelineItem[] {
@@ -24,7 +32,16 @@ function itemsOf(step: Step, key: string): TimelineItem[] {
     case 'event':
       return step.text ? [{ kind: 'event', key, text: step.text }] : [];
     case 'tool':
-      return [{ kind: 'tool', key, name: step.name, args: step.args, result: step.result }];
+      return [
+        {
+          kind: 'tool',
+          key,
+          name: step.name,
+          args: step.args,
+          result: step.result,
+          ...(step.seconds === undefined ? {} : { seconds: step.seconds }),
+        },
+      ];
   }
 }
 

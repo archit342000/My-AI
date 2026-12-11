@@ -102,6 +102,16 @@ describe('ClarificationPrompt', () => {
     await waitFor(() => expect(stop).toHaveBeenCalledTimes(1));
   });
 
+  it('Keep waiting closes the question without stopping', async () => {
+    const stop = vi.spyOn(sendTurnModule, 'stopTurn').mockResolvedValue(undefined);
+    stop.mockClear();
+    render(<ClarificationPrompt chatId="c1" request={request} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep waiting' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop reply' })).toBeNull());
+    expect(stop).not.toHaveBeenCalled();
+  });
+
   it('arrow keys move between the options', () => {
     render(<ClarificationPrompt chatId="c1" request={request} />);
     const red = screen.getByRole('radio', { name: 'Red' });
