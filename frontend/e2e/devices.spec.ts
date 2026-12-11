@@ -92,9 +92,7 @@ test('with no devices the section says so and offers no action', async ({ page }
   await expect(settings.locator('.dev').getByRole('button')).toHaveCount(0);
 });
 
-test('a forked chat shows a link to its original in the header, and following it opens the original', async ({
-  page,
-}) => {
+test('a forked chat says so in a notice, and its button opens the original', async ({ page }) => {
   const chat = (id: string, title: string, over: Record<string, unknown> = {}) => ({
     id,
     title,
@@ -114,14 +112,109 @@ test('a forked chat shows a link to its original in the header, and following it
   );
   await page.goto('/chat/fork-1');
   await expect(page.getByText('question in The fork')).toBeVisible();
-  await page.getByRole('link', { name: 'Forked from the original chat' }).click();
+  await expect(page.getByText('This chat is a fork.')).toBeVisible();
+  await expect(page.locator('#chat-title-header')).toHaveText('The fork');
+  await page.getByRole('button', { name: 'Open the original' }).click();
   await expect(page).toHaveURL(/\/chat\/orig-1$/);
   await expect(page.getByText('question in The original')).toBeVisible();
-  await expect(page.getByText(/Forked from/)).toHaveCount(0);
+  await expect(page.getByText('This chat is a fork.')).toHaveCount(0);
+});
+
+test('a fork whose original was deleted has the notice and no button', async ({ page }) => {
+  await page.route(/\/api\/chats\/fork-2$/, (route) =>
+    route.fulfill({
+      json: {
+        id: 'fork-2',
+        title: 'Orphan',
+        is_running: false,
+        forked_from: 'uuid-gone',
+        forked_from_id: null,
+        messages: [{ id: 1, chat_id: 'fork-2', role: 'user', content: 'hi', parent_type: 'main' }],
+      },
+    }),
+  );
+  await page.goto('/chat/fork-2');
+  await expect(
+    page.getByText('The chat it was copied from has been deleted.', { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open the original' })).toHaveCount(0);
+});
+
+test('the fork notice scrolls away with the conversation and does not stick', async ({ page }) => {
+  const long = Array.from({ length: 40 }, (_, i) => `Paragraph ${i} of a long answer.`).join(
+    '\n\n',
+  );
+  await page.route(/\/api\/chats\/fork-3$/, (route) =>
+    route.fulfill({
+      json: {
+        id: 'fork-3',
+        title: 'Long fork',
+        is_running: false,
+        forked_from: 'uuid-orig',
+        forked_from_id: 'orig-1',
+        messages: [
+          { id: 1, chat_id: 'fork-3', role: 'user', content: 'Write a lot', parent_type: 'main' },
+          {
+            id: 2,
+            chat_id: 'fork-3',
+            role: 'assistant',
+            content: long,
+            model: 'M',
+            parent_type: 'main',
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto('/chat/fork-3');
+  await expect(page.locator('.bot-message')).toContainText('Paragraph 39');
+  const list = page.locator('#messages');
+  const notice = page.locator('.fork-notice');
+  // The page follows the newest text while it settles, so scroll to the top until it stays there.
+  await expect
+    .poll(async () => {
+      await list.evaluate((el) => el.scrollTo(0, 0));
+      const top = (await list.boundingBox())?.y ?? 0;
+      return ((await notice.boundingBox())?.y ?? -1) >= top;
+    })
+    .toBe(true);
+  await list.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect
+    .poll(async () => {
+      const top = (await list.boundingBox())?.y ?? 0;
+      const box = await notice.boundingBox();
+      return box ? box.y + box.height <= top + 1 : false;
+    })
+    .toBe(true);
 });
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test('the fork notice puts a button sized to its words under the sentence', async ({ page }) => {
+    await page.route(/\/api\/chats\/fork-4$/, (route) =>
+      route.fulfill({
+        json: {
+          id: 'fork-4',
+          title: 'The fork',
+          is_running: false,
+          forked_from: 'uuid-orig',
+          forked_from_id: 'orig-1',
+          messages: [{ id: 1, chat_id: 'fork-4', role: 'user', content: 'hi', parent_type: 'main' }],
+        },
+      }),
+    );
+    await page.goto('/chat/fork-4');
+    const text = must(await page.locator('.fork-notice .ui-notice__text').boundingBox(), 'text');
+    const notice = must(await page.locator('.fork-notice').boundingBox(), 'notice');
+    const button = must(
+      await page.getByRole('button', { name: 'Open the original' }).boundingBox(),
+      'button',
+    );
+    expect(button.y).toBeGreaterThanOrEqual(text.y + text.height - 1);
+    expect(Math.abs(button.x - text.x)).toBeLessThanOrEqual(1);
+    expect(button.width).toBeLessThan(notice.width / 2);
+  });
 
   test('the signed-in devices list fits the screen with the longest name and Sign out is reachable', async ({
     page,

@@ -415,12 +415,15 @@ export function MessageList({
   chatId,
   onChanged,
   resumeNeeded = false,
+  lead,
 }: {
   turns: Turn[];
   chatId: string;
   onChanged: () => void;
   /** The server says the last turn was interrupted and can be continued. */
   resumeNeeded?: boolean;
+  /** The first thing in the conversation; it scrolls with the turns (for example the fork notice). */
+  lead?: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
@@ -490,6 +493,7 @@ export function MessageList({
 
   return (
     <div id="messages" ref={ref} className="messages-list">
+      {lead}
       {/* The banner is the first thing in the reading column, above what was asked. */}
       {showBanner ? <ResumeBanner chatId={chatId} /> : null}
       {turns.map((turn, i) =>

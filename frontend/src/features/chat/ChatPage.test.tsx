@@ -49,21 +49,33 @@ describe('ChatPage', () => {
     expect(screen.getByText('first answer')).toBeTruthy();
   });
 
-  it('a forked chat links to its original in the header, and following the link opens it', async () => {
+  it('a forked chat says so in a notice above the first message, and its button opens the original', async () => {
     const get = vi
       .spyOn(chatsApi, 'get')
       .mockResolvedValue(detail({ forked_from: 'u-orig', forked_from_id: 'orig-1' }) as never);
     renderWithProviders(<ChatPage />, { route: '/chat/c1', path: '/chat/:chatId' });
-    const link = await screen.findByRole('link', { name: 'Forked from the original chat' });
-    expect(link.getAttribute('href')).toBe('/chat/orig-1');
-    fireEvent.click(link);
+    const notice = (await screen.findByText('This chat is a fork.')).closest('[role="status"]');
+    expect(notice).not.toBeNull();
+    expect(notice?.parentElement?.id).toBe('messages');
+    expect(notice?.parentElement?.firstElementChild).toBe(notice);
+    expect(document.getElementById('chat-title-header')?.textContent).toBe('My chat');
+    fireEvent.click(screen.getByRole('button', { name: 'Open the original' }));
     await waitFor(() => expect(get).toHaveBeenCalledWith('orig-1'));
   });
 
-  it('an ordinary chat has no fork link', async () => {
+  it('a fork whose original was deleted has the notice and no button', async () => {
+    vi.spyOn(chatsApi, 'get').mockResolvedValue(
+      detail({ forked_from: 'u-orig', forked_from_id: null }) as never,
+    );
+    renderWithProviders(<ChatPage />, { route: '/chat/c1', path: '/chat/:chatId' });
+    expect(await screen.findByText(/has been deleted/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open the original' })).toBeNull();
+  });
+
+  it('an ordinary chat has no fork notice', async () => {
     renderWithProviders(<ChatPage />, { route: '/chat/c1', path: '/chat/:chatId' });
     await screen.findByText('My chat');
-    expect(screen.queryByText(/Forked from/)).toBeNull();
+    expect(screen.queryByText('This chat is a fork.')).toBeNull();
   });
 
   it('falls back to "Untitled chat" when the title is empty', async () => {

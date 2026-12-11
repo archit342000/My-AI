@@ -507,6 +507,20 @@
     min-width: 40px;
     min-height: 40px;
   }
+  /* The fork notice: the button goes under the words so the sentence keeps its width. */
+  .fork-notice {
+    flex-wrap: wrap;
+  }
+  /* The text fills the row beside the light; the button, sized to its words, lines up under it. */
+  .fork-notice .ui-notice__text {
+    box-sizing: border-box;
+    flex: 1 0 calc(100% - 7px - var(--space-3));
+  }
+  /* The library (1.7.2) already lines the action up under the words on a phone. */
+  .fork-notice .ui-button {
+    flex: none;
+    min-height: var(--touch);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .message-row {
