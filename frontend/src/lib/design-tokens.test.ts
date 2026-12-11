@@ -22,7 +22,7 @@ const SET_FROM_SCRIPT = new Set([
   '--progress',
   '--sidebar-expanded-width',
   '--sidebar-width',
-  // Read by the package's styles.css and set by its Sphere, which the app does not mount until MA-142.
+  // Read by the package's styles.css and set by its Sphere, which the app mounts.
   '--sphere-strength',
   '--stars-share',
   '--skel-w',

@@ -25,9 +25,9 @@ A React build missing from `dist/` returns 503 with the build command.
 |------|----------|
 | `src/api/` | Typed `fetch` client, SSE reader, endpoint modules per area |
 | `src/app/` | User gate, router, root layout (holds the one composer for `/` and `/chat/:chatId`), sidebar |
-| `src/components/` | `icons/`, `markdown/`, `background/` (the app's own sphere and, until MA-142, its own `DeadEnd`). The controls (Button, Field, Select, Modal, Window, Toast and the rest) come from `@archit342000/console-react` |
+| `src/components/` | `icons/`, `markdown/`. The controls (Button, Field, Select, Modal, Window, Toast, DeadEnd and the rest) and the dot sphere come from `@archit342000/console-react` |
 | `src/features/` | `chat/`, `composer/`, `sidebar/`, `artifacts/`, `workspace/`, `settings/`, `tools/`, `logs/`, `home/`, `dev/` |
-| `src/lib/` | Pure logic with unit tests: markdown pipeline, chat model, scroll, particles, theme |
+| `src/lib/` | Pure logic with unit tests: markdown pipeline, chat model, scroll, theme |
 | `public/` | Files copied as-is to the `dist/` root: `theme-init.js` (loaded before the app) and the seven icon files (`frontend/README.md`, "The icon and the mark") |
 | `src/state/` | Zustand stores: UI, settings, stream, modal, current user |
 | `src/styles/` | `fonts.css`, and `ds/` (the app's own sheets, one per area: frame, home, chat, content, files, workspace, settings, logs, tools, phone, dev). Values and the controls' styles come from the packages |
@@ -46,7 +46,8 @@ A React build missing from `dist/` returns 503 with the build command.
   sent are deleted when the user presses New Chat, leaves the landing page, discards a temporary chat (the server marks it on its first send, hides it from the lists until saved and removes it after a day) or closes the page
   (`features/composer/draft-cleanup.ts`, `useDraftCleanup`); a draft in an existing chat is kept. Files can be picked, dropped on the
   page area or pasted; `/help` opens a list of commands and skills.
-- **Theme:** `public/theme-init.js` (loaded from `index.html` before the app) sets the `dark` class, `data-theme` and `data-glass` on `<html>` from `my_ai_theme_mode`, `my_ai_glass_mode`, the OS setting and whether the browser can blur, before first paint; `useThemeSync` keeps them in step after mount. A unit test keeps the script in step with `resolveDark` and `resolveGlass`. It tolerates blocked storage and missing APIs on purpose: it runs before the app and must never stop the page from loading. `data-theme` is always explicit and is what every sheet reads (the `dark` class is still set but no style reads it). Panels: `glassMode` is `auto`, `frosted` or `solid`; `auto` is solid only where blur is unsupported, and solid removes every `backdrop-filter`. Less motion: `tokens.css` removes all CSS animation and the particle canvas draws one still frame. Only `html` carries the page colour: a `body` background would paint above the fixed particle canvas.
+- **Theme:** `public/theme-init.js` (loaded from `index.html` before the app) sets the `dark` class, `data-theme` and `data-glass` on `<html>` from `my_ai_theme_mode`, `my_ai_glass_mode`, the OS setting and whether the browser can blur, before first paint; `useThemeSync` keeps them in step after mount. A unit test keeps the script in step with `resolveDark` and `resolveGlass`. It tolerates blocked storage and missing APIs on purpose: it runs before the app and must never stop the page from loading. `data-theme` is always explicit and is what every sheet reads (the `dark` class is still set but no style reads it). Panels: `glassMode` is `auto`, `frosted` or `solid`; `auto` is solid only where blur is unsupported, and solid removes every `backdrop-filter`. Less motion: `tokens.css` removes all CSS animation and the library's sphere draws one still frame. Only `html` carries the page colour: a `body` background would paint above the fixed sphere.
+- **Sphere:** the library's `Sphere` is mounted once in `RootLayout` (and beside `RouteError` and the `UserGate` dead end, which replace it). A screen says how strongly it shows with `useSphereDim('open' | 'read')` (`data-dim` on `<html>`, `read` from `index.html` until one says otherwise); `OnSphere` tells it where bare words are so the dots give way (the greeting, dead ends, and the header through `OnOpenSphere` on an open screen). `rippleSphere` and `setSphereBusy` come from `@archit342000/console-sphere`. It rests 2.5 s after the last touch. The end-to-end check counts lit canvas pixels in the box of every bare thing: zero.
 - **Server state:** TanStack Query. Query keys live in `api/chats.ts`, `api/settings.ts`, `api/devices.ts` and `api/filesystem.ts`.
 - **UI state:** Zustand. Stream state (`state/stream-store.ts`) holds the in-flight turn.
 - **Browser state:** `localStorage` keys keep the legacy names and formats (`my_ai_selected_model`,
@@ -93,8 +94,8 @@ A React build missing from `dist/` returns 503 with the build command.
   is left out: a part opened from its list adds one step of its own, and a changed form holds a layer, see `docs/settings.md`). Number inputs hide the native spinner. Log rows are expanded by a stable key (`rowKeys`);
   identical id-less rows are told apart by their order from the end, so when the oldest falls off the row limit the rest shift (known limit).
 - **Awkward states:** loading shows `Skeleton` placeholders in the shape of what is coming; an empty list shows `EmptyState` (a dotted
-  drawing, one line, one action); not found, gone, signed out, no access and a crash show `DeadEnd` screens from `app/DeadEnds.tsx`
-  (`ErrorBoundary` catches render errors); offline is said in the composer.
+  drawing, one line, one action); not found, gone, signed out, no access and a crash show the package's `DeadEnd` (`app/DeadEnds.tsx`, `app/UserGate.tsx`,
+  `app/ErrorBoundary.tsx`; the session-ended screen and `BrokeScreen`, which `RouteError` also shows, draw their own sphere, the layout's being gone); offline is said in the composer.
 - Generated files (`*.generated.ts`) come from `scripts/`. Do not edit them by hand.
 
 ## Streaming

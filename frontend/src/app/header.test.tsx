@@ -41,7 +41,7 @@ describe('PageTitle', () => {
 
 describe('HeaderStatus', () => {
   it('says Ready, then Thinking while a reply is written, then Stopping', () => {
-    render(<HeaderStatus onSphere={false} />);
+    render(<HeaderStatus />);
     expect(screen.getByRole('status')).toHaveTextContent('Ready');
     act(() => useStreamStore.getState().start('c1', null, new AbortController()));
     expect(screen.getByRole('status')).toHaveTextContent('Thinking');
@@ -51,12 +51,7 @@ describe('HeaderStatus', () => {
 
   it('says Offline when the browser has no connection', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    render(<HeaderStatus onSphere={false} />);
+    render(<HeaderStatus />);
     expect(screen.getByRole('status')).toHaveTextContent('Offline');
-  });
-
-  it('on an open screen it sits on the sphere with the fade behind it', () => {
-    const { container } = render(<HeaderStatus onSphere />);
-    expect(container.querySelector('.on-sphere .fade-layer')).not.toBeNull();
   });
 });

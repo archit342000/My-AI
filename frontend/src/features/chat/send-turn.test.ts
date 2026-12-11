@@ -27,6 +27,16 @@ import { useToastStore } from '@archit342000/console-react';
 import { queryKeys } from '../../api/chats';
 import { artifactsKey } from '../../api/filesystem';
 import { useUiStore } from '../../state/ui-store';
+import { subscribeSphere } from '@archit342000/console-sphere';
+
+/** Records the sphere's pulse for the length of a test; `.last()` is the state now. */
+function watchPulse() {
+  const seen: boolean[] = [];
+  const off = subscribeSphere((signal) => {
+    if (signal.type === 'busy') seen.push(signal.busy);
+  });
+  return { off, seen, last: () => seen[seen.length - 1] };
+}
 
 /** Routes only the completion endpoint; every other request gets an empty JSON response. */
 function mockCompletion(respond: (signal: AbortSignal) => Response, seen: { pending?: unknown } = {}) {
@@ -88,6 +98,30 @@ describe('sendTurn with a stream error (F-14)', () => {
       live: { steps: [{ kind: 'text', text: 'Partial ', agent: null }] },
     });
     expect(useToastStore.getState().toasts.some((t) => t.message === 'Upstream timed out')).toBe(true);
+  });
+});
+
+describe('the sphere pulse follows the reply', () => {
+  it('pulses while a reply is written and stops when it fails', async () => {
+    mockCompletion(() =>
+      sseResponse(sseText([contentChunk('Partial '), errorChunk('Upstream timed out')], false)),
+    );
+    const pulse = watchPulse();
+    await sendTurn(args());
+    expect(pulse.seen).toContain(true);
+    expect(pulse.last()).toBe(false);
+    pulse.off();
+  });
+
+  it('stops when the reply is stopped', async () => {
+    mockCompletion((signal) => abortableSseResponse([contentChunk('Half of ')], signal));
+    const pulse = watchPulse();
+    const sent = sendTurn(args());
+    await vi.waitFor(() => expect(pulse.last()).toBe(true));
+    await stopTurn();
+    await sent;
+    expect(pulse.last()).toBe(false);
+    pulse.off();
   });
 });
 

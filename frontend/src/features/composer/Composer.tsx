@@ -20,7 +20,7 @@ import { queryKeys } from '../../api/chats';
 import { useUiStore } from '../../state/ui-store';
 import { useStreamStore } from '../../state/stream-store';
 import { sendTurn, stopTurn } from '../chat/send-turn';
-import { rippleSphere } from '../../lib/sphere-signal';
+import { rippleSphere } from '@archit342000/console-sphere';
 import { useOnline } from '../../hooks/useOnline';
 import { ActiveTools } from '../tools/ActiveTools';
 import { useChatDetail } from '../chat/useChatQueries';

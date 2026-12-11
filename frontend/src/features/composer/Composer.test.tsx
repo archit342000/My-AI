@@ -17,6 +17,7 @@ import * as files from '../../api/files';
 import type { UploadedFile } from '../../api/completions';
 import { chatListInvalidated } from '../../test/invalidation';
 import * as sendTurnModule from '../chat/send-turn';
+import { subscribeSphere } from '@archit342000/console-sphere';
 
 const textarea = () => screen.getByPlaceholderText('Start a conversation…') as HTMLTextAreaElement;
 const sendBtn = () =>
@@ -87,6 +88,20 @@ describe('Composer', () => {
     renderWithProviders(<Composer />);
     fireEvent.change(textarea(), { target: { value: 'hi' } });
     expect(sendBtn().disabled).toBe(true);
+  });
+
+  it('a message that is sent makes a ripple run through the sphere', async () => {
+    vi.spyOn(sendTurnModule, 'sendTurn').mockImplementation(async (a) => {
+      a.onAccepted?.();
+      return true;
+    });
+    const ripples: string[] = [];
+    const off = subscribeSphere((signal) => ripples.push(signal.type));
+    renderWithProviders(<Composer />, { route: '/chat/c1', path: '/chat/:chatId' });
+    fireEvent.change(textarea(), { target: { value: 'hello' } });
+    fireEvent.keyDown(textarea(), { key: 'Enter' });
+    await waitFor(() => expect(ripples).toContain('ripple'));
+    off();
   });
 
   it('Enter sends the message and clears the box; Shift+Enter does not send', async () => {

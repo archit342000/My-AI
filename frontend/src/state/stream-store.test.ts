@@ -1,3 +1,4 @@
+import { subscribeSphere } from '@archit342000/console-sphere';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { emptyLiveTurn } from '../features/chat/stream-reducer';
 import { useStreamStore } from './stream-store';
@@ -29,6 +30,21 @@ describe('stream store', () => {
       live: null,
       stopping: false,
     });
+  });
+
+  it('start turns the sphere pulse on and finish turns it off, also after a stop', () => {
+    // Other tests reset the store without finishing a turn: start from an idle pulse.
+    useStreamStore.getState().finish();
+    const seen: boolean[] = [];
+    const off = subscribeSphere((signal) => {
+      if (signal.type === 'busy') seen.push(signal.busy);
+    });
+    useStreamStore.getState().start('c1', null, new AbortController());
+    useStreamStore.getState().setStopping(true);
+    useStreamStore.getState().finish();
+    off();
+    // The first entry is the state delivered at subscription (idle).
+    expect(seen).toEqual([false, true, false]);
   });
 
   it('update replaces the live turn', () => {

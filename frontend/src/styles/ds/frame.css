@@ -378,6 +378,18 @@ main {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/*
+ * The whole header row. On an open screen it is the block the sphere is told about, and it is as wide as
+ * the header, so it changes size whenever the page does (a panel opening, the window resized) and the
+ * sphere measures the header's words and buttons again where they have moved to.
+ */
+.main-head__row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
 .main-head__right {
   display: flex;
   flex: none;

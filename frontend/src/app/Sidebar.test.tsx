@@ -11,7 +11,7 @@ import { useToastStore } from '@archit342000/console-react';
 import { ADMIN, USER, signInAs } from '../test/roles';
 import * as filesApi from '../api/files';
 import { useAttachmentStore } from '../state/attachment-store';
-import { subscribeSphere } from '../lib/sphere-signal';
+import { subscribeSphere } from '@archit342000/console-sphere';
 
 /** Shows the current pathname so tests can assert navigation. */
 function LocationProbe() {
