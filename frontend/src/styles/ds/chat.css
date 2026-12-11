@@ -598,11 +598,26 @@
     display: none;
   }
 }
-/* On a computer the conversation column is 664 wide with 14 px text, as drawn. */
+/*
+ * On a computer the conversation column is 664 wide, as drawn. The text stays 15 px: the rule book's Body size
+ * (2.2) is fixed at 15, and where the drawing's 14 px differs the rule book wins.
+ */
 @media (min-width: 600px) {
   .messages-list,
   #chat-input-area {
     --measure: 664px;
-    --text-body: 14px;
   }
+}
+/* The running step of the thought window, as drawn: the working dots stand before its words and there is no ring. */
+.thought-full-view .ui-steps [data-state='now'] .ui-steps__mark {
+  display: none;
+}
+.thought-full-view .ui-steps [data-state='now'] > span:nth-child(2) {
+  display: flex;
+  align-items: center;
+}
+.thought-full-view .ui-steps__dots {
+  order: -1;
+  margin-right: var(--space-2);
+  margin-left: 0;
 }

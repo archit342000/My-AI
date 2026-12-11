@@ -80,9 +80,15 @@
     top: calc(50% + 26px);
     right: 0;
     left: 0;
-    width: min(640px, calc(100% - var(--pad) * 2));
+    width: min(604px, calc(100% - var(--pad) * 2));
     margin: 0 auto;
     padding: 0;
+  }
+}
+/* On a phone, as drawn, the greeting block stands 17 px lower: 34 px of room above it moves the centred block by half. */
+@media (max-width: 599px) {
+  #welcome-hero {
+    padding-top: calc(var(--space-5) + 34px);
   }
 }
 /* Send is solid blue while the box is empty (rule book 14.2); it is off only when sending cannot happen. */
