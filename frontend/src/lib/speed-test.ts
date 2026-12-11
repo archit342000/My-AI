@@ -153,39 +153,17 @@ export function finishSpeedTest(state: SpeedTestState): {
   return { state: { ...state, status: 'Failed' }, error };
 }
 
-export interface ChartGeometry {
-  points: Array<{ x: number; y: number }>;
-  xMin: number;
-  xMax: number;
-  yMin: number;
-  yMax: number;
-}
+/** A context size written short for the chart's foot: 1,100 as "1k", 16,000 as "16k". */
+const short = (tokens: number) =>
+  tokens >= 1000 ? `${Math.round(tokens / 1000)}k` : String(tokens);
 
-/** Maps points to a plot area: the lowest context to the left edge, the highest decode speed to the top. */
-export function chartGeometry(
-  points: SpeedPoint[],
-  width: number,
-  height: number,
-  padding = 24,
-): ChartGeometry {
-  const xs = points.map((p) => p.contextTokens);
-  const ys = points.map((p) => p.decodeTps);
-  const xMin = xs.length ? Math.min(...xs) : 0;
-  const xMax = xs.length ? Math.max(...xs) : 0;
-  const yMin = ys.length ? Math.min(...ys) : 0;
-  const yMax = ys.length ? Math.max(...ys) : 0;
-  const plotW = width - 2 * padding;
-  const plotH = height - 2 * padding;
-  const place = (value: number, min: number, max: number, size: number) =>
-    max > min ? ((value - min) / (max - min)) * size : size / 2;
-  return {
-    xMin,
-    xMax,
-    yMin,
-    yMax,
-    points: points.map((p) => ({
-      x: padding + place(p.contextTokens, xMin, xMax, plotW),
-      y: height - padding - place(p.decodeTps, yMin, yMax, plotH),
-    })),
-  };
+/** The words along the foot of the chart: the context size at up to four evenly chosen points. */
+export function chartLabels(points: SpeedPoint[]): string[] {
+  if (points.length === 0) return [];
+  const count = Math.min(4, points.length);
+  const last = points.length - 1;
+  return Array.from({ length: count }, (_, i) => {
+    const point = points[count === 1 ? 0 : Math.round((i * last) / (count - 1))];
+    return short(point?.contextTokens ?? 0);
+  });
 }

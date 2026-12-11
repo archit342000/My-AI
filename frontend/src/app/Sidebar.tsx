@@ -153,7 +153,7 @@ export function Sidebar() {
           icon="sliders"
           label="Settings"
           collapsed={collapsed}
-          onClick={() => openSettings('chat')}
+          onClick={() => openSettings('list')}
         />
         <FootItem
           id="system-settings-trigger"

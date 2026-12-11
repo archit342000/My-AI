@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const SCREENS = [
   { name: 'home', path: '/' },
+  { name: 'settings, list of parts', path: '/?settings=list' },
   { name: 'settings', path: '/?settings=chat' },
   { name: 'settings, models', path: '/?settings=models' },
   { name: 'settings, personas', path: '/?settings=personas' },
