@@ -303,3 +303,15 @@ def test_file_system_versions_rollback(temp_db):
     assert len(versions) == 1
     assert versions[0]["version_number"] == 1
     assert versions[0]["content"] == "v1 content"
+
+
+def test_a_workspace_file_keeps_the_chat_it_was_made_from(temp_db):
+    db = temp_db
+    db.ensure_chat_exists("src_chat", "u1")
+    ws = db.create_workspace("Source WS", "u1")
+    db.create_file_system_with_version(
+        file_system_id="fs_src", workspace_id=ws["id"], chat_id=None, title="n", filename="n.md",
+        content="x", source_chat_id="src_chat",
+    )
+    row = db.get_owner_file_systems(workspace_id=ws["id"])[0]
+    assert row["source_chat_id"] == "src_chat"

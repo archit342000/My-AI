@@ -1,11 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
-import {
-  EditorView,
-  keymap,
-  lineNumbers,
-  highlightActiveLine,
-  highlightActiveLineGutter,
-} from '@codemirror/view';
+import { EditorView, keymap, highlightActiveLine } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
 import {
   defaultKeymap,
@@ -58,14 +52,7 @@ const look = EditorView.theme(
     },
     '.cm-content': { padding: '14px 0', caretColor: 'var(--code-fg)' },
     '.cm-line': { padding: '0 var(--space-4)' },
-    '.cm-gutters': {
-      backgroundColor: 'transparent',
-      color: 'var(--code-line-no)',
-      borderRight: '1px solid color-mix(in srgb, var(--code-fg) 8%, transparent)',
-    },
-    '.cm-lineNumbers .cm-gutterElement': { minWidth: '34px', padding: '0 10px 0 12px' },
     '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--code-fg) 7%, transparent)' },
-    '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--code-fg)' },
     '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--code-fg)' },
     '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection':
       { backgroundColor: 'color-mix(in srgb, var(--led) 38%, transparent)' },
@@ -118,9 +105,7 @@ export function CodeEditor({ ref, value, language, onChange, onSave, onHistory }
     const state = EditorState.create({
       doc: value,
       extensions: [
-        lineNumbers(),
         highlightActiveLine(),
-        highlightActiveLineGutter(),
         history(),
         keymap.of([
           ...defaultKeymap,
