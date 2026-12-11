@@ -4,11 +4,11 @@ import {
   DeadEnd,
   IconButton,
   isPhoneWidth,
-  pushModal,
+  PHONE_QUERY,
+  useMediaQuery,
   Sphere,
   TickRule,
   ToastViewport,
-  trapFocus,
 } from '@archit342000/console-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { discardTemporaryChat, shouldDiscardTemporaryChat } from '../features/chat/temporary-chat';
@@ -26,10 +26,10 @@ import { HeaderStatus } from './HeaderStatus';
 import { OnOpenSphere } from './OnOpenSphere';
 import { PageActionsSlot, PageTitleSlot } from './page-header-context';
 import { Sidebar } from './Sidebar';
+import { ChatMenuProvider } from '../features/sidebar/ChatMenuProvider';
 import { DialogHost } from '../features/settings/DialogHost';
 import { useHomeBeneath } from '../hooks/useHomeBeneath';
 import { SettingsPage } from '../features/settings/SettingsPage';
-import { TemporaryNote } from '../features/composer/TemporaryNote';
 import { sectionFromSearch } from '../features/settings/settings-nav';
 import { Composer } from '../features/composer/Composer';
 
@@ -42,6 +42,7 @@ export function RootLayout() {
   // The place in the header where the open page puts its title.
   const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
+  const phone = useMediaQuery(PHONE_QUERY);
   const queryClient = useQueryClient();
   // Unsent files are deleted when the page closes, whichever route is open.
   useDraftCleanup();
@@ -72,29 +73,36 @@ export function RootLayout() {
     if (dialogOpen && isPhoneWidth()) useUiStore.getState().setSidebarCollapsed(true);
   }, [dialogOpen]);
   const sidebarCollapsed = useUiStore((s) => s.sidebarCollapsed);
+  const temporaryChatId = useUiStore((s) => s.temporaryChatId);
+  // On the greeting the status light stands above the words. In the header it shows only where the drawings
+  // have it: a chat and a temporary chat on the computer. A phone's top bar has none (the thought box and
+  // the message box say what is going on), nor do the workspace, logs, file and dead-end screens.
+  const onChat = path.startsWith('/chat/') || (path === '/' && temporaryChatId !== null);
+  const lightInHeader = onChat && !phone;
   const sessionExpired = useUserStore((s) => s.sessionExpired);
+  // The phone's drawer gives focus back to what opened it, but that is this menu button, which is
+  // hidden while the drawer is open. So once the drawer has closed, focus goes to the button,
+  // unless it already moved on to something the close opened (a dialog, a menu).
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const drawerWasOpen = useRef(false);
+  useEffect(() => {
+    const open = !sidebarCollapsed;
+    if (drawerWasOpen.current && !open && isPhoneWidth()) {
+      const active = document.activeElement;
+      if (!active || active === document.body) menuButton.current?.focus();
+    }
+    drawerWasOpen.current = open;
+  }, [sidebarCollapsed]);
+
   const reloadButton = (
     <Button variant="primary" onClick={() => window.location.reload()}>
       <Icon name="refresh-cw" size={16} />
       Reload
     </Button>
   );
-  // On phones the sidebar is a drawer: Escape closes it (through the modal stack, so it stays
-  // the top-most layer) and the scrim or the top bar button closes it.
-  useEffect(() => {
-    // Nothing to trap or close once the session has ended: the drawer is gone with the navigation.
-    if (sidebarCollapsed || sessionExpired || !isPhoneWidth()) return undefined;
-    const drawer = document.getElementById('sidebar');
-    const releaseTrap = drawer ? trapFocus(drawer) : undefined;
-    const releaseModal = pushModal(() => useUiStore.getState().setSidebarCollapsed(true));
-    return () => {
-      releaseModal();
-      releaseTrap?.();
-    };
-  }, [sidebarCollapsed, sessionExpired]);
 
   return (
-    <>
+    <ChatMenuProvider>
       <Sphere />
       {sessionExpired ? (
         // Nothing in the navigation can be used any more, so only the way on is shown.
@@ -105,19 +113,12 @@ export function RootLayout() {
         </div>
       ) : (
         <div id="app-root">
-          {sidebarCollapsed ? null : (
-            <button
-              type="button"
-              className="sidebar-scrim"
-              aria-label="Close the panel"
-              onClick={() => useUiStore.getState().setSidebarCollapsed(true)}
-            />
-          )}
           <Sidebar />
           <main>
             <header className="main-head">
               <OnOpenSphere className="main-head__row">
                 <IconButton
+                  ref={menuButton}
                   className="mobile-topbar"
                   icon="menu"
                   label={sidebarCollapsed ? 'Open the panel' : 'Close the panel'}
@@ -128,14 +129,13 @@ export function RootLayout() {
                 />
                 <div className="main-title" ref={setTitleSlot} />
                 <div className="main-head__right">
-                  <div className="main-head__actions" ref={setActionsSlot} />
-                  <HeaderStatus />
+                  {lightInHeader ? <HeaderStatus /> : null}
                   <FilesButton />
+                  <div className="main-head__actions" ref={setActionsSlot} />
                 </div>
               </OnOpenSphere>
             </header>
             <TickRule className="main-rule" />
-            <TemporaryNote />
             <PageTitleSlot.Provider value={titleSlot}>
               <PageActionsSlot.Provider value={actionsSlot}>
                 <Outlet />
@@ -150,6 +150,6 @@ export function RootLayout() {
       )}
       <DialogHost />
       <ToastViewport />
-    </>
+    </ChatMenuProvider>
   );
 }

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { chatsApi } from '../../../api/chats';
+import { ApiError } from '../../../api/client';
 import { settingsApi } from '../../../api/settings';
 import { useToastStore } from '@archit342000/console-react';
 import { resetSaveLight, useSaveLight } from '../../../lib/save-light';
@@ -153,15 +154,23 @@ describe('SystemSection code runner', () => {
 
   it('a save that fails says why and keeps what was typed', async () => {
     mockSystem();
-    vi.spyOn(settingsApi, 'saveCodeRunner').mockRejectedValue(new Error('runner offline'));
+    vi.spyOn(settingsApi, 'saveCodeRunner').mockRejectedValue(
+      new ApiError(500, null, 'runner offline'),
+    );
     renderWithProviders(<SystemSection />);
     const field = (await screen.findByLabelText('Timeout (seconds)')) as HTMLInputElement;
     fireEvent.change(field, { target: { value: '45' } });
     fireEvent.blur(field);
     await waitFor(() =>
-      expect(useToastStore.getState().toasts.some((t) => t.message === 'runner offline')).toBe(
-        true,
-      ),
+      expect(
+        useToastStore
+          .getState()
+          .toasts.some(
+            (t) =>
+              t.message ===
+              'The code runner settings could not be saved: runner offline. Try again.',
+          ),
+      ).toBe(true),
     );
     expect(field.value).toBe('45');
     expect(useSaveLight.getState().state).toBe('error');
@@ -200,6 +209,14 @@ describe('SystemSection delete all chats', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['chats'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['workspaces'] });
     expect(await screen.findByTestId('elsewhere')).toBeTruthy(); // navigated away from /chat/:id
+  });
+
+  it('the pop-up says what goes and that it cannot be undone', async () => {
+    renderWithProviders(<SystemSection />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete all' }));
+    expect(screen.getByRole('dialog', { name: 'Delete all chats?' })).toHaveTextContent(
+      'Every chat will be deleted, with its messages and files. This cannot be undone.',
+    );
   });
 
   it('cancelling the confirmation deletes nothing', async () => {

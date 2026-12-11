@@ -3,8 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { modelsApi, settingsKeys, SETTINGS_STALE_MS } from '../../../api/settings';
 import { Button, HoldScreen, Input, showToast, StatusLight } from '@archit342000/console-react';
 import { isLlamaCppModel, modelDetail, sortModels } from '../../../lib/model-options';
-import { SettingsSection, SubHead } from '../forms';
-import { SpeedTestPanel } from '../SpeedTestPanel';
+import { SettingsSection } from '../forms';
+import { SpeedTestEntry } from '../SpeedTestEntry';
 
 /** How often the list is read: slowly at rest, quickly while a model is being loaded. */
 const POLL_MS = 5000;
@@ -170,8 +170,7 @@ export function ModelsSection() {
         </p>
       ) : null}
 
-      <SubHead>Speed test</SubHead>
-      <SpeedTestPanel models={(models.data ?? []).filter(isLlamaCppModel)} />
+      <SpeedTestEntry models={(models.data ?? []).filter(isLlamaCppModel)} />
 
       <HoldScreen open={loadingId !== null} title="Switching models">
         Freeing up memory, then loading {loadingId}. This can take a minute.

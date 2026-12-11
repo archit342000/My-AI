@@ -26,10 +26,14 @@ test('the speed test shows its figures and a chart', async ({ page }) => {
   );
   await openSpeedTest(page);
   await expect(page.locator('.speed-panel__head')).toContainText('Done · Stub/Model');
-  const figures = page.locator('.facts');
-  await expect(figures).toContainText('4,200 of');
-  await expect(figures).toContainText('37.5 tokens a second');
-  await expect(page.locator('.speed-chart__dot')).toHaveCount(2);
+  // Three figures as tiles, and the decode speed against context size as the library's chart.
+  await expect(page.locator('.ui-tile', { hasText: 'First word after' })).toBeVisible();
+  const writing = page.locator('.ui-tile', { hasText: 'Writing speed' });
+  await expect(writing).toContainText('37.5');
+  await expect(writing).toContainText('tokens a second');
+  await expect(
+    page.getByRole('img', { name: /^Decode speed against context size: from/ }),
+  ).toBeVisible();
 });
 
 test('a running speed test can be stopped', async ({ page }) => {

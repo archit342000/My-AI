@@ -597,7 +597,8 @@
   .fb-row__main {
     min-height: 48px;
   }
-  .fb-state .dat {
+  /* The phone's file bar has no save light, as drawn: the file's name and its two icons are all it holds. */
+  .fb-state {
     display: none;
   }
   /* The drawing's tile has 38 px items, but rule book 7.1 wants 48 on a phone, and the rule wins. */

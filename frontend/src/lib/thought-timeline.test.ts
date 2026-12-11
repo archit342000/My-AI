@@ -6,7 +6,6 @@ import {
   toolCount,
   toolDetail,
   toolFailed,
-  toolSummary,
   type TimelineItem,
 } from './thought-timeline';
 
@@ -101,13 +100,24 @@ describe('statusOf', () => {
     expect(statusOf([event('Searching'), tool('t', null)], label)).toBe('Label t');
     expect(statusOf([tool('t', null), event('Searching')], label)).toBe('Searching');
   });
+  it('adds what a running tool was asked, as drawn ("Run code: npm test")', () => {
+    const asked: Step = {
+      kind: 'tool',
+      id: 'c',
+      name: 'run_code',
+      args: '{"code":"npm test"}',
+      result: null,
+      agent: null,
+    };
+    expect(statusOf([asked], label)).toBe('Label run_code: npm test');
+  });
   it('falls back to a running tool, then to nothing', () => {
     expect(statusOf([tool('a', 'x'), tool('b', null)], label)).toBe('Label b');
     expect(statusOf([tool('a', 'x'), reasoning('r')], label)).toBeNull();
   });
 });
 
-describe('toolCount and toolSummary', () => {
+describe('toolCount', () => {
   const call = (key: string): TimelineItem => ({
     kind: 'tool',
     key,
@@ -124,12 +134,6 @@ describe('toolCount and toolSummary', () => {
   it('counts calls, also inside sub-agent groups', () => {
     expect(toolCount(items)).toBe(3);
     expect(toolCount([])).toBe(0);
-  });
-
-  it('says it in words, singular and plural, and nothing when no tool was used', () => {
-    expect(toolSummary(items)).toBe('3 tools used');
-    expect(toolSummary([call('a')])).toBe('1 tool used');
-    expect(toolSummary([{ kind: 'reasoning', key: 'r', text: 'x' }])).toBe('');
   });
 });
 
@@ -156,5 +160,15 @@ describe('toolFailed', () => {
     expect(toolFailed('3 files, 0 errors')).toBe(false);
     expect(toolFailed('')).toBe(false);
     expect(toolFailed(null)).toBe(false);
+  });
+});
+
+describe('toolCount and a question to the person', () => {
+  it('counts request_clarification like any other tool, as the drawing does', () => {
+    const items: TimelineItem[] = [
+      { kind: 'tool', key: '0', name: 'read_file', args: '{}', result: 'ok' },
+      { kind: 'tool', key: '1', name: 'request_clarification', args: '{}', result: null },
+    ];
+    expect(toolCount(items)).toBe(2);
   });
 });

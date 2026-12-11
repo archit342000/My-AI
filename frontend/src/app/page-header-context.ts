@@ -7,5 +7,5 @@ import { createContext } from 'react';
  */
 export const PageTitleSlot = createContext<HTMLElement | null | undefined>(undefined);
 
-/** The place in the app header, before the status, where a page puts its own buttons. Same states as the title slot. */
+/** The place at the end of the app header where the current page puts its own buttons (a chat's menu). Same meaning as `PageTitleSlot`. */
 export const PageActionsSlot = createContext<HTMLElement | null | undefined>(undefined);

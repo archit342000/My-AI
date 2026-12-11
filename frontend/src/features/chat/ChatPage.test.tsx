@@ -193,6 +193,8 @@ describe('ChatPage', () => {
     await waitFor(() => expect(chatsApi.get).toHaveBeenCalled());
     expect(screen.queryByRole('alert')).toBeNull();
     expect(container.querySelector('.chat-loading')).not.toBeNull();
+    // The header's Files button waits for the chat.
+    expect(useUiStore.getState().chatLoading).toBe(true);
   });
 
   it('shows the error message for other failures', async () => {

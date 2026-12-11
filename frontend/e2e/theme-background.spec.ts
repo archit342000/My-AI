@@ -345,7 +345,7 @@ test('while a reply is being written the sphere keeps moving, and it rests once 
   // The reply never arrives: the turn stays open until Stop.
   await page.route('**/v1/chat/completions', () => new Promise<void>(() => undefined));
   await page.goto('/');
-  await page.locator('#chat-textarea').fill('Say hello');
+  await page.getByLabel('Message', { exact: true }).fill('Say hello');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'Thinking' })).toBeVisible();
   // The send's own ripple runs for about 8 s and the awake time is 2.5 s: after 14 s only the pulse
@@ -355,7 +355,7 @@ test('while a reply is being written the sphere keeps moving, and it rests once 
   await page.waitForTimeout(400);
   expect(await snapshot(page)).not.toBe(during);
   // Stop ends the turn: the pulse stops and the sphere comes to rest.
-  await page.getByRole('button', { name: 'Stop generating' }).click();
+  await page.getByRole('button', { name: 'Stop the reply' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Ready' })).toBeVisible();
   await expectResting(page, 30_000);
 });

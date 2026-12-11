@@ -22,6 +22,7 @@ afterEach(() => {
   setWidth(1024);
   localStorage.removeItem('my_ai_artifact_width');
   document.getElementById('app-root')?.remove();
+  document.getElementById('sidebar')?.remove();
 });
 
 describe('ArtifactDrawer', () => {
@@ -62,6 +63,24 @@ describe('ArtifactDrawer', () => {
     setWidth(1280);
     renderWithProviders(<ArtifactDrawer scope={{ chatId: 'c1' }} />);
     expect(1280 - Number.parseInt(panelWidth(), 10)).toBeGreaterThanOrEqual(360);
+  });
+
+  it('leaves room for a navigation panel that is in the page, and none when it is not', () => {
+    vi.spyOn(artifactsApi, 'list').mockResolvedValue([]);
+    localStorage.setItem('my_ai_artifact_width', '960');
+    setWidth(1280);
+    const nav = document.createElement('aside');
+    nav.id = 'sidebar';
+    // Whatever its position, the panel in the page takes its room (the old phone panel was fixed).
+    nav.style.position = 'fixed';
+    nav.getBoundingClientRect = () => ({ width: 252 }) as DOMRect;
+    document.body.appendChild(nav);
+    const withPanel = renderWithProviders(<ArtifactDrawer scope={{ chatId: 'c1' }} />);
+    const beside = Number.parseInt(panelWidth(), 10);
+    withPanel.unmount();
+    nav.remove(); // a phone has no panel in the page: the navigation is a drawer on top
+    renderWithProviders(<ArtifactDrawer scope={{ chatId: 'c1' }} />);
+    expect(beside).toBe(Number.parseInt(panelWidth(), 10) - 252);
   });
 
   it('never goes below its smallest width, even in a narrow window', () => {

@@ -20,6 +20,7 @@ export const UI_ICON_PATHS = {
   success: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   minus: '<path d="M6 12h12"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',
   expand: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4"/>',
   panel: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>',

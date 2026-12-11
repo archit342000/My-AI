@@ -13,23 +13,27 @@ afterEach(() => {
 });
 
 describe('ClarificationPrompt', () => {
-  it('shows the question, each option and a custom choice', () => {
+  it('shows the question, each option and a custom response box, the first option picked', () => {
     render(<ClarificationPrompt chatId="c1" request={request} />);
     expect(screen.getByText('Which colour?')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Red' })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Blue' })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Custom response…' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Red' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('radio', { name: 'Blue' }).getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByLabelText('Custom response')).toBeTruthy();
+    expect(screen.getByText('The assistant has a question')).toBeTruthy();
   });
 
-  it('Confirm is disabled until an option is chosen or text is typed', () => {
+  it('Confirm is on with the first option picked, and off while a custom response is empty', () => {
     render(<ClarificationPrompt chatId="c1" request={request} />);
     const confirm = screen.getByRole('button', { name: 'Confirm response' });
+    expect(confirm).toBeEnabled();
+    fireEvent.focus(screen.getByLabelText('Custom response'));
     expect(confirm).toBeDisabled();
-    fireEvent.click(screen.getByRole('radio', { name: 'Custom response…' }));
+    fireEvent.change(screen.getByLabelText('Custom response'), { target: { value: '  ' } });
     expect(confirm).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: '  ' } });
-    expect(confirm).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'Green' } });
+    fireEvent.change(screen.getByLabelText('Custom response'), { target: { value: 'Green' } });
+    expect(confirm).toBeEnabled();
+    // Picking an option again gives the answer back to the options.
+    fireEvent.click(screen.getByRole('radio', { name: 'Blue' }));
     expect(confirm).toBeEnabled();
   });
 
@@ -45,10 +49,18 @@ describe('ClarificationPrompt', () => {
   it('a typed answer is posted trimmed', async () => {
     const respond = vi.spyOn(clarificationApi, 'respond').mockResolvedValue(new Response('{}'));
     render(<ClarificationPrompt chatId="c1" request={request} />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Custom response…' }));
-    fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: ' Green ' } });
+    fireEvent.change(screen.getByLabelText('Custom response'), { target: { value: ' Green ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm response' }));
     await waitFor(() => expect(respond).toHaveBeenCalledWith('c1', 'call_1', 'Green'));
+  });
+
+  it('with no options there is only the custom response box, and Confirm waits for words', () => {
+    render(<ClarificationPrompt chatId="c1" request={{ ...request, options: [] }} />);
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    const confirm = screen.getByRole('button', { name: 'Confirm response' });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Custom response'), { target: { value: 'Blue' } });
+    expect(confirm).toBeEnabled();
   });
 
   it('options with the same text do not collide', async () => {
@@ -88,6 +100,16 @@ describe('ClarificationPrompt', () => {
     expect(stop).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Stop reply' }));
     await waitFor(() => expect(stop).toHaveBeenCalledTimes(1));
+  });
+
+  it('Keep waiting closes the question without stopping', async () => {
+    const stop = vi.spyOn(sendTurnModule, 'stopTurn').mockResolvedValue(undefined);
+    stop.mockClear();
+    render(<ClarificationPrompt chatId="c1" request={request} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep waiting' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop reply' })).toBeNull());
+    expect(stop).not.toHaveBeenCalled();
   });
 
   it('arrow keys move between the options', () => {

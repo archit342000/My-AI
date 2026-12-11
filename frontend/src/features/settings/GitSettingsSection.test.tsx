@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { useQuery } from '@tanstack/react-query';
+import { ApiError } from '../../api/client';
 import { settingsApi, settingsKeys } from '../../api/settings';
 import { useToastStore } from '@archit342000/console-react';
 import { renderWithProviders } from '../../test/render';
@@ -46,7 +47,7 @@ describe('GitSettings', () => {
   it('the admin sees the section with the token status and the allowed commands', async () => {
     vi.spyOn(settingsApi, 'getSystem').mockResolvedValue(gitSystem);
     renderWithProviders(<Host />);
-    expect(await screen.findByText(/^None set\./)).toBeTruthy();
+    expect(await screen.findByText('Kept on the server. Shown once, then hidden.')).toBeTruthy();
     expect(
       (screen.getByRole('checkbox', { name: 'status' }) as HTMLElement).getAttribute(
         'aria-checked',
@@ -58,6 +59,7 @@ describe('GitSettings', () => {
   });
 
   it('saving a token posts it once, empties the field and reports it saved', async () => {
+    useToastStore.setState({ toasts: [] });
     vi.spyOn(settingsApi, 'getSystem').mockResolvedValue(gitSystem);
     const save = vi.spyOn(settingsApi, 'saveGitToken').mockResolvedValue(new Response(null));
     renderWithProviders(<Host />);
@@ -67,7 +69,9 @@ describe('GitSettings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save token' }));
     await waitFor(() => expect(save).toHaveBeenCalledWith('ghp_abc'));
     await waitFor(() => expect(field.value).toBe(''));
-    expect(screen.getByText('Token saved')).toBeTruthy();
+    // The saved token is shown as a brief message, never as a line in the page.
+    expect(useToastStore.getState().toasts.some((t) => t.message === 'Token saved')).toBe(true);
+    expect(screen.queryByText('Token saved')).toBeNull();
     expect(save).toHaveBeenCalledTimes(1);
   });
 
@@ -87,13 +91,21 @@ describe('GitSettings', () => {
 
   it('a failed save puts the checkbox back and says so', async () => {
     vi.spyOn(settingsApi, 'getSystem').mockResolvedValue(gitSystem);
-    vi.spyOn(settingsApi, 'saveGitAllowedCommands').mockRejectedValue(new Error('nope'));
+    vi.spyOn(settingsApi, 'saveGitAllowedCommands').mockRejectedValue(
+      new ApiError(500, null, 'nope'),
+    );
     renderWithProviders(<Host />);
     const box = await screen.findByRole('checkbox', { name: 'commit' });
     fireEvent.click(box);
     expect(box.getAttribute('aria-checked')).toBe('true'); // shown at once
     await waitFor(() => expect(box.getAttribute('aria-checked')).toBe('false'));
-    expect(useToastStore.getState().toasts.some((t) => t.message === 'nope')).toBe(true);
+    expect(
+      useToastStore
+        .getState()
+        .toasts.some(
+          (t) => t.message === 'The allowed commands could not be saved: nope. Try again.',
+        ),
+    ).toBe(true);
   });
 
   it('the command boxes are locked while a save is in flight', async () => {
@@ -119,12 +131,14 @@ describe('GitSettings', () => {
 
   it('a failed token save says why and keeps what was typed', async () => {
     vi.spyOn(settingsApi, 'getSystem').mockResolvedValue(gitSystem);
-    vi.spyOn(settingsApi, 'saveGitToken').mockRejectedValue(new Error('bad token'));
+    vi.spyOn(settingsApi, 'saveGitToken').mockRejectedValue(new ApiError(400, null, 'bad token'));
     renderWithProviders(<Host />);
     const field = (await screen.findByLabelText('GitHub token')) as HTMLInputElement;
     fireEvent.change(field, { target: { value: 'ghp_abc' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save token' }));
-    expect(await screen.findByText('bad token')).toBeTruthy();
+    expect(
+      await screen.findByText('The token could not be saved: bad token. Try again.'),
+    ).toBeTruthy();
     expect(field.value).toBe('ghp_abc');
   });
 
