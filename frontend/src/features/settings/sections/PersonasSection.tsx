@@ -155,11 +155,6 @@ function PersonaForm({
         label="Name"
         required
         error={touched.name ? (errors.name ?? null) : null}
-        hint={
-          touched.name && errors.name
-            ? undefined
-            : 'Shown in this list and where you pick a persona.'
-        }
       >
         {(c) => (
           <input
@@ -175,7 +170,6 @@ function PersonaForm({
       </Field>
       <Field
         label="Instructions"
-        required
         error={touched.content ? (errors.content ?? null) : null}
         hint="Sets the assistant’s standing instructions."
       >

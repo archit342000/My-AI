@@ -69,13 +69,13 @@ describe('settings rows', () => {
 });
 
 describe('SubHead', () => {
-  it('is a label and its tick rule by default', () => {
+  it('is a label with no rule after it (as drawn)', () => {
     const { container } = render(<SubHead>Sampling</SubHead>);
     expect(screen.getByRole('heading', { level: 3, name: 'Sampling' })).toBeTruthy();
-    expect(container.querySelector('.ticks')).not.toBeNull();
+    expect(container.querySelector('.ticks')).toBeNull();
   });
 
-  it('with a figure or note at the right it has no rule, and rule={false} drops the rule', () => {
+  it('can carry a figure or note at the right, still with no rule', () => {
     const { container } = render(
       <>
         <SubHead end="2 of 4 on">Models</SubHead>
