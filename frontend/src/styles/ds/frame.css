@@ -581,3 +581,11 @@ a.fork-origin {
 a.fork-origin:hover {
   color: var(--fg);
 }
+
+/* The broke screen as drawn: its buttons sit 100 px under the title, and the Show details link below them is not counted in the centring. */
+.dead-end--quiet .dead-end__actions {
+  margin-top: 15px;
+}
+.dead-end--quiet {
+  padding-top: calc(var(--space-6) + 132px);
+}

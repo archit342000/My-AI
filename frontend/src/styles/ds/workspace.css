@@ -78,6 +78,15 @@
 .ws-head__new {
   flex: none;
 }
+/* Rows are boxed with no hairlines between them, as drawn. */
+.ws-block .ui-rows--boxed > * + * {
+  border-top: 0;
+}
+@media (max-width: 599px) {
+  .ws-head__name {
+    font-size: 22px;
+  }
+}
 
 /* ── A titled block: a typewriter label, then what it holds ── */
 

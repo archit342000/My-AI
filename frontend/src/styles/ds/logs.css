@@ -99,7 +99,7 @@
   overflow-wrap: anywhere;
 }
 .logs-table .ui-table :is(th, td) {
-  padding-block: var(--space-2);
+  padding-block: 5.5px;
 }
 .logs-end {
   display: flex;
@@ -216,6 +216,7 @@ td.logs-body > * + * {
   }
   /* An entry with nothing to flag has the grey light in a pale blue ring, as drawn; a warning and an error keep theirs. */
   .logs-rows .led.off {
+    background: color-mix(in srgb, var(--accent) 22%, var(--bg));
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
   .logs-table {

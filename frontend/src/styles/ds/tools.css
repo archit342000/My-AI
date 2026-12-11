@@ -370,8 +370,19 @@
   .versions .ui-rows--ruled > * + * {
     border-top: 0;
   }
+  /* As drawn: the rows inset 16 px each side, so the chosen one is a band with room round it, and a hairline closes the Now row. */
+  .versions .ui-rows--ruled {
+    padding-inline: var(--space-4);
+  }
+  .versions .ui-rows--ruled > :first-child {
+    border-bottom: 1px solid var(--edge);
+  }
   .versions .ui-rows--ruled .ui-row {
-    padding: 10px 30px;
+    padding: 10px 14px;
     border-radius: 0;
+  }
+  /* The Back chevron sits 8 px further in than drawn: pull it out to the drawn x. */
+  .ui-modal--window .modal-content:has(.versions) .ui-modal__header-row > :first-child {
+    margin-inline-start: -8px;
   }
 }
