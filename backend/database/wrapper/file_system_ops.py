@@ -190,8 +190,9 @@ class FileSystemOpsMixin(BaseMixin):
     def create_file_system_with_version(self, file_system_id: str, chat_id: str = None, workspace_id: str = None, title: str = None,
                                    filename: str = None, content: str = None, author: str = 'system',
                                    comment: str = 'Initial version', folder: str = None,
-                                   file_system_type: str = 'custom', tags=None, language: str = 'markdown'):
-        """Create file_system metadata and initial version atomically."""
+                                   file_system_type: str = 'custom', tags=None, language: str = 'markdown',
+                                   source_chat_id: str = None):
+        """Create file_system metadata and initial version atomically. `source_chat_id` names the chat a workspace file was made from."""
         owner_id = chat_id or workspace_id
         self._log_db_wrapper_op("CREATE_FILE_SYSTEM_WITH_VERSION_START", owner_id, f"file_system_id={file_system_id}")
         write_start = time.time()
@@ -216,9 +217,9 @@ class FileSystemOpsMixin(BaseMixin):
                             """, (title, filename, folder, tags, file_system_type, 1, language, '[1]', 0, time.time(), file_system_id, workspace_id))
                         else:
                             c.execute("""
-                                INSERT INTO file_systems (id, chat_id, workspace_id, title, filename, timestamp, folder, tags, file_system_type, current_version, language, navigation_history, navigation_index)
-                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                            """, (file_system_id, chat_id, workspace_id, title, filename, time.time(), folder, tags, file_system_type, 1, language, '[1]', 0))
+                                INSERT INTO file_systems (id, chat_id, workspace_id, title, filename, timestamp, folder, tags, file_system_type, current_version, language, navigation_history, navigation_index, source_chat_id)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """, (file_system_id, chat_id, workspace_id, title, filename, time.time(), folder, tags, file_system_type, 1, language, '[1]', 0, source_chat_id))
                     else:
                         c.execute("SELECT 1 FROM file_systems WHERE id = ? AND chat_id = ?", (file_system_id, chat_id))
                         exists = c.fetchone() is not None

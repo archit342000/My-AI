@@ -123,7 +123,8 @@ class ChatOpsMixin(BaseMixin):
             user_id: Owner whose chats are listed.
 
         Returns:
-            Chat rows (same shape as `get_all_chats`, newest first), each with `workspace_name`.
+            Chat rows (same shape as `get_all_chats`, newest first), each with `workspace_name` and `message_count`
+            (the user and assistant messages that are not deleted).
         """
         _require_user_id(user_id)
 
@@ -133,7 +134,9 @@ class ChatOpsMixin(BaseMixin):
                 conn.row_factory = sqlite3.Row
                 c = conn.cursor()
                 c.execute('''
-                    SELECT c.*, w.name as workspace_name
+                    SELECT c.*, w.name as workspace_name,
+                           (SELECT COUNT(*) FROM messages m WHERE m.chat_id = c.id AND m.deleted_at IS NULL
+                              AND m.role IN ('user', 'assistant')) AS message_count
                     FROM chats c
                     LEFT JOIN workspaces w ON c.workspace_id = w.id
                     WHERE (EXISTS (SELECT 1 FROM messages m WHERE m.chat_id = c.id AND m.deleted_at IS NULL)

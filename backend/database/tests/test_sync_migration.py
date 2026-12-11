@@ -15,7 +15,7 @@ import importlib
 init_module = importlib.import_module("backend.database.init_db")
 from backend.database.db_layer import make_connection
 from backend.database.init_db import (
-    PROVIDER_ROLLBACK_STATEMENTS, THINKING_ROLLBACK_STATEMENTS, SYNC_COLUMNS, SYNC_NEW_TABLES, SYNC_ROLLBACK_STATEMENTS, SYNC_UUID_TABLES, init_db,
+    PROVIDER_ROLLBACK_STATEMENTS, SOURCE_CHAT_ROLLBACK_STATEMENTS, THINKING_ROLLBACK_STATEMENTS, SYNC_COLUMNS, SYNC_NEW_TABLES, SYNC_ROLLBACK_STATEMENTS, SYNC_UUID_TABLES, init_db,
 )
 from backend.database.tests.legacy_fixture import ADMIN_EMAIL, build_legacy_db
 from backend.database.uuid7 import is_uuid7
@@ -326,7 +326,7 @@ def test_rollback_statements_restore_the_previous_schema_and_data(db_path):
     conn = make_connection()
     conn.commit()
     before = _table_checksums(conn, tables=list(old_cols), columns_of=old_cols)
-    for statement in (*THINKING_ROLLBACK_STATEMENTS, *PROVIDER_ROLLBACK_STATEMENTS, *SYNC_ROLLBACK_STATEMENTS):  # later steps are undone first
+    for statement in (*THINKING_ROLLBACK_STATEMENTS, *PROVIDER_ROLLBACK_STATEMENTS, *SOURCE_CHAT_ROLLBACK_STATEMENTS, *SYNC_ROLLBACK_STATEMENTS):  # later steps are undone first
         conn.execute(statement)
     conn.commit()
     assert _schema(conn) == legacy_schema

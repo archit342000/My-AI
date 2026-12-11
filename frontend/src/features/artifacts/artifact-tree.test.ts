@@ -4,12 +4,11 @@ import {
   artifactPath,
   buildTree,
   folderInRoot,
-  countFiles,
+  fileIconName,
   folderPaths,
   isRunnable,
   languageForName,
   parentFolder,
-  type TreeFolder,
   type TreeNode,
 } from './artifact-tree';
 
@@ -94,7 +93,12 @@ describe('buildTree root option', () => {
 
   it('with the workspace root, its files and folders sit at the top and keep their full server paths', () => {
     const tree = buildTree(
-      [dir('workspace'), dir('workspace/notes'), file('workspace/notes/a.md'), file('workspace/b.txt')],
+      [
+        dir('workspace'),
+        dir('workspace/notes'),
+        file('workspace/notes/a.md'),
+        file('workspace/b.txt'),
+      ],
       { root: 'workspace/' },
     );
     expect(shape(tree)).toEqual([{ 'notes/': ['a.md'] }, 'b.txt']);
@@ -120,17 +124,7 @@ describe('buildTree root option', () => {
   });
 });
 
-describe('counts, runnable files and languages', () => {
-  it('a folder counts its files, including those in folders inside it', () => {
-    const tree = buildTree([
-      dir('src'),
-      file('1', 'a.py', { folder: 'src' }),
-      file('2', 'b.py', { folder: 'src/lib' }),
-      dir('src/empty'),
-    ]);
-    expect(countFiles(tree[0] as TreeFolder)).toBe(2);
-  });
-
+describe('runnable files and languages', () => {
   it('knows which files the runner accepts', () => {
     expect(isRunnable('src/app.py')).toBe(true);
     expect(isRunnable('Query.SQL')).toBe(true);
@@ -143,5 +137,14 @@ describe('counts, runnable files and languages', () => {
     expect(languageForName('page.HTML')).toBe('html');
     expect(languageForName('Untitled')).toBe('markdown');
     expect(languageForName('data.csv')).toBe('csv');
+  });
+});
+
+describe('fileIconName', () => {
+  it('gives a picture, a page for writing, or the code brackets', () => {
+    expect(fileIconName('failure.png')).toBe('picture');
+    expect(fileIconName('plan.md')).toBe('file');
+    expect(fileIconName('README')).toBe('file');
+    expect(fileIconName('login.spec.ts')).toBe('code');
   });
 });

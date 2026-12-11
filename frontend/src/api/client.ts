@@ -50,7 +50,7 @@ export async function apiRequest(path: string, options: RequestOptions = {}): Pr
       (parsed && typeof parsed === 'object' && 'error' in parsed && typeof parsed.error === 'string'
         ? parsed.error
         : null) ?? `${response.status} ${response.statusText || 'request failed'}`;
-    // 401: the Access session ended (RootLayout shows a reload banner). 403: the server refused the action
+    // 401: the Access session ended (RootLayout shows the session-expired dead end). 403: the server refused the action
     // for this user; tell them once per response and still throw so callers keep their own flow.
     if (response.status === 401) useUserStore.getState().setSessionExpired(true);
     else if (response.status === 403) showToast("You don't have access to that.", 'error');

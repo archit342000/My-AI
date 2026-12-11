@@ -130,6 +130,19 @@ async def test_create_fs_file_assigns_uuid4_id(mock_db, mock_channel, mock_utils
     assert mock_db.create_file_system_with_version.call_args.kwargs["file_system_id"] == res["file_system_id"]
 
 @pytest.mark.anyio
+async def test_a_workspace_file_made_from_a_chat_remembers_the_chat_and_a_chat_file_does_not(mock_db, mock_channel, mock_utils, mock_aiofiles):
+    mock_db.get_file_system_meta_by_path.return_value = None
+    mock_utils["resolve_owner_and_physical_path"].return_value = (None, "ws1", "/tmp/ws1/note.md")
+    mock_conn = MagicMock()
+    mock_conn.cursor.return_value.fetchone.return_value = ("ws1",)
+    with patch('backend.database.db_layer.make_connection', return_value=mock_conn):
+        await manager.create_fs_file("chat_123", "workspace/note.md", "x")
+    assert mock_db.create_file_system_with_version.call_args.kwargs["source_chat_id"] == "chat_123"
+    mock_utils["resolve_owner_and_physical_path"].return_value = ("chat_123", None, "/tmp/chat_123/note.md")
+    await manager.create_fs_file("chat_123", "note.md", "x")
+    assert mock_db.create_file_system_with_version.call_args.kwargs["source_chat_id"] is None
+
+@pytest.mark.anyio
 async def test_create_fs_file_language_inference(mock_db, mock_channel, mock_utils, mock_aiofiles):
     mock_db.get_file_system_meta_by_path.return_value = None
     

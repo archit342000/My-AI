@@ -13,7 +13,8 @@
   flex-direction: column;
   width: var(--artifact-width, 400px);
   min-height: 0;
-  padding: var(--space-3) 14px 14px;
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--edge);
   border-radius: var(--r-panel);
   background: var(--glass-open);
@@ -67,18 +68,9 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 10px;
   min-width: 0;
   min-height: 0;
 }
-.artifact-panel__header {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  min-height: var(--touch);
-}
-.artifact-panel__title,
 .files-full__title {
   margin: 0;
   padding-left: var(--space-1);
@@ -121,19 +113,7 @@
   border-bottom: 1px solid var(--edge);
 }
 .files-full__body {
-  padding: 14px var(--pad) var(--pad);
-}
-
-/* The file browser inside a page (a workspace): a box of its own with a fixed height. */
-.artifact-inline {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  height: 580px;
-  padding: 14px;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-panel);
-  background: color-mix(in srgb, var(--glass-strong) 55%, transparent);
+  padding: 0;
 }
 
 /* ── The file browser: the list, then the editor; side by side where there is room ── */
@@ -149,7 +129,6 @@
 .fb-edit {
   flex: 1;
   flex-direction: column;
-  gap: 10px;
   min-width: 0;
   min-height: 0;
 }
@@ -171,12 +150,14 @@
     display: flex;
     flex: none;
     width: 268px;
-    margin-right: var(--space-4);
+    border-right: 1px solid var(--edge);
   }
   .fb > .fb-edit {
     display: flex;
   }
-  .fb-back {
+  .fb-back,
+  .fb-fileclose,
+  .fb-foot {
     display: none;
   }
 }
@@ -187,10 +168,32 @@
   }
 }
 
+/* The list's head: Files, then + and the way out, with the dotted rule under it. */
+.fb-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch);
+  padding: 0 var(--space-3) 0 var(--space-4);
+}
+.fb-head__title {
+  flex: 1;
+  margin: 0;
+  font-family: var(--display);
+  font-size: var(--text-heading);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.fb-list > .ticks,
+.fb-edit > .ticks {
+  flex: none;
+  margin: 0 var(--space-4);
+}
 .fb-tools {
   display: flex;
   flex: none;
-  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-1);
 }
 .fb-search {
   position: relative;
@@ -220,13 +223,6 @@
   right: 4px;
   translate: 0 -50%;
 }
-.fb-new {
-  flex: none;
-  border: 1px solid var(--edge);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-
 .fb-files {
   display: flex;
   flex: 1;
@@ -234,7 +230,7 @@
   gap: 2px;
   min-height: 0;
   margin: 0;
-  padding: 0;
+  padding: var(--space-2);
   overflow-y: auto;
   list-style: none;
   scrollbar-width: thin;
@@ -285,8 +281,11 @@
   background: var(--well);
 }
 .artifact-item[aria-current='true'] {
-  background: var(--glass-strong);
-  font-weight: 500;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.artifact-item[aria-current='true'] > svg {
+  color: inherit;
 }
 .artifact-tree__folder {
   font-weight: 500;
@@ -294,8 +293,8 @@
 .fb-row__chevron {
   transition: transform var(--t-base) var(--ease-spring);
 }
-.artifact-tree__folder[aria-expanded='true'] .fb-row__chevron {
-  transform: rotate(90deg);
+.artifact-tree__folder[aria-expanded='false'] .fb-row__chevron {
+  transform: rotate(-90deg);
 }
 .fb-row__name {
   flex: 1;
@@ -304,23 +303,37 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.fb-row__count {
+.fb-row__wait {
   flex: none;
-  color: var(--muted);
 }
+/* Said to a screen reader, drawn to nobody: the light carries it for the eye. */
+.fb-row__wait-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* A row's menu is also on a right-click or long press; a touch screen shows it for the open file only. */
 .fb-row__more {
-  flex: none;
+  position: absolute;
+  top: 50%;
+  right: var(--space-1);
   opacity: 0;
+  translate: 0 -50%;
 }
 .fb-row:hover > .fb-row__more,
 .fb-row:focus-within > .fb-row__more,
+.fb-row:has(> [aria-current='true']) > .fb-row__more,
 .fb-row__more[aria-expanded='true'] {
   opacity: 1;
 }
-@media (hover: none) {
-  .fb-row__more {
-    opacity: 1;
-  }
+.fb-foot {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-small);
 }
 .fb-snip {
   display: -webkit-box;
@@ -353,25 +366,25 @@
 .fb-bar {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
   align-items: center;
   gap: 4px var(--space-2);
   min-height: var(--touch);
+  padding: 0 var(--space-3) 0 var(--space-4);
+}
+.fb-filehead {
+  padding-left: var(--space-2);
 }
 .fb-name {
   flex: 1;
   min-width: 0;
+  margin: 0;
   overflow: hidden;
-  font-family: var(--mono);
-  font-size: 13px;
+  font-family: var(--display);
+  font-size: var(--text-heading);
+  font-weight: 600;
+  letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.fb-bar .ui-chip {
-  flex: none;
-  min-height: 24px;
-  padding: 0 var(--space-2);
-  font-size: 12px;
 }
 .fb-state {
   flex: none;
@@ -379,16 +392,39 @@
 .fb-acts {
   gap: 2px;
   min-height: 40px;
+  padding: var(--space-1) var(--space-3);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.fb-acts::-webkit-scrollbar {
+  display: none;
+}
+.fb-acts > * {
+  flex: none;
+}
+/* A button that does not apply stays in the row as drawn: a muted glyph, not a filled tile. */
+.fb-acts .ui-icon-button:disabled {
+  background: transparent;
 }
 .fb-acts__gap {
   flex: 1;
 }
 .fb-edit > .ui-notice {
   flex: none;
-  margin: 0;
+  margin: var(--space-2) var(--space-4);
 }
+/* The go-ahead bar sits at the foot of the file: the light and its sentence, then the two buttons. */
 .fb-plan {
-  flex-wrap: wrap;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--edge);
+}
+.fb-plan__buttons {
+  display: flex;
+  gap: var(--space-2);
 }
 .fb-suggest {
   display: flex;
@@ -425,13 +461,7 @@
   flex: 1;
   min-height: 120px;
   overflow: hidden;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-ctl);
   background: var(--code-bg);
-  transition: border-color var(--t-base) var(--ease-spring);
-}
-.fb-code:focus-within {
-  border-color: var(--accent);
 }
 .fb-code > .fb-status {
   color: var(--code-comment);
@@ -445,15 +475,16 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: var(--space-4) 18px;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-ctl);
-  background: color-mix(in srgb, var(--glass-strong) 70%, transparent);
+  padding: var(--space-4);
   scrollbar-width: thin;
   scrollbar-color: var(--edge-strong) transparent;
 }
 .fb-prev .task-list-item-checkbox {
   cursor: pointer;
+}
+/* A code file's preview is its text in a code block, with no more room around it. */
+.fb-prev--code {
+  padding: var(--space-3) var(--space-4);
 }
 /* A web page is shown the way it is written: on white, whatever the theme. */
 .fb-prev--page {
@@ -475,9 +506,19 @@
   flex-direction: column;
   max-height: 42%;
   overflow: hidden;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-ctl);
-  background: var(--glass-strong);
+  border-top: 1px solid var(--edge);
+}
+.fb-out__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.fb-out__time {
+  color: var(--muted);
+}
+.fb-out__label {
+  margin: 0;
+  padding: 0 var(--space-4) 2px;
 }
 .fb-out__head {
   display: flex;
@@ -486,12 +527,12 @@
   justify-content: space-between;
   gap: 10px;
   min-height: 40px;
-  padding: 0 4px 0 14px;
+  padding: var(--space-1) var(--space-2) 0 var(--space-4);
 }
 .fb-out__text {
   margin: 0;
   overflow: auto;
-  padding: 2px 14px var(--space-3);
+  padding: 2px var(--space-4) var(--space-4);
   font-family: var(--mono);
   font-size: 12.5px;
   line-height: 1.6;
@@ -541,7 +582,7 @@
     inset: 0;
     z-index: calc(var(--z-float) + 8);
     width: auto;
-    padding: 10px 14px max(14px, env(safe-area-inset-bottom));
+    padding: 10px 0 env(safe-area-inset-bottom);
     border: 0;
     border-radius: 0;
     /* A screen of its own: nothing of the chat shows through. */
@@ -560,9 +601,7 @@
   .fb-state {
     display: none;
   }
-  .fb-acts .ui-segmented {
-    flex: 1 0 100%;
-  }
+  /* The drawing's tile has 38 px items, but rule book 7.1 wants 48 on a phone, and the rule wins. */
   .fb-acts .ui-segmented__item {
     flex: 1;
     min-height: var(--touch);
@@ -576,10 +615,26 @@
   .fb-prev .task-list-item-checkbox {
     margin-top: 0;
   }
-  .fb-acts .ui-icon-button,
   .fb-back {
     width: var(--touch);
     height: var(--touch);
+  }
+  /* The whole row fits the screen, More included: the pick takes what is left, the buttons are 40 px. */
+  .fb-acts {
+    gap: 0;
+    padding-inline: var(--space-2);
+    overflow-x: visible;
+  }
+  .fb-acts > .ui-segmented {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .fb-acts .ui-segmented__item {
+    padding-inline: 10px;
+  }
+  .fb-acts .ui-icon-button {
+    width: 40px;
+    height: 40px;
   }
   .file-place {
     padding-bottom: max(var(--space-5), env(safe-area-inset-bottom));

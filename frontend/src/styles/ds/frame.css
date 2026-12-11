@@ -16,6 +16,12 @@
   padding-right: max(var(--space-4), env(safe-area-inset-right, 0px));
 }
 
+/* The session has ended: no panels, only the dead end, in the middle of the open sphere. */
+#app-root.session-ended {
+  align-items: center;
+  justify-content: center;
+}
+
 /* ── Navigation panel ── */
 
 #sidebar {
@@ -352,6 +358,10 @@ main {
   gap: 6px;
   margin-left: auto;
 }
+.main-head__actions {
+  display: flex;
+  align-items: center;
+}
 .main-status {
   display: flex;
   align-items: center;
@@ -455,23 +465,6 @@ input.chat-title-input {
   outline: 0;
 }
 
-/* Your session has expired: a strip across the top, above everything. */
-.session-banner {
-  position: fixed;
-  top: var(--space-3);
-  left: 50%;
-  z-index: var(--z-top);
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
-  border-radius: var(--r-ctl);
-  background: var(--pop);
-  box-shadow: var(--shadow-lift);
-  translate: -50% 0;
-}
-
 /*
  * ── Phone: the navigation is the library's Drawer (see Sidebar.tsx); the page takes the whole
  * width ──
@@ -563,4 +556,13 @@ a.fork-origin:hover {
   flex-direction: column;
   gap: var(--space-4);
   min-height: 0;
+}
+
+/* The broke screen as drawn: its buttons sit 100 px under the title, and the Show details link below them is not counted in the centring.
+   Only the broke screen carries Show details, so the rule finds it by that; gone, expired and the other quiet dead ends keep the library's centring. */
+.dead-end--quiet:has(.dead-end__details) .dead-end__actions {
+  margin-top: 15px;
+}
+.dead-end--quiet:has(.dead-end__details) {
+  padding-top: calc(var(--space-6) + 132px);
 }
