@@ -24,6 +24,23 @@ describe('ProviderForm', () => {
     resetProviderWrites();
   });
 
+  it('focuses the Name box of a new provider with a mouse, and leaves a touch device alone', () => {
+    const real = window.matchMedia;
+    const fine = (matches: boolean) =>
+      (window.matchMedia = ((q: string) => ({ ...real(q), matches })) as typeof real);
+    try {
+      fine(true);
+      const first = renderWithProviders(<ProviderForm initial={null} onDone={vi.fn()} />);
+      expect(screen.getByLabelText(/^Name/)).toHaveFocus();
+      first.unmount();
+      fine(false);
+      renderWithProviders(<ProviderForm initial={null} onDone={vi.fn()} />);
+      expect(screen.getByLabelText(/^Name/)).not.toHaveFocus();
+    } finally {
+      window.matchMedia = real;
+    }
+  });
+
   it('creates once with name, kind, address and enabled and no key, then sets the key', async () => {
     const create = vi.spyOn(providersApi, 'create').mockResolvedValue(makeProvider({ id: 'new' }));
     const setKey = vi.spyOn(providersApi, 'setKey').mockResolvedValue(response());

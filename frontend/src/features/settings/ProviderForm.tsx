@@ -93,6 +93,14 @@ export function ProviderForm({
     };
   }, []);
 
+  // A new provider opens with its Name box focused (as drawn). A touch device is left alone: focus there would
+  // raise the keyboard over the form before the person has chosen to type.
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (initial || !window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) return;
+    formRef.current?.querySelector('input')?.focus();
+  }, [initial]);
+
   // On a phone the top bar carries what the form is.
   usePartHead(initial ? `Edit ${initial.name}` : 'New provider');
 
@@ -176,6 +184,7 @@ export function ProviderForm({
 
   return (
     <form
+      ref={formRef}
       className="prov-form"
       aria-label={initial ? `Edit ${initial.name}` : 'New provider'}
       noValidate

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from '../../components/icons/Icon';
 import {
   Button,
   Card,
@@ -107,6 +108,7 @@ export function SpeedTestPanel({ models }: { models: ModelLike[] }) {
         {running ? (
           <>
             <Button variant="primary" onClick={stop}>
+              <Icon name="stop" size={16} />
               Stop
             </Button>
             <Progress value={done} label="Progress" className="speed-action__bar" />
