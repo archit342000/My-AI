@@ -190,7 +190,7 @@ def _device_settings(monkeypatch, **env):
     import backend.config as c
     for key in ("PUBLIC_BASE_URL", "CF_ACCOUNT_ID", "CF_ACCESS_API_TOKEN", "DEVICE_ACCESS_CLAIM",
                 "RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE", "RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE",
-                "DEVICE_SIGNIN_NONCE_TTL_SECONDS", "DEVICE_SIGNIN_MAX_PENDING"):
+                "DEVICE_SIGNIN_NONCE_TTL_SECONDS", "DEVICE_SIGNIN_MAX_PENDING", "ACCESS_TOKEN_DELETE_RETRY_SECONDS"):
         monkeypatch.delenv(key, raising=False)
     for key, value in env.items():
         monkeypatch.setenv(key, value)
@@ -206,6 +206,18 @@ def test_device_settings_defaults(clean_env, monkeypatch):
         assert c.DEVICE_ACCESS_CLAIM == "common_name"
         assert c.RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE == 10
         assert (c.RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE, c.DEVICE_SIGNIN_NONCE_TTL_SECONDS, c.DEVICE_SIGNIN_MAX_PENDING) == (10, 300, 1000)
+    finally:
+        monkeypatch.undo()
+        importlib.reload(c)
+
+
+def test_access_token_delete_retry_interval_defaults_to_300_and_is_at_least_10(clean_env, monkeypatch):
+    import backend.config as c
+    try:
+        assert _device_settings(monkeypatch).ACCESS_TOKEN_DELETE_RETRY_SECONDS == 300
+        assert _device_settings(monkeypatch, ACCESS_TOKEN_DELETE_RETRY_SECONDS="60").ACCESS_TOKEN_DELETE_RETRY_SECONDS == 60
+        assert _device_settings(monkeypatch, ACCESS_TOKEN_DELETE_RETRY_SECONDS="0").ACCESS_TOKEN_DELETE_RETRY_SECONDS == 10
+        assert _device_settings(monkeypatch, ACCESS_TOKEN_DELETE_RETRY_SECONDS="9").ACCESS_TOKEN_DELETE_RETRY_SECONDS == 10
     finally:
         monkeypatch.undo()
         importlib.reload(c)

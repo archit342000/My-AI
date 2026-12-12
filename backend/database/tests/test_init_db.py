@@ -3,8 +3,9 @@ import os
 import sqlite3
 import pytest
 from unittest.mock import patch, MagicMock
-from backend.database.init_db import init_db, _create_indexes, _rebuild_table_with_cascade, _repair_leftover_old_tables, _assign_owners, _skills_name_is_globally_unique
+from backend.database.init_db import ACCESS_TOKEN_DELETIONS_ROLLBACK_STATEMENTS, init_db, _create_indexes, _rebuild_table_with_cascade, _repair_leftover_old_tables, _assign_owners, _skills_name_is_globally_unique
 from backend.database.db_layer import make_connection
+from backend.database.tests.legacy_fixture import build_legacy_db
 
 @pytest.fixture
 def temp_db_path(tmp_path):
@@ -1496,3 +1497,81 @@ def test_devices_access_columns_on_fresh_db():
     with make_connection() as conn:
         columns = [r[1] for r in conn.execute("PRAGMA table_info(devices)")]
     assert columns.count("access_token_id") == 1 and columns.count("access_client_id") == 1
+
+
+# --- step 19: pending Access token deletions ---
+
+def _deletion_columns(conn):
+    return [(r[1], r[2], r[3], r[4], r[5]) for r in conn.execute("PRAGMA table_info(access_token_deletions)")]
+
+
+def test_fresh_database_has_the_access_token_deletions_table():
+    init_db()
+    conn = make_connection()
+    assert _deletion_columns(conn) == [
+        ("token_id", "TEXT", 0, None, 1), ("device_id", "TEXT", 1, None, 0), ("created_at", "INTEGER", 1, None, 0),
+        ("not_before", "INTEGER", 1, "0", 0), ("attempts", "INTEGER", 1, "0", 0), ("claimed_by", "TEXT", 0, None, 0)]
+    conn.close()
+
+
+def test_init_db_twice_keeps_a_pending_deletion():
+    init_db()
+    conn = make_connection()
+    conn.execute("INSERT INTO access_token_deletions (token_id, device_id, created_at, not_before, attempts) VALUES ('t', 'd', 1, 5, 2)")
+    conn.commit()
+    conn.close()
+    init_db()
+    conn = make_connection()
+    assert conn.execute("SELECT token_id, device_id, created_at, not_before, attempts, claimed_by FROM access_token_deletions").fetchall() == [
+        ("t", "d", 1, 5, 2, None)]
+    conn.close()
+
+
+def test_a_database_from_before_step_19_gains_the_table_and_keeps_its_devices():
+    init_db()
+    conn = make_connection()
+    conn.execute("DROP TABLE access_token_deletions")  # the schema of the release before this step
+    conn.execute("INSERT INTO devices (id, user_id, name, token_hash, created_at, via, access_token_id, access_client_id) "
+                 "VALUES ('d', 'u', 'Pixel', 'h', 1, 'signin', 'tok', 'c.access')")
+    conn.commit()
+    conn.close()
+    init_db()
+    conn = make_connection()
+    assert conn.execute("SELECT COUNT(*) FROM access_token_deletions").fetchone()[0] == 0
+    assert conn.execute("SELECT id, access_token_id, access_client_id, revoked_at FROM devices").fetchall() == [("d", "tok", "c.access", None)]
+    conn.close()
+
+
+def test_previous_schema_database_gains_an_empty_deletions_table_and_keeps_every_row(tmp_path):
+    path = str(tmp_path / "legacy.db")
+    counts = build_legacy_db(path)["counts"]
+    with patch("backend.database.init_db.DB_PATH", path), patch("backend.database.db_layer.DB_PATH", path):
+        init_db()
+        conn = make_connection()
+        for table, n in counts.items():
+            assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == n, table
+        assert conn.execute("SELECT COUNT(*) FROM access_token_deletions").fetchone()[0] == 0
+        conn.close()
+
+
+def test_access_token_deletions_rollback_drops_only_that_table_and_the_next_start_recreates_it():
+    init_db()
+    conn = make_connection()
+    conn.execute("INSERT INTO access_token_deletions (token_id, device_id, created_at) VALUES ('t', 'd', 1)")
+    conn.commit()
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    for statement in ACCESS_TOKEN_DELETIONS_ROLLBACK_STATEMENTS:
+        conn.execute(statement)
+    conn.commit()
+    assert tables - {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")} == {"access_token_deletions"}
+    conn.close()
+    init_db()
+    conn = make_connection()
+    assert conn.execute("SELECT COUNT(*) FROM access_token_deletions").fetchone()[0] == 0
+    conn.close()
+
+
+def test_access_token_deletions_rollback_statements_are_documented_verbatim():
+    text = open(os.path.join(os.path.dirname(__file__), "..", "..", "..", "docs", "data.md"), encoding="utf-8").read()
+    block = text.split("### Access token deletions and rollback", 1)[1].split("```sql\n", 1)[1].split("\n```", 1)[0]
+    assert block == "\n".join(ACCESS_TOKEN_DELETIONS_ROLLBACK_STATEMENTS)

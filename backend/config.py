@@ -55,6 +55,9 @@ RATE_LIMIT_DEVICE_AUTH_FAILURES_PER_MINUTE = int(os.getenv("RATE_LIMIT_DEVICE_AU
 RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE = int(os.getenv("RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE", "10"))
 DEVICE_SIGNIN_NONCE_TTL_SECONDS = int(os.getenv("DEVICE_SIGNIN_NONCE_TTL_SECONDS", "300"))
 DEVICE_SIGNIN_MAX_PENDING = int(os.getenv("DEVICE_SIGNIN_MAX_PENDING", "1000"))
+# A sign-out whose Access token delete fails at Cloudflare is retried at start-up, then every this many seconds, until
+# Cloudflare confirms it (backend/auth/access_token_cleanup.py). At least 10.
+ACCESS_TOKEN_DELETE_RETRY_SECONDS = max(10, int(os.getenv("ACCESS_TOKEN_DELETE_RETRY_SECONDS", "300")))
 _LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 # A Cloudflare account id goes into the API path, so only its documented form is accepted.
 _ACCOUNT_ID_RE = re.compile(r"[0-9a-f]{32}")

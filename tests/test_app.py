@@ -11,7 +11,9 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from backend.auth.providers import StaticProvider, CloudflareAccessProvider
 from backend.auth.context import current_user
 from backend.auth.rate_limit import FixedWindowLimiter
+from backend.auth import access_token_cleanup
 from backend.auth.tests.fake_access_tokens import FakeAccessTokens
+from backend.database.db_layer import make_connection
 from backend.database.db_wrapper import DatabaseWrapper
 from backend.database.init_db import init_db
 
@@ -26,6 +28,7 @@ with patch('backend.database.init_db.init_db'), \
      patch('backend.task_manager.task_manager.recover_tasks'), \
      patch('backend.file_system.FileSystemChannelManager.initialize'), \
      patch('backend.inference.InferenceEngine.start'), \
+     patch('backend.auth.access_token_cleanup.start_retry_worker') as mock_start_retry_worker, \
      patch('flask_sock.Sock.route', return_value=lambda f: f):
 
     rag_manager_mock = MagicMock()
@@ -36,6 +39,7 @@ with patch('backend.database.init_db.init_db'), \
     from backend import config
     check_provider_secret_calls = mock_check_provider_secret.call_count
     seed_calls = mock_seed.call_args_list
+    start_retry_worker_calls = mock_start_retry_worker.call_count
 
 def test_startup_checks_provider_keys_once_after_the_database_is_initialised():
     """Startup stops (the error is not caught) when a stored provider key cannot be decrypted."""
@@ -50,6 +54,13 @@ def test_startup_seeds_the_llamacpp_provider_once_from_the_cached_model_config()
     source = open(flask_app.__file__, encoding='utf-8').read()
     assert source.index('\ncheck_provider_secret()') < source.index('\nseed_llamacpp_provider(load_model_config())')
     assert source.index('\nembedding_model = get_embedding_model()') < source.index('\nseed_llamacpp_provider(load_model_config())')
+
+
+def test_startup_starts_the_access_token_retry_worker_once_after_the_database_is_initialised():
+    """The worker that retries Access token deletions of signed-out phones starts once, after init_db()."""
+    assert start_retry_worker_calls == 1
+    source = open(flask_app.__file__, encoding='utf-8').read()
+    assert source.index('\ninit_db()\n') < source.index('\naccess_token_cleanup.start_retry_worker()\n')
 
 
 def test_the_providers_blueprint_is_registered_at_api_providers():
@@ -832,6 +843,7 @@ def device_env(app):
              patch('app.db.get_user_by_email', side_effect=wrapper.get_user_by_email), \
              patch('app.db.get_device_with_user', side_effect=wrapper.get_device_with_user), \
              patch('backend.auth.devices.db', wrapper), patch('backend.auth.router.db', wrapper), \
+             patch('backend.auth.access_token_cleanup.db', wrapper), \
              patch('backend.auth.access_tokens.get_client', return_value=cloudflare), \
              patch.multiple(config, PUBLIC_BASE_URL="https://my-ai.example.com", CF_ACCOUNT_ID="0123456789abcdef" * 2,
                             CF_ACCESS_API_TOKEN="api-token", DEVICE_ACCESS_CLAIM="common_name"):
@@ -1002,6 +1014,54 @@ def test_a_device_without_its_own_service_token_is_refused_on_the_device_path_an
     listed = client.get('/api/devices', headers=_browser(device_env)).get_json()
     assert [(d["id"], d["via"], d["revoked_at"]) for d in listed] == [(legacy["id"], "pairing", None)]
     assert client.delete(f'/api/devices/{legacy["id"]}', headers=_browser(device_env)).status_code == 200
+
+
+def _access_token_of(env, device):
+    return next(t.id for name, t in env.cloudflare.created if name == f"my-ai-device-{device['id']}")
+
+
+def _pending_access_tokens():
+    with make_connection() as conn:
+        return {r[0]: r[1] for r in conn.execute("SELECT token_id, not_before FROM access_token_deletions")}
+
+
+@pytest.mark.parametrize("by", ["device", "browser"])
+def test_signing_out_deletes_the_access_token_and_the_device_is_403_device_revoked_next(client, device_env, by):
+    device = _sign_in(client, device_env)
+    other = _sign_in(client, device_env, name="Tablet")
+    headers = _device(device_env, device["token"])
+    if by == "device":
+        assert client.post('/api/devices/me/signout', headers=headers).get_json() == {"success": True}
+    else:
+        assert client.delete(f'/api/devices/{device["id"]}', headers=_browser(device_env)).get_json() == {"success": True}
+    assert device_env.cloudflare.deleted == [_access_token_of(device_env, device)]
+    assert device_env.cloudflare.live_ids() == [_access_token_of(device_env, other)]
+    assert client.get('/api/me', headers=headers).get_json() == {"error": "Forbidden", "code": "device_revoked"}
+    assert client.get('/api/me', headers=_device(device_env, other["token"])).status_code == 200
+
+
+@pytest.mark.parametrize("by", ["device", "browser"])
+def test_a_cloudflare_failure_on_sign_out_still_refuses_the_device_and_the_retry_deletes_the_token_later(
+        client, device_env, by):
+    device = _sign_in(client, device_env)
+    headers = _device(device_env, device["token"])
+    device_env.cloudflare.fail_delete = True
+    if by == "device":
+        response = client.post('/api/devices/me/signout', headers=headers)
+    else:
+        response = client.delete(f'/api/devices/{device["id"]}', headers=_browser(device_env))
+    assert response.status_code == 200 and response.get_json() == {"success": True}
+    refused = client.get('/api/me', headers=headers)
+    assert refused.status_code == 403 and refused.get_json() == {"error": "Forbidden", "code": "device_revoked"}
+    token_id = _access_token_of(device_env, device)
+    pending = _pending_access_tokens()
+    assert set(pending) == {token_id} and device_env.cloudflare.live_ids() == [token_id]
+    device_env.cloudflare.fail_delete = False
+    with patch.object(access_token_cleanup, "_now_ms", return_value=pending[token_id] - 1):
+        assert access_token_cleanup.retry_pending_deletions() == 0  # not due before the retry interval
+    with patch.object(access_token_cleanup, "_now_ms", return_value=pending[token_id]):
+        assert access_token_cleanup.retry_pending_deletions() == 1
+    assert _pending_access_tokens() == {} and device_env.cloudflare.live_ids() == []
 
 
 def test_a_device_token_with_another_devices_service_token_is_refused(client, device_env):

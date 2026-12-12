@@ -6,7 +6,7 @@ and the email sign-in pages (`/device-signin`, `/done` and `/error`). Browser se
 from flask import Blueprint, Response, g, jsonify, request
 
 from backend import config
-from backend.auth import access_tokens, devices, rate_limit, signin
+from backend.auth import access_token_cleanup, access_tokens, devices, rate_limit, signin
 from backend.auth.context import current_user
 from backend.database import db
 from backend.logging import log_event
@@ -125,18 +125,25 @@ def list_devices():
 
 @devices_bp.route("/<device_id>", methods=["DELETE"])
 def revoke_device(device_id):
-    """Sign out one of the caller's devices; its token is refused from the next request. Doing it twice is fine."""
+    """
+    Sign out one of the caller's devices: its token is refused from the next request, then its Access service token is
+    deleted at Cloudflare (a failure there is retried later and still answers 200). Doing it twice is fine.
+    """
     outcome = db.revoke_device(current_user()["id"], device_id)
     if outcome == "not_found":
         return jsonify({"error": "Device not found"}), 404
     if outcome == "revoked":
         log_event("device_revoked", {"device_id": device_id, "by": "browser"})
+        access_token_cleanup.delete_signed_out_token(device_id)
     return jsonify({"success": True})
 
 
 @devices_bp.route("/me/signout", methods=["POST"])
 def signout_device():
-    """Sign out the calling device (device path only): its token is refused from the next request."""
+    """
+    Sign out the calling device (device path only): its token is refused from the next request, then its Access service
+    token is deleted at Cloudflare (a failure there is retried later and still answers 200).
+    """
     device = g.get("device")
     if device is None:
         return jsonify({"error": "Forbidden"}), 403
@@ -145,4 +152,5 @@ def signout_device():
         return jsonify({"error": "Device not found"}), 404
     if outcome == "revoked":
         log_event("device_revoked", {"device_id": device["id"], "by": "device"})
+        access_token_cleanup.delete_signed_out_token(device["id"])
     return jsonify({"success": True})

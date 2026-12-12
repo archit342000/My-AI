@@ -12,6 +12,7 @@ from backend import config
 from backend.auth import rate_limit, signin
 from backend.auth.router import devices_bp, signin_bp
 from backend.auth.tests.fake_access_tokens import FakeAccessTokens
+from backend.database.db_layer import make_connection
 from backend.database.db_wrapper import DatabaseWrapper
 from backend.database.init_db import init_db
 
@@ -45,7 +46,8 @@ def real_db():
          patch("backend.config.ADMIN_EMAIL", ""):
         init_db()
         wrapper = DatabaseWrapper()
-        with patch("backend.auth.router.db", wrapper), patch("backend.auth.devices.db", wrapper):
+        with patch("backend.auth.router.db", wrapper), patch("backend.auth.devices.db", wrapper), \
+             patch("backend.auth.access_token_cleanup.db", wrapper):
             yield wrapper
     shutil.rmtree(tmp_dir)
 
@@ -249,3 +251,63 @@ def test_a_row_failure_on_enrol_deletes_the_new_token(client, real_db, cloudflar
 def test_the_error_page_route_is_browser_only(client, app):
     as_device(app)
     assert client.get("/device-signin/error?code=device_not_added").status_code == 403
+
+
+# --- sign-out deletes the device's own Access service token ---
+
+def _token_of(cloudflare, device_id):
+    return next(t.id for name, t in cloudflare.created if name == f"my-ai-device-{device_id}")
+
+
+def _pending_tokens(real_db):
+    with make_connection() as conn:
+        return {r[0] for r in conn.execute("SELECT token_id FROM access_token_deletions")}
+
+
+def test_signing_out_from_the_browser_deletes_only_that_devices_access_token(client, real_db, cloudflare):
+    device_id = sign_in(client, "Lost").get_json()["device"]["id"]
+    other = sign_in(client, "Kept").get_json()["device"]["id"]
+    assert client.delete(f"/api/devices/{device_id}").get_json() == {"success": True}
+    assert cloudflare.deleted == [_token_of(cloudflare, device_id)]
+    assert cloudflare.live_ids() == [_token_of(cloudflare, other)]
+    assert _pending_tokens(real_db) == set()
+
+
+def test_a_device_signing_itself_out_deletes_its_own_access_token(client, app, real_db, cloudflare):
+    own = sign_in(client, "Mine").get_json()["device"]["id"]
+    other = sign_in(client, "Other").get_json()["device"]["id"]
+    as_device(app, own)
+    assert client.post("/api/devices/me/signout").get_json() == {"success": True}
+    assert cloudflare.deleted == [_token_of(cloudflare, own)]
+    assert cloudflare.live_ids() == [_token_of(cloudflare, other)]
+
+
+@pytest.mark.parametrize("path", ["browser", "device"])
+def test_a_cloudflare_failure_on_sign_out_still_signs_out_and_leaves_a_pending_deletion(
+        client, app, real_db, users, cloudflare, path):
+    device_id = sign_in(client).get_json()["device"]["id"]
+    cloudflare.fail_delete = True
+    if path == "browser":
+        response = client.delete(f"/api/devices/{device_id}")
+    else:
+        as_device(app, device_id)
+        response = client.post("/api/devices/me/signout")
+    assert response.status_code == 200 and response.get_json() == {"success": True}
+    assert real_db.list_devices(users[0]["id"])[0]["revoked_at"] is not None
+    assert _pending_tokens(real_db) == {_token_of(cloudflare, device_id)}
+
+
+def test_signing_out_twice_calls_cloudflare_once(client, app, real_db, cloudflare):
+    device_id = sign_in(client).get_json()["device"]["id"]
+    assert client.delete(f"/api/devices/{device_id}").status_code == 200
+    assert client.delete(f"/api/devices/{device_id}").status_code == 200
+    as_device(app, device_id)
+    assert client.post("/api/devices/me/signout").status_code == 200
+    assert cloudflare.deleted == [_token_of(cloudflare, device_id)]
+
+
+def test_a_device_without_an_access_token_id_is_signed_out_as_before(client, real_db, users, cloudflare):
+    device = real_db.create_device(users[0]["id"], "Old phone", "f" * 64, via="pairing")
+    assert client.delete(f"/api/devices/{device['id']}").get_json() == {"success": True}
+    assert real_db.list_devices(users[0]["id"])[0]["revoked_at"] is not None
+    assert cloudflare.deleted == [] and _pending_tokens(real_db) == set()

@@ -39,7 +39,7 @@ Run commands from the repository root on the host.
   `GET /api/sync/pull` returns `200` with `changes` and `next_cursor`; `PUT /api/sync/blobs/<sha256>` answers `201` (`200` on a repeat) and `GET` returns the same bytes. The hash must be the body's sha256:
   `printf smoke > f; H=$(sha256sum f | cut -d' ' -f1)`, then `curl -X PUT --data-binary @f ... https://<host>/api/sync/blobs/$H`.
 - [ ] Sign out `smoke-test` in Settings, Signed-in devices; the next request with its token answers `403` with `device_revoked`. The revoked row and the blob stay
-  (there is no cleanup route in v1). Delete its service token `my-ai-device-<device id>` in Cloudflare (sign-out does not delete it yet).
+  (there is no cleanup route in v1). Check in Cloudflare that its service token `my-ai-device-<device id>` is gone (the app deletes it at sign-out; if not, `docs/cloudflare-access.md` part 6).
 - [ ] `docker compose -f docker/docker-compose.yml exec app ip route` shows no default route via `10.250.0.1` (`docs/standards/security.md`).
 
 ## Roll back
