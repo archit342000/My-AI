@@ -1,12 +1,12 @@
 """
 Device routes (`/api/devices`): enrol (email sign-in), list and sign out the caller's phones, and a phone's own sign-out;
-and the email sign-in pages (`/device-signin`). Browser sessions only, except `POST /api/devices/me/signout`, which is
-device-path only. The sign-in pages are server-rendered HTML (see `docs/standards/api.md`).
+and the email sign-in pages (`/device-signin`, `/done` and `/error`). Browser sessions only, except
+`POST /api/devices/me/signout`, which is device-path only. The sign-in pages are server-rendered HTML (`docs/standards/api.md`).
 """
 from flask import Blueprint, Response, g, jsonify, request
 
 from backend import config
-from backend.auth import devices, rate_limit, signin
+from backend.auth import access_tokens, devices, rate_limit, signin
 from backend.auth.context import current_user
 from backend.database import db
 from backend.logging import log_event
@@ -69,6 +69,18 @@ def signin_done():
     return _html(signin.render_done(), csp=signin.DONE_CSP)
 
 
+@signin_bp.route("/error", methods=["GET"])
+def signin_error():
+    """
+    The error page for an enrol error the person should see (`signin.SHOWN_ENROL_ERRORS`), opened by the sign-in page's
+    script; it hands `#error=<code>` to the app at once. Any other code gets the generic page and is never echoed.
+    """
+    code = request.args.get("code")
+    if code not in signin.SHOWN_ENROL_ERRORS:
+        return _html(signin.render_error("server_error"), 404)
+    return _html(signin.render_error(code), 503)
+
+
 @devices_bp.route("/enroll", methods=["POST"])
 def enroll_device():
     """
@@ -98,7 +110,10 @@ def enroll_device():
     name = signin.nonces.consume(nonce, user["id"])
     if name is None:
         return jsonify({"error": signin.INVALID_NONCE_MESSAGE, "code": "invalid_nonce"}), 403
-    _, payload = devices.enroll_device(user, name)
+    try:
+        _, payload = devices.enroll_device(user, name)
+    except access_tokens.AccessTokenError:  # logged by the client; no device was stored
+        return jsonify({"error": devices.NOT_ADDED_MESSAGE, "code": "device_not_added"}), 503
     return jsonify({**payload, "fragment": devices.encode_payload(payload)}), 201
 
 

@@ -308,6 +308,7 @@ def test_devices_via_column_is_added_to_an_existing_devices_table_and_defaults_t
     conn = make_connection()
     assert conn.execute("SELECT id, via FROM devices").fetchall() == [("d1", "pairing")]
     assert [r[1] for r in conn.execute("PRAGMA table_info(devices)")].count("via") == 1
+    assert conn.execute("SELECT access_token_id, access_client_id FROM devices").fetchall() == [(None, None)]
     for statement in SYNC_ROLLBACK_STATEMENTS:  # the documented rollback still runs, with the column in place
         if "devices" in statement:
             conn.execute(statement)
@@ -375,3 +376,33 @@ def test_helpers_decide_as_documented(db_path):
     conn.execute("CREATE TABLE skills (id TEXT PRIMARY KEY, name TEXT, user_id TEXT, UNIQUE(user_id, name))")
     assert init_module._skills_need_rebuild(conn.cursor()) is True
     assert "CASE WHEN" in init_module._uuid_trigger_sql("chats") and "CASE WHEN" not in init_module._uuid_trigger_sql("skills")
+
+
+def test_devices_access_columns_are_added_to_a_devices_table_from_before_per_device_tokens(db_path):
+    init_db()
+    conn = make_connection()
+    conn.execute("DROP INDEX idx_devices_user_id")
+    conn.execute("DROP TABLE devices")  # the devices table as email sign-in created it, before per-device Access tokens
+    conn.execute("CREATE TABLE devices (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL, "
+                 "token_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, last_seen_at INTEGER, revoked_at INTEGER, "
+                 "via TEXT NOT NULL DEFAULT 'pairing')")
+    conn.execute("INSERT INTO devices (id, user_id, name, token_hash, created_at, via) VALUES ('d1', 'u1', 'Old', 'h1', 1, 'signin')")
+    conn.commit()
+    conn.close()
+    init_db()
+    init_db()  # a rerun changes nothing
+    conn = make_connection()
+    columns = [r[1] for r in conn.execute("PRAGMA table_info(devices)")]
+    assert columns.count("access_token_id") == 1 and columns.count("access_client_id") == 1
+    assert conn.execute("SELECT id, via, access_token_id, access_client_id FROM devices").fetchall() == [("d1", "signin", None, None)]
+    for statement in SYNC_ROLLBACK_STATEMENTS:  # the documented rollback still runs, with the columns in place
+        if "devices" in statement:
+            conn.execute(statement)
+    conn.commit()
+    conn.close()
+    init_db()  # a later start recreates the table with both columns
+    conn = make_connection()
+    columns = [r[1] for r in conn.execute("PRAGMA table_info(devices)")]
+    assert {"access_token_id", "access_client_id"} <= set(columns)
+    assert conn.execute("SELECT COUNT(*) FROM devices").fetchone()[0] == 0
+    conn.close()

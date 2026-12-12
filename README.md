@@ -61,7 +61,7 @@ echo "your_mcp_key_here" > secrets/MCP_API_KEY
 echo "your_playwright_key_here" > secrets/PLAYWRIGHT_MCP_API_KEY
 echo "/app/backend/data" > secrets/DATA_DIR
 openssl rand -base64 32 > secrets/PROVIDER_KEY_SECRET  # file must exist before compose up; encrypts provider API keys
-# Auth (environment variables, not secrets): ADMIN_EMAIL, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD; create secrets/SYNC_ACCESS_CLIENT_SECRET (may be empty); see backend/auth/README.md
+# Auth environment variables: ADMIN_EMAIL, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD, CF_ACCOUNT_ID; secret: create secrets/CF_ACCESS_API_TOKEN (may be empty); see backend/auth/README.md
 cat ~/.ssh/id_rsa.pub > secrets/authorized_keys
 # Optional, same form: secrets/AI_API_KEY, secrets/EMBEDDING_API_KEY, secrets/HF_TOKEN
 ```

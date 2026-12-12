@@ -11,6 +11,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from backend.auth.providers import StaticProvider, CloudflareAccessProvider
 from backend.auth.context import current_user
 from backend.auth.rate_limit import FixedWindowLimiter
+from backend.auth.tests.fake_access_tokens import FakeAccessTokens
 from backend.database.db_wrapper import DatabaseWrapper
 from backend.database.init_db import init_db
 
@@ -137,12 +138,14 @@ def test_authenticate_request_rejects_missing_identity(client, path):
 
 
 def test_email_sign_in_routes_are_registered_and_sit_behind_authenticate_request(client):
-    """`/device-signin`, `/device-signin/done` and `POST /api/devices/enroll` exist and refuse a request with no identity."""
+    """`/device-signin`, its `/done` and `/error` pages and `POST /api/devices/enroll` exist and refuse a request with no identity."""
     rules = {(rule.rule, method) for rule in flask_app.app.url_map.iter_rules() for method in rule.methods - {"HEAD", "OPTIONS"}}
-    assert {("/device-signin", "GET"), ("/device-signin/done", "GET"), ("/api/devices/enroll", "POST")} <= rules
+    assert {("/device-signin", "GET"), ("/device-signin/done", "GET"), ("/device-signin/error", "GET"),
+            ("/api/devices/enroll", "POST")} <= rules
     with patch('app.get_provider', return_value=_cloudflare_provider()):
         assert client.get('/device-signin?name=Pixel').status_code == 401
         assert client.get('/device-signin/done').status_code == 401
+        assert client.get('/device-signin/error?code=device_not_added').status_code == 401
         assert client.post('/api/devices/enroll', json={"nonce": "n"}, headers={"Origin": "https://my-ai.example.com"}).status_code == 401
 
 
@@ -812,7 +815,7 @@ class _KeyJWKS:
 
 @pytest.fixture
 def device_env(app):
-    """A real temporary database, a real CloudflareAccessProvider on a test key, and the sign-in settings."""
+    """A real temporary database, a real CloudflareAccessProvider on a test key, the sign-in settings and a fake Cloudflare."""
     from cryptography.hazmat.primitives.asymmetric import rsa
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     tmp_dir = tempfile.mkdtemp()
@@ -824,13 +827,15 @@ def device_env(app):
         wrapper.create_user("user@test.io", "user")
         wrapper.create_user("boss@test.io", "admin")
         provider = CloudflareAccessProvider(_TEAM, _AUD, jwks_client=_KeyJWKS(key))
+        cloudflare = FakeAccessTokens()
         with patch('app.get_provider', return_value=provider), \
              patch('app.db.get_user_by_email', side_effect=wrapper.get_user_by_email), \
              patch('app.db.get_device_with_user', side_effect=wrapper.get_device_with_user), \
              patch('backend.auth.devices.db', wrapper), patch('backend.auth.router.db', wrapper), \
-             patch.multiple(config, PUBLIC_BASE_URL="https://my-ai.example.com", SYNC_ACCESS_CLIENT_ID="cid.access",
-                            SYNC_ACCESS_CLIENT_SECRET="sec", DEVICE_ACCESS_CLAIM="common_name"):
-            yield SimpleNamespace(key=key, db=wrapper)
+             patch('backend.auth.access_tokens.get_client', return_value=cloudflare), \
+             patch.multiple(config, PUBLIC_BASE_URL="https://my-ai.example.com", CF_ACCOUNT_ID="0123456789abcdef" * 2,
+                            CF_ACCESS_API_TOKEN="api-token", DEVICE_ACCESS_CLAIM="common_name"):
+            yield SimpleNamespace(key=key, db=wrapper, cloudflare=cloudflare, client_ids={})
     shutil.rmtree(tmp_dir)
 
 
@@ -847,9 +852,10 @@ def _browser(env, email="user@test.io"):
 
 
 def _device(env, token, with_jwt=True, **over):
+    """Device-path headers: the bearer and a service-token JWT whose claim is the device's own Client ID (from its sign-in)."""
     headers = {"Authorization": f"Bearer {token}"}
     if with_jwt:
-        headers["Cf-Access-Jwt-Assertion"] = _jwt(env.key, **{"common_name": "svc-1", **over})
+        headers["Cf-Access-Jwt-Assertion"] = _jwt(env.key, **{"common_name": env.client_ids.get(token, "svc-1"), **over})
     return headers
 
 
@@ -861,7 +867,9 @@ def _sign_in(client, env, email="user@test.io", name="Pixel"):
     nonce = page.get_data(as_text=True).split('data-nonce="')[1].split('"')[0]
     response = client.post('/api/devices/enroll', json={"nonce": nonce}, headers=browser | {"Origin": "https://my-ai.example.com"})
     assert response.status_code == 201
-    return response.get_json()["device"]
+    payload = response.get_json()
+    env.client_ids[payload["device"]["token"]] = payload["access"]["client_id"]
+    return payload["device"]
 
 
 def _limiter(limit):
@@ -946,6 +954,9 @@ def test_email_sign_in_enrols_a_device_that_works_on_the_device_path_and_is_revo
     response = client.post('/api/devices/enroll', json={"nonce": nonce}, headers=browser | {"Origin": "https://my-ai.example.com"})
     assert response.status_code == 201
     payload = response.get_json()
+    assert payload["access"] == {"client_id": device_env.cloudflare.created[0][1].client_id,
+                                 "client_secret": device_env.cloudflare.created[0][1].client_secret}
+    device_env.client_ids[payload["device"]["token"]] = payload["access"]["client_id"]
     with patch('backend.sync.pull.db', device_env.db):
         assert client.get('/api/sync/pull', headers=_device(device_env, payload["device"]["token"])).status_code == 200
     listed = client.get('/api/devices', headers=browser).get_json()
@@ -976,21 +987,51 @@ def test_a_browser_session_cannot_use_the_device_signout(client, device_env):
     assert client.post('/api/devices/me/signout', headers=_browser(device_env)).status_code == 403
 
 
-def test_a_device_created_before_the_upgrade_by_pairing_keeps_syncing_and_can_sign_out(client, device_env):
-    """A legacy row (`via` pairing, token hash stored by the old code) authenticates, pulls and signs out unchanged."""
+def test_a_device_without_its_own_service_token_is_refused_on_the_device_path_and_can_be_signed_out(client, device_env):
+    """A row from before per-device tokens (`pairing`, no stored Client ID) is refused, never served by the browser path."""
     from backend.auth import devices
     token = devices.generate_token()
     user = device_env.db.get_user_by_email("user@test.io")
     legacy = device_env.db.create_device(user["id"], "Old phone", devices.hash_token(token), via="pairing")
     headers = _device(device_env, token)
-    with patch('backend.sync.pull.db', device_env.db):
-        assert client.get('/api/sync/pull', headers=headers).status_code == 200
-    assert client.get('/api/me', headers=headers).get_json()["email"] == "user@test.io"
+    with patch('backend.auth.devices.log_event') as events:
+        response = client.get('/api/me', headers=headers)
+    assert response.status_code == 401 and response.get_json() == {"error": "Unauthorized"}
+    events.assert_any_call("auth_device_rejected", {"reason": "no_access_token"})
+    assert client.post('/api/devices/me/signout', headers=headers).status_code == 401
     listed = client.get('/api/devices', headers=_browser(device_env)).get_json()
-    assert [(d["id"], d["via"]) for d in listed] == [(legacy["id"], "pairing")]
-    assert client.post('/api/devices/me/signout', headers=headers).status_code == 200
-    refused = client.get('/api/sync/pull', headers=headers)
-    assert refused.status_code == 403 and refused.get_json()["code"] == "device_revoked"
+    assert [(d["id"], d["via"], d["revoked_at"]) for d in listed] == [(legacy["id"], "pairing", None)]
+    assert client.delete(f'/api/devices/{legacy["id"]}', headers=_browser(device_env)).status_code == 200
+
+
+def test_a_device_token_with_another_devices_service_token_is_refused(client, device_env):
+    mine = _sign_in(client, device_env, name="Pixel")
+    other = _sign_in(client, device_env, name="Tablet")
+    borrowed = _device(device_env, mine["token"], common_name=device_env.client_ids[other["token"]])
+    with patch('backend.auth.devices.log_event') as events:
+        response = client.get('/api/me', headers=borrowed)
+    assert response.status_code == 401 and response.get_json() == {"error": "Unauthorized"}
+    events.assert_any_call("auth_device_rejected", {"reason": "access_token_mismatch"})
+    assert client.get('/api/me', headers=_device(device_env, mine["token"])).status_code == 200
+
+
+def test_each_sign_in_through_the_app_makes_its_own_access_token(client, device_env):
+    first = _sign_in(client, device_env, name="Pixel")
+    second = _sign_in(client, device_env, name="Tablet")
+    assert device_env.client_ids[first["token"]] != device_env.client_ids[second["token"]]
+    assert len(device_env.cloudflare.created) == 2 and device_env.cloudflare.deleted == []
+
+
+def test_a_cloudflare_failure_through_the_app_adds_no_phone(client, device_env):
+    device_env.cloudflare.fail_create = True
+    browser = _browser(device_env)
+    page = client.get('/device-signin', query_string={"name": "Pixel"}, headers=browser)
+    nonce = page.get_data(as_text=True).split('data-nonce="')[1].split('"')[0]
+    response = client.post('/api/devices/enroll', json={"nonce": nonce}, headers=browser | {"Origin": "https://my-ai.example.com"})
+    assert response.status_code == 503 and response.get_json()["code"] == "device_not_added"
+    assert client.get('/api/devices', headers=browser).get_json() == []
+    shown = client.get('/device-signin/error?code=device_not_added', headers=browser)
+    assert shown.status_code == 503 and "This phone could not be added just now. Try again in a minute." in shown.get_data(as_text=True)
 
 
 def test_a_service_token_jwt_without_a_device_token_is_refused_by_the_browser_path(client, device_env):
@@ -999,6 +1040,19 @@ def test_a_service_token_jwt_without_a_device_token_is_refused_by_the_browser_pa
     assert response.status_code == 401 and response.get_json() == {"error": "Unauthorized"}
     device_events.assert_not_called()
     provider_events.assert_called_once_with("auth_rejected", {"reason": "MissingRequiredClaimError"})
+
+
+@pytest.mark.parametrize("authorization", [None, "Bearer something-else", "Basic abc"])
+def test_a_service_token_jwt_is_never_a_browser_identity(client, device_env, authorization):
+    """A JWT shaped as Cloudflare signs it for a service token (`type` app, empty `sub`, no email) is refused off the device path."""
+    _sign_in(client, device_env)
+    claims = {"type": "app", "sub": "", "common_name": next(iter(device_env.client_ids.values()))}
+    headers = {"Cf-Access-Jwt-Assertion": _jwt(device_env.key, **claims)}
+    if authorization:
+        headers["Authorization"] = authorization
+    with patch('backend.auth.providers.log_event'):
+        response = client.get('/api/me', headers=headers)
+    assert response.status_code == 401 and response.get_json() == {"error": "Unauthorized"}
 
 
 def test_a_device_token_without_a_jwt_is_refused_on_the_device_path(client, device_env):

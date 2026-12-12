@@ -1,4 +1,5 @@
 import os
+import re
 from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
@@ -37,12 +38,13 @@ PROVIDER_KEY_SECRET_MIN_LENGTH = 32
 
 AUTH_PROVIDERS = ("cloudflare_access", "static")
 
-# Phone sign-in (docs/sync-device.md). The sign-in payload carries the public base URL and the Cloudflare Access
-# service token; with any of the three empty the sign-in page and enrol answer 503 signin_not_configured. The secret is
-# read like any secret and is never logged.
+# Phone sign-in (docs/sync-device.md). Each sign-in creates the phone's own Cloudflare Access service token through the
+# Cloudflare API (backend/auth/access_tokens.py), so the app needs the Cloudflare account id (not a secret) and an API
+# token scoped to "Access: Service Tokens Write" on that one account (a Docker secret, never logged). With the public base
+# URL or either of these empty, the sign-in page and enrol answer 503 signin_not_configured.
 PUBLIC_BASE_URL = get_secret("PUBLIC_BASE_URL", "").strip().rstrip("/")
-SYNC_ACCESS_CLIENT_ID = get_secret("SYNC_ACCESS_CLIENT_ID", "").strip()
-SYNC_ACCESS_CLIENT_SECRET = get_secret("SYNC_ACCESS_CLIENT_SECRET", "").strip()
+CF_ACCOUNT_ID = get_secret("CF_ACCOUNT_ID", "").strip().lower()
+CF_ACCESS_API_TOKEN = get_secret("CF_ACCESS_API_TOKEN", "").strip()
 # The claim of the Access service-token JWT that identifies the service token (empty falls back to the default).
 DEVICE_ACCESS_CLAIM = get_secret("DEVICE_ACCESS_CLAIM", "").strip() or "common_name"
 # Failed device authentications per minute, per verified service token (and one shared key before it is verified).
@@ -54,6 +56,10 @@ RATE_LIMIT_DEVICE_ENROLL_PER_MINUTE = int(os.getenv("RATE_LIMIT_DEVICE_ENROLL_PE
 DEVICE_SIGNIN_NONCE_TTL_SECONDS = int(os.getenv("DEVICE_SIGNIN_NONCE_TTL_SECONDS", "300"))
 DEVICE_SIGNIN_MAX_PENDING = int(os.getenv("DEVICE_SIGNIN_MAX_PENDING", "1000"))
 _LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
+# A Cloudflare account id goes into the API path, so only its documented form is accepted.
+_ACCOUNT_ID_RE = re.compile(r"[0-9a-f]{32}")
+# The API token goes into an HTTP header, which takes printable ASCII only.
+_API_TOKEN_RE = re.compile(r"[\x21-\x7e]+")
 
 
 def validate_auth_config():
@@ -73,6 +79,10 @@ def validate_auth_config():
         raise ValueError("AUTH_STATIC_EMAIL is required when AUTH_PROVIDER=static")
     if any(ch.isspace() for ch in DEVICE_ACCESS_CLAIM):
         raise ValueError("DEVICE_ACCESS_CLAIM must be a single claim name without spaces")
+    if CF_ACCOUNT_ID and not _ACCOUNT_ID_RE.fullmatch(CF_ACCOUNT_ID):
+        raise ValueError("CF_ACCOUNT_ID must be a Cloudflare account id: 32 hexadecimal characters")
+    if CF_ACCESS_API_TOKEN and not _API_TOKEN_RE.fullmatch(CF_ACCESS_API_TOKEN):  # never put the value in the message
+        raise ValueError("CF_ACCESS_API_TOKEN must be a single API token of printable ASCII characters without spaces")
     if PUBLIC_BASE_URL:
         _validate_public_base_url(PUBLIC_BASE_URL)
 

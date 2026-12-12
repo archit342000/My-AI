@@ -72,6 +72,7 @@ workflow issue. Keep each entry to the core lesson.
 
 - **The sphere measures words once, where they stand.** The library's `OnSphere` measures its words when it mounts and measures again only when its own element changes size or text, or the fonts load; it does not notice words that move inside an element that keeps its size. So a block that moves (centred in an area that changes height, a header that slides with the panel) must be the whole area itself, and an entrance animation on it must not move (a fade, not a rise). Without this, dots show through the words until the next reload. `e2e/design-system.spec.ts` counts lit pixels inside every bare box and fails on this.
 - **A `Sphere` must be mounted before the dead end that sets "open".** The strength hook reads `data-dim` once at render and then watches it from an effect; siblings' effects run in tree order. A `Sphere` placed after a `DeadEnd` misses the `open` and stays at reading strength. jsdom has no canvas: `src/test/setup.ts` gives every canvas a null context, so the sphere stays still in unit tests.
+- **"Any Access Service Token" lets every service token of the account through Access.** A phone's device token is accepted only with its own service token because `authenticate_device` compares the JWT's `common_name` (the Client ID, exactly as Cloudflare returned it) with the Client ID stored for that device; do not loosen or skip that comparison, and do not store or compare the token's UUID instead (`docs/standards/security.md`, Authentication).
 
 ## Known defects (not yet fixed)
 

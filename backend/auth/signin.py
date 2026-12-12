@@ -3,8 +3,9 @@ Email sign-in enrolment (`docs/sync-device.md`, "Email sign-in enrolment"): the 
 
 A signed-in user opens `/device-signin?name=...` in the phone's WebView; the page, which shows only the My AI mark and
 name and "Signing you in...", enrols the phone at once through `POST /api/devices/enroll` and navigates to
-`/device-signin/done#<payload>`, which the app intercepts. The pages are fixed templates under a CSP that allows only
-the one hashed inline style and the one hashed inline script. Nothing here logs a nonce or a payload.
+`/device-signin/done#<payload>`, which the app intercepts. An enrol error in `SHOWN_ENROL_ERRORS` first opens the error
+page `/device-signin/error?code=<code>`, which hands the code to the app the same way. The pages are fixed templates under
+a CSP that allows only the one hashed inline style and the one hashed inline script. Nothing here logs a nonce or a payload.
 """
 import base64
 import hashlib
@@ -19,15 +20,21 @@ from urllib.parse import urlsplit
 from backend import config
 
 DONE_PATH = "/device-signin/done"
+ERROR_PATH = "/device-signin/error"
 ENROLL_PATH = "/api/devices/enroll"
 # Codes the server sends and the page passes on after `#error=` (`docs/sync-device.md`). The page itself adds `network` (the
 # request failed) and `server_error` (anything else).
-ERROR_CODES = ("invalid_request", "signin_not_configured", "rate_limited", "invalid_nonce", "bad_origin", "forbidden")
+ERROR_CODES = ("invalid_request", "signin_not_configured", "rate_limited", "invalid_nonce", "bad_origin", "forbidden",
+               "device_not_added")
 ERROR_MESSAGES = {
     "invalid_request": "The device name is missing or too long.",
     "signin_not_configured": "Sign-in is not set up on this server. Ask its owner.",
     "rate_limited": "Too many tries. Wait a minute and try again.",
+    "device_not_added": "This phone could not be added just now. Try again in a minute.",
 }
+# Enrol errors the person sees on the error page (`ERROR_PATH`) before the code goes to the app; every other enrol error
+# goes straight to the done page. The error route answers 503 for these (each is a temporary failure).
+SHOWN_ENROL_ERRORS = ("device_not_added",)
 INVALID_NONCE_MESSAGE = "This sign-in is no longer valid. Open the sign-in page again."
 BAD_ORIGIN_MESSAGE = "Cross-origin request refused"
 INVALID_REQUEST_MESSAGE = "A nonce is required"
@@ -106,13 +113,16 @@ def normalise_origin(value: Optional[str]) -> Optional[str]:
 # fragment is built here, in the browser, so the payload never reaches a server except in the same-origin POST answer.
 SCRIPT = """(function () {
   var DONE = '%(done)s#';
+  var SHOW = '%(error_page)s?code=';
   var KNOWN = %(known)s;
+  var SHOWN = %(shown)s;
   var settled = false;
-  function go(fragment) {
+  function navigate(url) {
     if (settled) { return; }
     settled = true;
-    location.replace(DONE + fragment);
+    location.replace(url);
   }
+  function go(fragment) { navigate(DONE + fragment); }
   var failure = document.body.getAttribute('data-error');
   if (failure) { go('error=' + failure); return; }
   var controller = new AbortController();
@@ -130,11 +140,14 @@ SCRIPT = """(function () {
     var body = result.body;
     if (result.status === 201 && body && typeof body.fragment === 'string') { go(body.fragment); return; }
     var code = body && body.code;
+    if (SHOWN.indexOf(code) >= 0) { navigate(SHOW + code); return; }
     if (KNOWN.indexOf(code) < 0) { code = result.status === 403 ? 'forbidden' : 'server_error'; }
     go('error=' + code);
   }).catch(function () { go('error=network'); }).then(function () { clearTimeout(timer); });
 })();
-""" % {"done": DONE_PATH, "enroll": ENROLL_PATH, "known": "[" + ", ".join(f"'{c}'" for c in ERROR_CODES) + "]"}
+""" % {"done": DONE_PATH, "error_page": ERROR_PATH, "enroll": ENROLL_PATH,
+       "known": "[" + ", ".join(f"'{c}'" for c in ERROR_CODES) + "]",
+       "shown": "[" + ", ".join(f"'{c}'" for c in SHOWN_ENROL_ERRORS) + "]"}
 
 # Token values of the design hand-off (`tokens.css` of the design repo `console-at-rest`), written into the one style:
 # day, then night by `prefers-color-scheme`. The CSP allows this one style block only, so there is no `style`
@@ -158,8 +171,8 @@ STYLE = (
 )
 
 # The small My AI mark (`icons/myai/mark-small.svg` in the design repo `console-at-rest`, 21 circles on a 24 box) and
-# the "something broke" drawing (`DottedDrawing`, name `broke`). Geometry and dashes are attributes; colours come from
-# `STYLE` through the classes.
+# the "something broke" drawing (`DottedDrawing`, name `broke`, 21 circles on a 48 box). Geometry is in attributes;
+# colours come from `STYLE` through the classes.
 _MARK_CIRCLES = (  # (cx, cy, r) of the 21 circles, as in `mark-small.svg`
     ("7.5", "3", "1.5"), ("12", "3", "1.5"), ("16.5", "3", "1.5"),
     ("3", "7.5", "1.5"), ("21", "7.5", "1.5"), ("3", "12", "1.5"),
@@ -174,10 +187,15 @@ MARK_SVG = (
     + "".join(f'<circle cx="{x}" cy="{y}" r="{r}"/>' for x, y, r in _MARK_CIRCLES)
     + "</svg>"
 )
+_BROKE_CIRCLES = (  # (cx, cy, r) on a 48 box, as `drawing('broke')` in the design repo's `design-review/kit.mjs`
+    tuple((str(6 + i * 6), "42", "2") for i in range(7))  # the base
+    + tuple(dot for i in range(5) for dot in ((str(9 + i * 3), str(36 - i * 6), "2"), (str(39 - i * 3), str(36 - i * 6), "2")))
+    + (("24", "6", "2"), ("24", "22", "2.2"), ("24", "28", "2.2"), ("24", "36", "2.2"))  # the apex and the "!"
+)
 BROKE_SVG = (
-    '<svg class="draw" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
-    'stroke-linecap="round" aria-hidden="true"><path d="M12 3.5l9.5 16.5h-19z" stroke-dasharray="0.1 3.4"/>'
-    '<path d="M12 10v4.5M12 17.2h.01" stroke-width="2"/></svg>'
+    '<svg class="draw" width="52" height="52" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">'
+    + "".join(f'<circle cx="{x}" cy="{y}" r="{r}"/>' for x, y, r in _BROKE_CIRCLES)
+    + "</svg>"
 )
 BRAND = f'<div class="brand">{MARK_SVG}<span>My AI</span></div>'
 
@@ -228,7 +246,7 @@ def render_error(code: str) -> str:
     message = ERROR_MESSAGES.get(code, "Something went wrong. Close this page and try again.")
     content = (
         f"<main>{BROKE_SVG}<h1>Sign-in did not work</h1><p class=\"mut\">{escape(message)}</p>"
-        "<p>You can close this page.</p></main>"
+        "<p class=\"mut\">You can close this page.</p></main>"
     )
     return _document(f" data-error=\"{escape(code)}\"", content, script=True)
 

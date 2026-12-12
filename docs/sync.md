@@ -144,6 +144,7 @@ Body `{"error": "<short message>", "code": "<machine code>", "details": {...}}` 
 | 409 | `duplicate_message` | a turn start repeats a message uuid of any chat |
 | 413 | `payload_too_large` | body, counts or blob over the limits |
 | 429 | `rate_limited` | over a limit (also the sign-in enrol limit); `Retry-After` in seconds |
+| 503 | `signin_not_configured`, `device_not_added` | `POST /api/devices/enroll`: sign-in is not configured on the server, or Cloudflare did not create the phone's service token (no device stored; open the sign-in page again) |
 | 500 | `server_error` | unexpected failure; the push rolled back |
 
 Per-block and per-item `code` values inside a `200` push result: `uuid_conflict`, `invalid_uuid`, `invalid_request`, `field_too_large`. A malformed pull `cursor` or `limit` is `400 invalid_request`: the device discards the cursor and pulls from the start.
@@ -165,7 +166,7 @@ Over a count or body limit: `413 payload_too_large`. One oversized field: a `rej
 
 ## Blobs, sign-in and device turns
 
-Summarised here, specified in `docs/sync-device.md`: attachments are content-addressed blobs (`PUT/GET/HEAD /api/sync/blobs/<sha256>`, owner-scoped, `404` for a foreign hash); the sign-in payload is JSON with `v`, `base_url`, the Cloudflare Access service-token `access` id and secret, the device token and a name, shown once, delivered in the URL fragment after email sign-in; a device starts a server turn with `POST /v1/chat/completions` carrying the chat `id` and a client-made user message `uuid`, reattaches with `GET /api/chats/<id>/stream` and stops with `POST /api/chats/<id>/stop`.
+Summarised here, specified in `docs/sync-device.md`: attachments are content-addressed blobs (`PUT/GET/HEAD /api/sync/blobs/<sha256>`, owner-scoped, `404` for a foreign hash); the sign-in payload is JSON with `v`, `base_url`, the `access` Client ID and secret of the device's own Cloudflare Access service token (one per sign-in), the device token and a name, shown once, delivered in the URL fragment after email sign-in; a device starts a server turn with `POST /v1/chat/completions` carrying the chat `id` and a client-made user message `uuid`, reattaches with `GET /api/chats/<id>/stream` and stops with `POST /api/chats/<id>/stop`.
 
 ## Owners and compatibility
 

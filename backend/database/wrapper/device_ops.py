@@ -25,22 +25,27 @@ class DeviceOpsMixin:
     seen by the next read.
     """
 
-    def create_device(self, user_id: str, name: str, token_hash: str, via: str = "signin") -> dict:
+    def create_device(self, user_id: str, name: str, token_hash: str, via: str = "signin", *,
+                      device_id: Optional[str] = None, access_token_id: Optional[str] = None,
+                      access_client_id: Optional[str] = None) -> dict:
         """
-        Store a new device for `user_id`; returns its public row. Raises sqlite3.IntegrityError for a duplicate hash.
+        Store a new device for `user_id`; returns its public row. Raises sqlite3.IntegrityError for a duplicate hash or id.
 
         `via` records how the device was added (`signin` for email sign-in; `pairing` only for rows that predate it) and raises
-        ValueError for any other value.
+        ValueError for any other value. `device_id` is a new UUIDv7 unless the caller made one (sign-in names the device's
+        Access service token after it first); `access_token_id` and `access_client_id` are that token's Cloudflare id and
+        Client ID (neither is secret; both stay NULL for rows created before per-device tokens).
         """
         if via not in DEVICE_VIA:
             raise ValueError(f"via must be one of {DEVICE_VIA}")
-        device_id = new_uuid7()
+        device_id = device_id or new_uuid7()
         now_ms = int(time.time() * 1000)
         try:
             with make_connection() as conn:
                 conn.execute(
-                    "INSERT INTO devices (id, user_id, name, token_hash, created_at, via) VALUES (?, ?, ?, ?, ?, ?)",
-                    (device_id, user_id, name, token_hash, now_ms, via),
+                    "INSERT INTO devices (id, user_id, name, token_hash, created_at, via, access_token_id, access_client_id) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (device_id, user_id, name, token_hash, now_ms, via, access_token_id, access_client_id),
                 )
                 conn.commit()
         except Exception as e:
@@ -53,12 +58,13 @@ class DeviceOpsMixin:
         """
         Return the device with this token hash and its user in one read, or None.
 
-        The result has `id`, `name`, `revoked_at` and `user` (`id`, `email`, `role`, `is_active`).
+        The result has `id`, `name`, `revoked_at`, `access_client_id` (the Client ID of the device's own Access service
+        token, or None) and `user` (`id`, `email`, `role`, `is_active`).
         """
         try:
             with make_connection() as conn:
                 row = conn.execute(
-                    "SELECT d.id, d.name, d.revoked_at, u.id, u.email, u.role, u.is_active "
+                    "SELECT d.id, d.name, d.revoked_at, u.id, u.email, u.role, u.is_active, d.access_client_id "
                     "FROM devices d JOIN users u ON u.id = d.user_id WHERE d.token_hash = ?",
                     (token_hash,),
                 ).fetchone()
@@ -67,7 +73,7 @@ class DeviceOpsMixin:
             raise
         if not row:
             return None
-        return {"id": row[0], "name": row[1], "revoked_at": row[2],
+        return {"id": row[0], "name": row[1], "revoked_at": row[2], "access_client_id": row[7],
                 "user": {"id": row[3], "email": row[4], "role": row[5], "is_active": bool(row[6])}}
 
     def list_devices(self, user_id: str) -> list:

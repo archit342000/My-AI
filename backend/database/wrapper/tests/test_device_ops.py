@@ -114,3 +114,26 @@ def test_an_unknown_via_is_refused_and_nothing_is_stored(db, alice):
     with pytest.raises(ValueError):
         db.create_device(alice["id"], "Odd", sha("a"), via="qr")
     assert db.list_devices(alice["id"]) == []
+
+
+def test_access_token_ids_and_a_given_device_id_are_stored(db, alice):
+    device = db.create_device(alice["id"], "Pixel", sha(TOKEN), device_id="0193a1b2-c3db-7000-8111-22223333444b",
+                              access_token_id="6f1a2b3c-0000-4000-8000-000000000001", access_client_id="abc.access")
+    assert device["id"] == "0193a1b2-c3db-7000-8111-22223333444b"
+    with make_connection() as conn:
+        row = conn.execute("SELECT access_token_id, access_client_id FROM devices WHERE id = ?", (device["id"],)).fetchone()
+    assert tuple(row) == ("6f1a2b3c-0000-4000-8000-000000000001", "abc.access")
+    assert db.get_device_with_user(sha(TOKEN))["access_client_id"] == "abc.access"
+    assert set(db.list_devices(alice["id"])[0]) == {"id", "name", "created_at", "last_seen_at", "revoked_at", "via"}
+
+
+def test_a_device_without_access_ids_reads_back_none(db, alice):
+    device = db.create_device(alice["id"], "Old", sha(TOKEN), via="pairing")
+    assert is_uuid7(device["id"])
+    assert db.get_device_with_user(sha(TOKEN))["access_client_id"] is None
+
+
+def test_a_duplicate_device_id_raises(db, alice):
+    db.create_device(alice["id"], "One", sha("a"), device_id="same-id")
+    with pytest.raises(sqlite3.IntegrityError):
+        db.create_device(alice["id"], "Two", sha("b"), device_id="same-id")

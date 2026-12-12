@@ -9,17 +9,20 @@ from dataclasses import dataclass
 from typing import Mapping, Optional
 
 from backend import config
-from backend.auth import rate_limit
+from backend.auth import access_tokens, rate_limit
 from backend.auth.providers import BASE_CLAIMS, CloudflareAccessProvider, IdentityProvider
 from backend.database import db
+from backend.database.uuid7 import new_uuid7
 from backend.logging import log_event
 
 TOKEN_PREFIX = "mai_dev_"
 TOKEN_RE = re.compile(r"mai_dev_[A-Za-z0-9_-]{43}")
 PAYLOAD_VERSION = 1
 MAX_NAME_LENGTH = 80
-NOT_CONFIGURED_MESSAGE = ("Device sign-in is not configured. Set PUBLIC_BASE_URL, SYNC_ACCESS_CLIENT_ID and the "
-                          "SYNC_ACCESS_CLIENT_SECRET secret.")
+NOT_CONFIGURED_MESSAGE = ("Device sign-in is not configured. Set PUBLIC_BASE_URL, CF_ACCOUNT_ID and the "
+                          "CF_ACCESS_API_TOKEN secret.")
+# The phone's Access service token could not be made (`503 device_not_added`); it never names Cloudflare.
+NOT_ADDED_MESSAGE = "This phone could not be added just now. Try again in a minute."
 # Devices act as an ordinary user whatever their account's role: admin work stays browser-only.
 DEVICE_ROLE = "user"
 # The one shared limiter key for failures that have no verified service-token claim value (bounded, never client-chosen).
@@ -59,12 +62,12 @@ def _bearer_token(headers: Mapping[str, str]) -> Optional[str]:
     return rest.strip() if scheme.lower() == "bearer" else None
 
 
-def build_signin_payload(device: dict, token: str) -> dict:
-    """The sign-in payload of `docs/sync-device.md` for a newly created device."""
+def build_signin_payload(device: dict, token: str, access: access_tokens.ServiceToken) -> dict:
+    """The sign-in payload of `docs/sync-device.md` for a newly created device and its own Access service token."""
     return {
         "v": PAYLOAD_VERSION,
         "base_url": config.PUBLIC_BASE_URL,
-        "access": {"client_id": config.SYNC_ACCESS_CLIENT_ID, "client_secret": config.SYNC_ACCESS_CLIENT_SECRET},
+        "access": {"client_id": access.client_id, "client_secret": access.client_secret},
         "device": {"id": device["id"], "token": token},
         "name": device["name"],
     }
@@ -90,20 +93,34 @@ def validate_device_name(raw: object) -> Optional[str]:
 
 def enroll_device(user: dict, name: str) -> tuple[dict, dict]:
     """
-    Create a device for `user` (the one creation path: email sign-in) and log `device_signed_in`.
+    Create a device for `user` (the one creation path: email sign-in) with its own Access service token; log `device_signed_in`.
 
-    `name` must already be validated and sign-in configured. Returns `(device, payload)`: the public device row and the
-    sign-in payload, the only place the new token and the Access secret leave the server. Neither is logged.
+    `name` must already be validated and sign-in configured. The token is made first, named after the new device id, and
+    no database transaction is open during that call. If Cloudflare fails, `access_tokens.AccessTokenError` is raised and
+    nothing is stored. If the row cannot be written, the token is deleted (a failed delete is logged, never raised) and the
+    row error is re-raised. Returns `(device, payload)`: the public device row and the sign-in payload, the only place the
+    new device token and the token's secret leave the server. Neither is logged.
     """
+    device_id = new_uuid7()
+    client = access_tokens.get_client()
+    access = client.create(access_tokens.token_name(device_id))
     token = generate_token()
-    device = db.create_device(user["id"], name, hash_token(token))
+    try:
+        device = db.create_device(user["id"], name, hash_token(token), device_id=device_id,
+                                  access_token_id=access.id, access_client_id=access.client_id)
+    except Exception:
+        try:
+            client.delete(access.id)
+        except access_tokens.AccessTokenError:  # the row error below is the one to report; this names the leftover token
+            log_event("device_signin_cleanup_error", {"device_id": device_id, "access_token_id": access.id})
+        raise
     log_event("device_signed_in", {"device_id": device["id"], "via": "signin"})
-    return device, build_signin_payload(device, token)
+    return device, build_signin_payload(device, token, access)
 
 
 def signin_configured() -> bool:
-    """True when the public URL and the Access service token are all configured."""
-    return bool(config.PUBLIC_BASE_URL and config.SYNC_ACCESS_CLIENT_ID and config.SYNC_ACCESS_CLIENT_SECRET)
+    """True when the public URL, the Cloudflare account id and the API token that makes Access tokens are all set."""
+    return bool(config.PUBLIC_BASE_URL and config.CF_ACCOUNT_ID and config.CF_ACCESS_API_TOKEN)
 
 
 def _refuse(reason: str, key: str) -> DeviceAuthOutcome:
@@ -119,7 +136,8 @@ def _refuse(reason: str, key: str) -> DeviceAuthOutcome:
 def authenticate_device(provider: CloudflareAccessProvider, headers: Mapping[str, str],
                         now_ms: Optional[int] = None) -> DeviceAuthOutcome:
     """
-    Authenticate a device request: a valid Access service-token JWT and a valid, unrevoked device token, both required.
+    Authenticate a device request: a valid Access service-token JWT, a valid, unrevoked device token, and the JWT's
+    service-token claim equal to the Client ID stored for that device (its own token), all required.
 
     Only failures count against `rate_limit.device_auth_limiter` (keyed by the verified service-token claim, or one
     shared key when there is none); a valid or a revoked device never consults it. A `429` is a status signal for a
@@ -139,6 +157,12 @@ def authenticate_device(provider: CloudflareAccessProvider, headers: Mapping[str
     row = db.get_device_with_user(hash_token(token))
     if row is None:
         return _refuse("unknown_device_token", subject)
+    # The device token works only with the device's own service token: "Any Access Service Token" lets every token of
+    # the account through Access, so the claim must be the Client ID stored at sign-in. Logged by reason, never the value.
+    if not row["access_client_id"]:
+        return _refuse("no_access_token", subject)
+    if not secrets.compare_digest(subject.encode("utf-8"), row["access_client_id"].encode("utf-8")):
+        return _refuse("access_token_mismatch", subject)
     if row["revoked_at"] is not None:
         log_event("auth_device_rejected", {"reason": "revoked"})
         return DeviceAuthOutcome(status=403, body={"error": "Forbidden", "code": "device_revoked"})
