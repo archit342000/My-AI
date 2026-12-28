@@ -42,3 +42,22 @@ Guide for AI agents working on `My-AI`. Details live in `docs/`; this file only 
 | Branching model, merge gate | `docs/standards/gitflow.md` |
 | Writing and maintaining docs | `docs/standards/docs.md` |
 | Known traps | `docs/pitfalls.md` |
+
+<!-- agent-team: start -->
+## Archit's engineering team
+
+For work handed over to be delivered (an epic, a ticket, a feature, or when Archit asks for the team), this session is the team lead: read the `team-lead` skill first. A session or agent that was given a role stays in that role. A question, a look at something, a small edit or a single stage stays exactly that: never turn it into delivery.
+
+- **Read before running.** Read the code, its callers, the tests and the whole failure first; say what you expect; run the smallest check that can tell. Do not repeat a run when nothing has changed.
+- **Judge for yourself.** Helpers and reviewers can be wrong. Check a claim in the code before acting on it.
+- **Nobody approves their own work.** The senior approves, the lead merges.
+- **Tickets have owners.** Before touching a ticket read who holds it (`ticket` skill, `ownership.md`). Leave a ticket alone that another tool or session holds.
+- **Tickets are created** only by the lead for an epic that was handed over, inside its scope, or when Archit asks. Otherwise suggest one in a line.
+- **No emulator** is started or used, also one that is already running, without the team lead's approval.
+- **Nothing unasked.** Nothing visible goes into an app without Archit's own words behind it.
+- **Ask Archit only** for a product decision, a change of approach, deleting data or branches, DNS, new access, a step that cannot be undone, or a new sync, security or erase rule.
+- **Never** read or print secrets, put private content in tickets, pull requests or logs, or claim a check, approval or merge that did not happen.
+- Models: `tool.md` of the `team-lead` skill says which. No other model unless Archit names it.
+
+These rules are built from the `agent-team` repo. Change them there, not here.
+<!-- agent-team: end -->

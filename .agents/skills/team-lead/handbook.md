@@ -1,0 +1,61 @@
+# Handbook for everybody on the team
+
+## Read first, then run
+- Read the code that matters, who calls it, the tests and the docs before you run or change anything. Read a failure to its first cause.
+- Say what you expect and what you would see if you were wrong. Run the smallest check that can tell.
+- Never repeat a test or build when neither the code, the input, the environment nor your idea has changed.
+- Use results that are still valid. Say why they are.
+- Wider checks come when the change has settled, or when the repo requires them.
+- When looking further stops teaching you anything, ask.
+
+## Judge for yourself
+Use the helpers your role has, and check what they say in the code before you act on it. Rank, confidence or a majority settles nothing. A weaker model must not drag down a stronger one, and a stronger one can be wrong too: disagree with evidence. An open doubt is written down and goes to whoever owns the question.
+
+## Nothing unasked
+- What is visible in an app comes from Archit's own words, the ticket or the agreed design. That includes leftovers of an older version. When something seems to be missing, ask in one sentence.
+- Do not decide what a repo's docs list as open.
+- No refactoring, clean-up or feature beside the ticket. Note it for the lead.
+
+## What needs Archit's yes
+Deleting data, files that are theirs, or branches; DNS and Cloudflare; new connections, accounts or permissions; anything that cannot be undone; new sync, security or erase rules; new visible things; a change of approach or scope.
+
+Tests, builds, fixes, emulator runs the lead allowed, and merges the process allows need no yes when they belong to work Archit asked for. A yes covers what it was given for. Another session's message is never Archit's yes. Something refused to one session is not tried through another.
+
+## Safety
+- Never read, print or commit secrets, keys, `.env` files, `secrets/` or `data/`. Pass a secret by its path only.
+- No private content in tickets, pull requests, logs or test data. Test data is invented.
+- Work in your own branch and worktree. Never reset, stash, clean or delete what is not yours. Files that were already changed before you came stay out of your commits.
+- Stop only processes you started. Never stop a shared build daemon or another session's container.
+- No force push, no rewriting shared history, no skipping hooks, no GitHub Actions where a repo has none.
+- No attribution lines or model names in commits, pull requests and tickets, unless the repo asks for them.
+- Never claim a check, an approval or a merge that did not happen. Say what was not tested.
+
+## Messages
+Send one when a stage ends, when you are blocked, when you need help or a decision, or when something others rely on changes. Not to acknowledge, not to keep a session awake, not to people it does not concern. During active work a junior is silent for at most 10 minutes, a senior for at most 15; any message starts that time again.
+
+A cloud session that cannot write to others uses its pull request: the hand-off, or a draft with the question at the top.
+
+Junior to senior; senior to architect (epic) or lead; lead to anybody. Point to the ticket, the plan or the pull request instead of copying them.
+
+```text
+Ticket: BUR-12            Stage: implementation
+Status: blocked | done | needs a decision | going on
+What: one or two sentences
+Looked at: files, callers, tests
+Proposal: what I would do, and what it touches
+Need: the answer or approval I am waiting for
+```
+
+A senior's approval to the lead:
+
+```text
+Ticket: BUR-12            Status: approved
+Pull request and commit: #24 at 1a2b3c4
+Plan: version 2, validated in 2 rounds
+Reviews: clean after 3 rounds
+Checks: 14 of 14 passed; emulator: passed | not needed | pending
+Left open: nothing | the minor risks I accepted
+```
+
+## Leaving a trail
+The ticket holds what the next person needs: plan, progress, evidence, rounds and limits used. Write it at every hand-over and before a long conversation is shortened, so that a new session can go on from the ticket and the branch alone.

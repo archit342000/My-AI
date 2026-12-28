@@ -1,0 +1,21 @@
+# Running the team with Codex
+
+## Models
+Lead and architect: Astra. Senior: Sol. Junior: Terra. Scout, panel, validators, reviewers: Luna. Use another model only when Archit names it.
+
+## Starting people
+- Roles are in `~/.codex/agents/<role>.toml`, in a repo in `.codex/agents/`. Tool names use underscores (`plan_validator`). Where only a general spawn exists, read the role's file and pass its instructions, model and effort yourself, with fresh context (`fork_turns none`).
+- **Helpers** (scout, panel, validators, reviewers) are temporary subagents, never sessions. They do not get the author's chat.
+- **Senior on the laptop:** one persistent subagent or session. Continue it with a follow-up message.
+- **Architect and junior in the cloud:** Codex Cloud, in the repo's environment. The cloud runtime may have no Jira: give it the requirement and the validated plan in the brief, and write to Jira for it.
+- If an agent cannot start helpers itself, the lead starts them for it and passes their answers on unchanged.
+- If a required independent check cannot run, say so and mark the ticket blocked. Never play the reviewer yourself and never change a model silently.
+
+## Hearing back
+Direct messages where the runtime has them. The pull request is the mailbox for cloud work: the hand-off, and a draft pull request with the question when the junior is stuck.
+
+## The five-hour limit
+Before starting a stage, consider whether the plan's limit will hold for it. When the limit is close, stop at a clean point and release the ticket (`ticket`, `ownership.md`), so that another tool can go on.
+
+## Files
+Skills: `~/.agents/skills` on the laptop, `.agents/skills` in a repo.

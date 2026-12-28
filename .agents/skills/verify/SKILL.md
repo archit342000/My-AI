@@ -1,0 +1,50 @@
+---
+name: verify
+description: Prove that a change works by running the real thing - write scenarios from the criteria and the diff, run them in isolation, keep evidence, and report pass, fail or blocked. The junior does everything that works in the cloud, the senior the critical checks and everything on an emulator. Also when Archit asks to verify or test something live. Does not fix code.
+---
+
+<!-- Built from the agent-team repo. Change it there, not here. -->
+
+# Verify
+
+Reading code or a passing unit test does not prove what a user sees. This does.
+
+## 1. Scenarios, before anything runs
+From the criteria **and** from what the diff really changed. Per scenario: an id, what it proves, the steps, the expected result, the files it covers, where it runs, whether it is critical.
+
+Cover: the normal way through the real entrance; empty, broken, very long, repeated and simultaneous input; refusal, missing services, interruption and restart; data written by an older version; neighbours that share the changed code; logs without errors.
+
+**Critical** are: loss or damage of data, access and secrets, deleting, migrations, sync, and money. The senior repeats those.
+
+Size it to the change: for a small one, one normal scenario per criterion, the edges that apply, and one neighbour.
+
+Tests that stay in the repo go where a fault would be silent or costly. Keep the whole suite quick. Rules for syncing or merging are first proven with a small model that is run with random orders.
+
+## 2. Isolation
+- Note what exists: containers, ports, `git status`.
+- Use throwaway data, folders, containers and ports with names of your own, set by configuration and never by editing real files.
+- Print the resolved paths, ports and names and check that they are the throwaway ones **before** the first run. When you cannot be sure, do not run it: BLOCKED.
+- Never real data, real services, real keys, or another session's container, emulator or device.
+- Helper scripts stay outside the source tree and take their targets as arguments.
+
+## 3. Run
+- Use the app's real interface: browser, HTTP, command line. For a library, its public interface.
+- Every block of results starts with the commit it ran on (`git rev-parse HEAD`). For work that is not committed yet, also the changed files with their `git hash-object`.
+- Keep per scenario: steps, expected, seen, and the evidence (output, answer, picture, stored rows), without private content.
+- PASS only with evidence you saw. FAIL with the shortest way to show it. BLOCKED with the reason, for example `emulator: pending`.
+- Look into the logs after each group: a good screen can hide an error.
+- Something surprising: once more, then say that it varies.
+- Expected something wrong? Do not edit the expectation. Mark the scenario as replaced, give the reason with the requirement's words, and add a new one.
+
+## 4. Failures
+Say which it is: fault in the change, in the helper script, in the environment, or a wrong expectation. The junior fixes only the first in the code, with a cause found by reading. At most five fix rounds per ticket, and two identical failures in a row go to the senior at once.
+
+After a fix run again: what failed, what has no result yet, and every scenario whose files changed since its result (compare with the commit or hashes noted there). An older pass is carried forward only when its files are the same, and you say so.
+
+Write every fix made here into the ticket's `## Review history` as `Verification fix`, with the files and functions. From review round 3 on, reviewers look only at what is listed there.
+
+## 5. Emulator (senior only)
+Only with the lead's approval, one combined run per group of dependent tickets, by the rules in `machines.md` of the `team-lead` skill. Without one the scenarios stay BLOCKED as pending and the merge waits.
+
+## 6. Finish
+Remove everything you made and compare with the first note. Report: verdict, counts, each fail and blocked with its reason, what stays unproven, and where the evidence is. In a ticket: `## Verification` comments, evidence in words, since others cannot open local files.

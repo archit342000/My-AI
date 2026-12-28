@@ -1,0 +1,45 @@
+# Where things run
+
+## Cloud or laptop
+What does not need the laptop does not run on it.
+
+| Cloud | Laptop only |
+|---|---|
+| reading, designing, writing code | emulators |
+| builds, unit tests, tests with Robolectric | signing with Archit's keys, releases |
+| browser tests in a headless browser | installs, and checks of services that run on the laptop |
+| reviews, simulations, long test runs | tests that need this computer's kernel, files or hardware |
+
+Architect and junior always work in the cloud. Lead and senior work on the laptop, and in the cloud when the laptop is not available. Several cloud sessions at once are fine; one per ticket, with borders and contracts between modules settled first, so that they do not edit the same files.
+
+**A cloud session**
+- starts from a clone. Push the base first. It has no laptop files, no personal settings and no notes: the brief and the repo must hold everything.
+- cannot run an emulator (no KVM). Do not try. Say in the hand-off what stays unproven because of it.
+- reads its environment's status file or set-up notes first. When a package server refuses (429), use the mirror the environment has set up.
+- never contacts Archit's live services and never gets their keys.
+- saves its work by pushing its branch. Unpushed work is lost with the session.
+
+**On the laptop**
+- One heavy job at a time (a build, a long test run, an emulator). Look at the load and the memory first. Wait instead of adding to a busy machine.
+- One headless browser at a time.
+- Own worktree, own ports, own containers with names of their own, own throwaway data. Note who holds what: device, port, graphics card, container. Give it back at the hand-over.
+- When work waits for a machine for more than about half an hour, tell the lead with a proposal.
+
+## Emulators
+1. **Nobody starts or uses one without the lead's approval**, also not one that is already running. When Archit says emulators are off limits, that holds for everybody until they lift it.
+2. **Only the senior tests on one.** The junior does everything else, Robolectric included.
+3. **One combined test for a group of dependent tickets,** on one emulator, when the group is ready. Not one each. Independent tickets share one when that fits.
+4. Before starting: ask the lead; look at `adb devices`, the memory and the load; take the lock when the laptop has one.
+5. Start your own, without a window, read-only, on a free port, and name it in every command (`adb -s emulator-<port>`). Never touch another session's emulator or Archit's phone.
+6. Use invented data. A copy of real data needs Archit's yes and is removed afterwards.
+7. Stop it when done, remove what you made, and tell the lead that it is free.
+8. **No emulator to be had:** the check is pending, the merge waits, other work goes on. A required check is never waived.
+
+**What an app must pass before it reaches Archit**
+- Installed as an **update over the version they have**, with data in it, not only as a fresh install.
+- Paired and in the middle of a sync, where the app syncs.
+- Every page and every settings row opened; the log has no crash and no "isn't responding".
+- The changed screens looked at, not only tested: is each thing on them asked for, and is it right?
+- A trial build installs beside their app: its own package suffix and its own label. It is an arm64 build under 30 MiB, not marked test-only. Say which kind of build a file is.
+- A release is signed with the app's own key, checked by its certificate.
+- Never ask Archit for logs, a cable or a diagnosis. Reproduce the fault yourself.

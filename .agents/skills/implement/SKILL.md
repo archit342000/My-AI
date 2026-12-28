@@ -1,0 +1,38 @@
+---
+name: implement
+description: Build an approved plan step by step in its own branch and worktree, with the relevant tests, and keep a record another session can go on from. The junior's skill in team delivery; also for carrying out a plan Archit names. Does not plan, does not do the full verification.
+---
+
+<!-- Built from the agent-team repo. Change it there, not here. -->
+
+# Implement
+
+The junior (Terra) owns the change, not the plan.
+
+## Before the first edit
+1. Read the ticket, the approved plan and its version, and who your senior is. No approved plan: stop and tell the senior. You do not write one.
+2. Check that the claim on the ticket is your team's (`ownership.md` of the `ticket` skill).
+3. Going on with earlier work? Read the notes, the branch and the last commit, keep the recorded starting point and baseline, and continue at the first step that is not done. Taking a new baseline now would count your own work as old. A commit marked `wip` belongs to this work: nobody has checked it, so it is verified and reviewed like the rest.
+4. Otherwise fetch, and create the branch by the repo's rules from the base as it is on the server (`origin/<base>`, or the branch of the ticket before it), in a worktree of its own. When the base has moved past the plan's commit, tell the senior if it touches the plan. Local settings the app needs, which are not in the repo, you ask for: never read them, invent them or commit them. Never use, reset, stash or clean another checkout. Use your own ports, outputs and data.
+5. Write down branch, starting commit and files that were already changed. Those are not yours: do not edit them and keep them out of the commits.
+6. Read the repo's rules, the code paths of the plan, their callers and tests, and known failures.
+7. Run the tests you will rely on once, and note what already fails.
+
+## Step by step
+- In the plan's order. Before each step read the files it names.
+- Small edits in the style of the code around them. Change what the step says, nothing beside it.
+- Tests and docs the plan names belong to the step. A new test must fail without the change.
+- Do the step's own check when it is cheap. Mark the step done, with the files and any deviation.
+- Something is uncertain: write down what you think, and what you would see if it were wrong. Then look.
+- A failure: read all of it, to the first cause, before you change anything. The same failure twice in a row goes to the senior.
+- Never skip, weaken or delete a test, and never hide an error, to get a check to pass.
+
+## When the plan does not fit
+Stop the steps it affects. Send the senior: what you found (with the code), what you tried, what you propose, the files and what else it touches. Go on with steps that do not depend on it. Wait for the new version of the plan; do not improvise.
+
+## Before handing on to `verify`
+1. Run the tests of what you changed and of what stands above it, the style check and the type check. Compare with the baseline.
+2. Read the whole diff once against the plan: every step there, nothing extra, no leftovers, no secrets, no local paths.
+3. Write down: steps done, files, checks with results, deviations, what is not done and why.
+
+Commit on your branch as the repo's rules say, and push at every stage end: a cloud session's work exists only once it is pushed.

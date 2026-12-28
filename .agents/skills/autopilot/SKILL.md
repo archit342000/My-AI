@@ -1,0 +1,32 @@
+---
+name: autopilot
+description: Take one ticket from planning to a merged result with the team - senior plans and approves, junior builds, reviews and verifies, lead merges. Use when Archit hands over a single ticket or change to be delivered, or says autopilot.
+---
+
+<!-- Built from the agent-team repo. Change it there, not here. -->
+
+# One ticket, start to finish
+
+Run by the lead (`team-lead` skill). A stop point Archit named ends it there.
+
+**0. Take it on.** Read the ticket and its claims, claim it, see what exists, and start at the first stage that is not done. An epic is for `batch-autopilot`.
+
+| Stage | Who | Skill | Done when | Limit |
+|---|---|---|---|---|
+| 1 Plan | senior | `plan` | approved version, validated | 5 rounds, 3 amendments |
+| 2 Build | junior, cloud | `implement` | all steps done, tests pass | |
+| 3 Verify | junior, cloud | `verify` | nothing fails, evidence written | 5 fix rounds; the same failure twice goes up |
+| 4 Review | junior with reviewers | `review`, `resolve-review` | a round leaves nothing to fix | 5 rounds |
+| 5 Hand over | junior | `ship`, author | pull request with hand-off | |
+| 6 Approve | senior | `approve` | this exact commit approved, emulator check done if needed | 2 returns |
+| 7 Merge | lead | `ship`, lead | merged and checked | 2 returns |
+
+**Between the stages**
+- Each stage ends with its result in the ticket, the counters and the next step, before the next one starts.
+- A fix that changes behaviour, in any stage, runs the scenarios it touches again.
+- The plan does not fit: the junior stops those steps and asks; the senior amends. Nobody works around a plan.
+- A stage never passes because its limit is used up. `limits.md` says who is next.
+
+**Decisions.** What the ticket, the plan or the repo's rules answer is decided by the team and noted. Only product decisions, a change of approach and what `handbook.md` reserves go to Archit, through the lead; the rest of the work goes on.
+
+**The end.** Tell Archit: merged or where it stands, what it does for them, what was checked and what was not, and what they have to do, if anything. A few lines.
