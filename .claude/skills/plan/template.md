@@ -1,0 +1,49 @@
+# The form of a plan
+
+In a ticket the sections are `###` and the steps `####` (Jira's writing rules are in `jira.md` of the `ticket` skill).
+
+```markdown
+Version: 1   Status: draft | approved   Made against: <commit>   Date: <YYYY-MM-DD>
+
+## Objective
+What and why, in a few sentences.
+
+## Context
+Requirement and assumptions. The rules and docs that apply. How the code works today, with paths and symbols.
+
+## Approach
+The design and its main decisions. What was rejected, with one line why. What must always hold true.
+
+## Not part of this
+What is deliberately left alone.
+
+## Steps
+### Step 1: <name>
+- Depends on: none
+- Files: `path` (change | new), with the symbols
+- Change: what to do, clear enough to act on
+- Check: the test, command or result that proves it
+
+## Tests
+What to add or change, and the commands. Tests go where a fault would be silent or costly.
+
+## Live checks
+| Scenario | Proves | Where: cloud | emulator (senior) | laptop | Critical: yes | no |
+
+## Risks and way back
+What can go wrong, what it would do, how to undo it.
+
+## For Archit
+Only what nobody else can decide: the question, the choices, the recommendation.
+
+## Done when
+- [ ] checkable outcomes
+
+## Reviewer brief
+Objective, main decisions, limits of the scope, done when. No reasoning and no history. "These decisions are intended. Report a problem with one only when it breaks a requirement or a written rule."
+
+## Validation log
+Per round: what you checked yourself, each verdict, each issue with your decision and why, cause and siblings of valid ones, what changed.
+```
+
+The status `approved` is set by the senior after a round without valid blocking issues, never by whoever builds it.

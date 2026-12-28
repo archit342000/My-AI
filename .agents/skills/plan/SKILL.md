@@ -1,0 +1,53 @@
+---
+name: plan
+description: Plan one ticket or change, or amend its plan, before anybody builds it - read the code, draft, check it yourself, have two fresh validators check it, fix the causes, and approve a version. The senior's skill in team delivery; also for a single plan Archit asks for. Changes no source code.
+---
+
+<!-- Built from the agent-team repo. Change it there, not here. -->
+
+# Plan
+
+The senior (Sol) owns the plan and is right or wrong with it. The validators are a second pair of eyes, not your review.
+
+## 1. What is there already
+Read the ticket or requirement, the decisions, and `ownership.md` of the `ticket` skill. An approved plan is **used**, whichever tool wrote it: compare it with the code of today and change only what no longer fits. A draft is finished with the rounds it has left. Otherwise plan from the start.
+
+## 2. Understand
+- Say the requirement in one or two sentences. List limits and what counts as done.
+- Read the repo's rules and docs first, then the code: what is changed, who calls it, its tests, similar places. Look up a library's present behaviour instead of remembering it.
+- Independent parts become plans of their own. A plan has about ten steps at most.
+- Unclear points become written assumptions. What only Archit can decide is collected and asked once, at the end, by the lead. Mark each step that rests on it `waits for Archit`: the rest may be approved, but nobody builds those steps before the answer is in the plan and checked.
+- A dependency or shared file you find is linked in the ticket (`link` in `actions.md` of the `ticket` skill), with the reason.
+
+## 3. Draft
+Use `template.md`. Paths and symbols exist or are marked as new. Steps stand in order, each with a check that would fail if the step were done wrong. State approach, files and checks, not finished code. Say which checks need an emulator: those are yours, and they are grouped (`machines.md` of `team-lead`). Say what cannot be proven, and why.
+
+## 4. Check it yourself, before every round
+Walk through it as the one who has to build it, with the code open:
+- each criterion has a step that delivers it and a check that proves it;
+- every caller of what changes: the normal way, then errors, empty and broken input, timeouts, retries, a restart, two things at once; what is left behind after a failure;
+- one owner for each shared state, one place where each outcome is decided;
+- the strongest objection to your own approach, answered;
+- all sections still describe the same plan.
+
+Send it only when you expect it to pass.
+
+## 5. Validate, at most five rounds
+Start two fresh `plan-validator` helpers (Luna) together, one lens each, with the brief in `validators.md`. One generalist is enough only for at most three steps and two source files without shared state, concurrency, migration, sign-in or an outside interface.
+
+Judge every issue in the code: **valid**, **disproved** (say what the code shows) or **out of scope**. The verdict is yours, not theirs. For each valid blocking issue:
+- name what allowed it, and look for the same cause in the rest of the plan;
+- remove the cause with the smallest change; take away a moving part before adding a guard;
+- bring all sections in line, and add the check you missed to your own list.
+
+**Redesign instead of patching** when the mechanism itself is at fault, when two blocking issues of a round come from the same one, or when it fails a second time. The next round then checks the whole plan.
+
+Stop at the first round without a valid blocking issue. Fix small things that need no thought, and note the others. After five rounds the plan stays a draft and goes up (`limits.md` of `team-lead`). Nobody builds a draft.
+
+## 6. Approve and hand over
+Give the plan a version and the commit it was made against. Write the validation log and the reviewer brief. Tell the junior the version, what must not change, and what to ask before touching.
+
+## Amendments, at most three per ticket
+The junior sends facts, what they tried and a proposal. Check it, change the plan, validate the parts that changed and what depends on them, approve the new version. Work on those steps waits for it. A change of approach goes through architect and lead to Archit.
+
+Without a ticket the plan is a dated file in the folder the repo's docs name for plans, else `plans/`. Planning ends here: building is somebody else's step.

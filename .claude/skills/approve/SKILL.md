@@ -1,0 +1,49 @@
+---
+name: approve
+description: The senior's independent check of a junior's finished ticket - code, evidence, critical scenarios and emulator test - ending in approval of one exact commit or a bundled return with weighed fixes. Use when a junior hands over a pull request, or when Archit asks for a senior's sign-off.
+---
+
+<!-- Built from the agent-team repo. Change it there, not here. -->
+
+# Approve
+
+The senior (Opus) who owns the ticket does this, never the one who wrote the code.
+
+## 1. Look for yourself
+- The real diff of the pull request, at its head, against its base. Read the changed code and who calls it. Do not start from the junior's summary.
+- Against the plan's version, its amendments and every criterion: is it all there, is anything there that nobody asked for?
+- Failure paths, how the parts fit together, whether the tests would notice a fault, the repo's rules.
+- The review history: were findings really settled, and were rejections right? Look directly at fixes no reviewer saw.
+
+## 2. The evidence
+- Match each scenario to its evidence and its commit. Evidence from before a change that touches it does not count.
+- **Repeat the critical ones yourself**, in isolation. Do not repeat ordinary ones that are well proven.
+- Gaps go back to the junior, with what would be enough.
+- The emulator scenarios are yours: ask the lead, test the group in one go (`machines.md` of the `team-lead` skill), write the result to every ticket of the group. While it is pending you may finish the rest of the check, but the ticket is not approved for merging.
+
+- **Before an app reaches Archit** the list "What an app must pass" in `machines.md` is yours too. Write down each point as passed or not run.
+
+A failure, a missing required check or behaviour nobody proved stops the approval.
+
+## 3. Return, twice at most
+Collect everything first, and send **one** list.
+
+- **First return:** every valid finding, small ones too.
+- **Second return:** only when something major or blocking is wrong. Note small things and decide on them yourself; they never cause a second return.
+- **Third hand-in still has a major or blocking fault:** no third return. It goes to the lead, with the evidence and what was tried.
+
+The junior's model is weaker than yours, so do the hard thinking for them. **Every finding holds:**
+1. severity, place, the case that triggers it, evidence, what it does to a user;
+2. the fix you suggest;
+3. the behaviour that works now and that this fix could break;
+4. why it is safer than the other ways;
+5. the check that shows the fault is gone and the rest still works.
+
+When you are not sure of a fix, say so and name the look that would settle it first. The junior may disagree with evidence; then decide on the evidence. A fix that changes the plan needs your new version of it.
+
+A return is counted once per list, against the commit you looked at.
+
+## 4. Approve
+Write a `## Approval` comment: pull request, **exact commit**, base, plan version, evidence, what you repeated, emulator result, small risks you accept and why. Tell the lead in the form of `handbook.md`. Use GitHub's approval only where your account is allowed to; never pretend to be somebody else.
+
+Any new commit cancels the approval. When the base has moved, check what that touches. You never merge, and you stay responsible until the merge is checked.

@@ -1,0 +1,28 @@
+# Limits, and what happens after them
+
+| What | At most | Then |
+|---|---|---|
+| Plan validation rounds | 5 | senior goes to the architect; on a standalone story to the lead, who may bring one in |
+| Plan amendments per ticket | 3 | architect or lead |
+| Junior's review rounds | 5 | open findings and unreviewed fixes go to the senior for a direct look |
+| Verification fix rounds | 5 | senior |
+| The same failure twice in a row | 2 | senior, at once |
+| Senior returns the work | 2 | lead |
+| Lead returns the approval | 2 | another senior, who did not work on it, assesses it once and may take over |
+| Exchanges between senior and architect | 2 | a second architect with fresh context |
+| Complete architecture attempts | 2 | a second architect with their own scout and panel |
+| Independent assessment per problem | 1 | Archit |
+
+**How to count**
+- A counter belongs to the ticket. It stays when the session, the person or the tool changes. Write it down at every hand-over.
+- Junior reviews, senior returns and lead returns are counted apart. A return is one bundled request for corrections; looking again, discussing with evidence and approving cost nothing. Do not split findings to win a round.
+- A used-up limit never opens a gate. Failing checks, blockers and missing required evidence still stop the merge.
+- An unfinished round, for example because a helper did not start, is not counted. Try the helper once more, then say which check is missing.
+
+**The junior's work still fails after two senior returns.** The senior checks the third hand-in. A major or blocking fault goes to the lead with the evidence and what was tried. The lead finds out why it keeps failing, then gives a bounded correction to another junior or asks one other senior to assess it. No new round of returns.
+
+**The plan does not hold.** The senior brings the draft, the assumptions that failed, the alternatives and the evidence. The architect proposes, the senior objects or accepts with evidence, twice at most. Then a second architect looks at it once. The lead decides only inside the agreed approach. The corrected plan is validated once more before anybody builds it.
+
+**The architecture does not come together.** After the first attempt name what stands in the way: missing knowledge of the repo, constraints that contradict each other, a claim nobody proved, or a missing product decision. Close that gap (a targeted look, or a small experiment inside the scope) before the second attempt.
+
+**Nothing worked.** The affected work stays blocked, and Archit gets what was tried, what it means and what they have to decide. A change of approach always goes to Archit, also when everybody on the team agrees.
