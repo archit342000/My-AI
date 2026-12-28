@@ -1,6 +1,6 @@
 # The validators
 
-Two `plan-validator` helpers per round, fresh each time, together. Give each: the requirement and criteria, the plan's text (they have no Jira), the repo and its commit, their lens, and the answer form. From the second round also: which sections changed, and last round's valid blocking issues. Never your reasoning, nor the validation log.
+Two `plan-validator` helpers per round, fresh each time, together. Give each: the requirement and criteria, the plan's text (they have no Jira), a checkout at exactly the commit the plan is made against (they cannot run git: make a worktree for it, for pinned sibling repos too), their lens, and the answer form. From the second round also: which sections changed, and last round's valid blocking issues. Never your reasoning, nor the validation log.
 
 **Lens 1: requirement and rules**
 - Every part of the requirement and every criterion has a step, and a check that proves it. Nothing asked for is excluded; nothing unasked is planned.

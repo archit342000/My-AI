@@ -17,6 +17,7 @@
 - A counter belongs to the ticket. It stays when the session, the person or the tool changes. Write it down at every hand-over.
 - Junior reviews, senior returns and lead returns are counted apart. A return is one bundled request for corrections; looking again, discussing with evidence and approving cost nothing. Do not split findings to win a round.
 - A used-up limit never opens a gate. Failing checks, blockers and missing required evidence still stop the merge.
+- Plan validation is counted per version: the first plan has five rounds, and each of the three amendments has five of its own for what it changes. Write them down apart (`plan 2/5, amendment 1: 1/5`).
 - An unfinished round, for example because a helper did not start, is not counted. Try the helper once more, then say which check is missing.
 
 **The junior's work still fails after two senior returns.** The senior checks the third hand-in. A major or blocking fault goes to the lead with the evidence and what was tried. The lead finds out why it keeps failing, then gives a bounded correction to another junior or asks one other senior to assess it. No new round of returns.

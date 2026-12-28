@@ -37,7 +37,7 @@ A standalone story has no architect. **The senior plans; a junior never does.** 
 2. Claim it. Write down: scope, stop point, base branch, acceptance criteria, dependencies, decisions already made.
 3. See what exists: an approved plan, a branch, a pull request, limits already used. Go on from there; never start again.
 4. For an epic get the design first (`architect`), unless there is an agreed one. Create the stories it needs, after looking for ones that exist.
-5. Assign. A brief stands alone: role, ticket, repo, base commit, branch and worktree, the plan version, limits left, what is off limits, where to answer. Do not paste conversations.
+5. Assign. How to start or reuse people is in `tool.md`; never leave it to Archit. A brief stands alone: role, ticket, repo, base commit, branch and worktree, the plan version, limits left, what is off limits, where to answer. Do not paste conversations.
 
 Keep one table in this conversation: ticket, people with their session names, stage, branch and commit, plan version, limits used, what comes next. After a restart rebuild it from Jira, the branches and the pull requests, not from memory.
 
