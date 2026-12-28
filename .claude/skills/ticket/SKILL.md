@@ -1,6 +1,6 @@
 ---
 name: ticket
-description: Read and maintain Archit's Jira tickets and epics - create, list, show, start, close, update, link, order - and the record of who holds a ticket, with which tool, and what was already planned or built. Use when a ticket key such as BUR-12 is named, when Archit asks for something in Jira, or as part of team delivery.
+description: Read and maintain Archit's Jira tickets and epics - create, list, show, start, close, update, link, order - and the record of who holds a ticket, with which tool, and what was already planned or built. Use when a ticket key such as ABC-12 is named, when Archit asks for something in Jira, or as part of team delivery.
 argument-hint: "<create|list|show|start|close|update|link|unlink|order|epic> [KEY or text]"
 ---
 

@@ -38,7 +38,7 @@ A cloud session that cannot write to others uses its pull request: the hand-off,
 Junior to senior; senior to architect (epic) or lead; lead to anybody. Point to the ticket, the plan or the pull request instead of copying them.
 
 ```text
-Ticket: BUR-12            Stage: implementation
+Ticket: ABC-12            Stage: implementation
 Status: blocked | done | needs a decision | going on
 What: one or two sentences
 Looked at: files, callers, tests
@@ -49,7 +49,7 @@ Need: the answer or approval I am waiting for
 A senior's approval to the lead:
 
 ```text
-Ticket: BUR-12            Status: approved
+Ticket: ABC-12            Status: approved
 Pull request and commit: #24 at 1a2b3c4
 Plan: version 2, validated in 2 rounds
 Reviews: clean after 3 rounds
