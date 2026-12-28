@@ -42,12 +42,12 @@ Judge every issue in the code: **valid**, **disproved** (say what the code shows
 
 **Redesign instead of patching** when the mechanism itself is at fault, when two blocking issues of a round come from the same one, or when it fails a second time. The next round then checks the whole plan.
 
-Stop at the first round without a valid blocking issue. Fix small things that need no thought, and note the others. After five rounds the plan stays a draft and goes up (`limits.md` of `team-lead`). Nobody builds a draft.
+Stop at the first round without a valid blocking issue. Fix wording, a path or a missing check without a new round, and note the others. Anything that changes what is built, a pin or a visible thing gets another round. After five rounds the plan stays a draft and goes up (`limits.md` of `team-lead`). Nobody builds a draft.
 
 ## 6. Approve and hand over
 Give the plan a version and the commit it was made against. Write the validation log and the reviewer brief. Tell the junior the version, what must not change, and what to ask before touching.
 
 ## Amendments, at most three per ticket
-The junior sends facts, what they tried and a proposal. Check it, change the plan, validate the parts that changed and what depends on them, approve the new version. Work on those steps waits for it. A change of approach goes through architect and lead to Archit.
+The junior sends facts, what they tried and a proposal. Check it, change the plan, validate the parts that changed and what depends on them, approve the new version. The Plan field always holds the **whole** plan as it stands now, with its version; what changed and why goes into a comment. Work on those steps waits for it. A change of approach goes through architect and lead to Archit.
 
 Without a ticket the plan is a dated file in the folder the repo's docs name for plans, else `plans/`. Planning ends here: building is somebody else's step.
