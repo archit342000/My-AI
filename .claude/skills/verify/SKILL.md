@@ -37,7 +37,7 @@ Tests that stay in the repo go where a fault would be silent or costly. Keep the
 - Expected something wrong? Do not edit the expectation. Mark the scenario as replaced, give the reason with the requirement's words, and add a new one.
 
 ## 4. Failures
-Say which it is: fault in the change, in the helper script, in the environment, or a wrong expectation. The junior fixes only the first in the code, with a cause found by reading. At most five fix rounds per ticket, and two identical failures in a row go to the senior at once.
+Say which it is: fault in the change, in the helper script, in the environment, or a wrong expectation. The junior fixes only the first in the code, with a cause found by reading. At most five fix rounds per ticket (per piece, when the plan splits it), and two identical failures in a row go to the senior at once.
 
 After a fix run again: what failed, what has no result yet, and every scenario whose files changed since its result (compare with the commit or hashes noted there). An older pass is carried forward only when its files are the same, and you say so.
 

@@ -15,6 +15,7 @@ Branch: <name> at <commit>   Pull request: <link or none>
 Plan: version <n>, approved by <role>, base <commit> | draft | none
 Limits used: plan <n>/5, amendments <n>/3, review <n>/5, fixes <n>/5, senior returns <n>/2, lead returns <n>/2
 Escalations: <none, or: exchanges with the architect <n>/2, architecture attempts <n>/2, independent assessment <n>/1, and what about>
+Pieces: <only when the plan splits the ticket, one line each: piece, junior, branch at commit, pull request, stage, review <n>/5, fixes <n>/5>
 Updated: <date and time>
 Next: <one line>
 ```

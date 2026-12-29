@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Waits for a hand-over in a branch or its pull request, then ends. Run it in the background: its end wakes the lead.
+#
+#   watch.sh mark CHECKOUT BRANCH                  prints how things stand now; run it BEFORE the message goes out
+#   watch.sh wait CHECKOUT BRANCH MARK [MINUTES]   ends with one line (default 15 minutes):
+#     CHANGED ...  something new, and quiet for two minutes since     (exit 0)
+#     QUIET ...    nothing new in that time: go and look              (exit 3)
+#     BLIND ...    GitHub could not be read five times running        (exit 4)
+#   Every line ends with the mark for the next wait. Reads only, changes nothing.
+set -uo pipefail
+every=${WATCH_EVERY:-30} settle=${WATCH_SETTLE:-120}
+usage() { sed -n '2,11p' "$0" >&2; exit 2; }
+[ $# -ge 3 ] || usage
+what=$1 dir=$2 branch=$3
+git -C "$dir" rev-parse --git-dir >/dev/null || exit 2
+
+# head of the branch + a sum over the pull request (text, state, comments, reviews); fails when either cannot be read
+mark() {
+  local head pr=none
+  head=$(GIT_TERMINAL_PROMPT=0 timeout 60 git -C "$dir" ls-remote origin "refs/heads/$branch" 2>/dev/null) || return 1
+  head=${head%%[[:space:]]*}
+  if [ -z "${WATCH_NO_PR:-}" ] && command -v gh >/dev/null; then
+    pr=$(cd "$dir" && timeout 60 gh pr list --head "$branch" --state all --limit 5 --json number,title,body,state,isDraft,comments,reviews 2>/dev/null) || return 1
+    pr=$(printf %s "$pr" | cksum | cut -d' ' -f1)
+  fi
+  echo "${head:-none}/$pr"
+}
+
+case $what in
+mark) mark || { echo "cannot read GitHub" >&2; exit 4; } ;;
+wait)
+  [ $# -ge 4 ] || usage
+  [[ $4 == */* ]] || usage
+  old=$4 last=$4 since=$SECONDS failed=0
+  end=$((SECONDS + ${WATCH_SECONDS:-$((${5:-15} * 60))}))
+  while :; do
+    if now=$(mark); then
+      failed=0
+      [ "$now" = "$last" ] || { last=$now since=$SECONDS; }
+      if [ "$last" != "$old" ] && [ $((SECONDS - since)) -ge "$settle" ]; then
+        echo "CHANGED $branch, next mark: $last"; exit 0
+      fi
+    else
+      failed=$((failed + 1))
+      [ $failed -lt 5 ] || { echo "BLIND $branch, GitHub cannot be read, next mark: $old"; exit 4; }
+    fi
+    if [ $SECONDS -ge $end ]; then
+      # still being pushed to at the end of the time: that is news too
+      [ "$last" = "$old" ] || { echo "CHANGED $branch, still moving, next mark: $last"; exit 0; }
+      echo "QUIET $branch, nothing new, next mark: $old"; exit 3
+    fi
+    sleep "$every"
+  done ;;
+*) usage ;;
+esac

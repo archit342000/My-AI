@@ -19,10 +19,14 @@ What is deliberately left alone.
 
 ## Steps
 ### Step 1: <name>
-- Depends on: none
+- Depends on: none   Piece: A
 - Files: `path` (change | new), with the symbols
 - Change: what to do, clear enough to act on
 - Check: the test, command or result that proves it
+
+## Pieces
+| Piece | Steps | Files it owns | Needs first |
+What can be built at the same time, one junior each. Or: one piece, and why.
 
 ## Tests
 What to add or change, and the commands. Tests go where a fault would be silent or costly.
