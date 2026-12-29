@@ -1,6 +1,6 @@
 ---
 name: batch-autopilot
-description: Deliver a whole epic or several tickets with the team, in parallel where their dependencies allow, with one senior per chain, one junior per ticket, combined testing and a merge order. Use when Archit hands over an epic or a list of tickets.
+description: Deliver a whole epic or several tickets with the team, in parallel where their dependencies allow, with one senior per chain, one junior per independent piece, combined testing and a merge order. Use when Archit hands over an epic or a list of tickets.
 ---
 
 <!-- Built from the agent-team repo. Change it there, not here. -->
@@ -18,8 +18,8 @@ Run by the lead (`team-lead` skill).
 
 ## 2. Give it to people
 - One senior per chain of dependent tickets, one per independent ticket. Where a chain splits, one per branch; where branches meet, one is responsible, and waits for all of them.
-- One junior per ticket being worked on, in the cloud, in a branch of its own.
-- Start everything that is ready at the same time. The longest chain comes first when something is scarce.
+- One junior per independent piece of a ticket, as its plan splits it, in the cloud, in a branch of its own.
+- Start everything that is ready at the same time: tickets, and the pieces inside them. The longest chain comes first when something is scarce.
 - Dependent tickets may be built on the branch of the one before, before it is merged. Their pull requests are stacked, and merged in order (`ship`).
 - **A blocker outside your list:** not started and nobody holds it, take it in. Held by another tool, or stopped: everything that depends on it waits, directly or through others, and you say so. Never build on a blocker that has no branch, and never merge on top of one that was stopped.
 

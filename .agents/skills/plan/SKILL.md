@@ -22,6 +22,8 @@ Read the ticket or requirement, the decisions, and `ownership.md` of the `ticket
 ## 3. Draft
 Use `template.md`. Paths and symbols exist or are marked as new. Steps stand in order, each with a check that would fail if the step were done wrong. State approach, files and checks, not finished code. Say which checks need an emulator: those are yours, and they are grouped (`machines.md` of `team-lead`). Say what cannot be proven, and why.
 
+**Say how the work splits.** Name the pieces that can be built at the same time, the files each one owns, and what really depends on what: code, a contract or a result that must exist first. A small fix that stands alone is a piece of its own. Two pieces never own the same file. When nothing can be split, say so and why.
+
 ## 4. Check it yourself, before every round
 Walk through it as the one who has to build it, with the code open:
 - each criterion has a step that delivers it and a check that proves it;

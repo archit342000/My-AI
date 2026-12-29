@@ -10,7 +10,9 @@ What does not need the laptop does not run on it.
 | browser tests in a headless browser | installs, and checks of services that run on the laptop |
 | reviews, simulations, long test runs | tests that need this computer's kernel, files or hardware |
 
-Architect and junior always work in the cloud. Lead and senior work on the laptop, and in the cloud when the laptop is not available. Several cloud sessions at once are fine; one per ticket, with borders and contracts between modules settled first, so that they do not edit the same files.
+Architect and junior always work in the cloud. Lead and senior work on the laptop, and in the cloud when the laptop is not available. Several cloud sessions at once are fine: one per independent piece, with borders and contracts settled in the plan first, so that they do not edit the same files.
+
+**Measurements and long checks never share a machine**, in the cloud or on the laptop: a busy machine spoils the numbers, and one would wait for the other. In the cloud each gets a session of its own.
 
 **A cloud session**
 - starts from a clone. Push the base first. It has no laptop files, no personal settings and no notes: the brief and the repo must hold everything.
@@ -28,7 +30,7 @@ Architect and junior always work in the cloud. Lead and senior work on the lapto
 ## Emulators
 1. **Nobody starts or uses one without the lead's approval**, also not one that is already running. When Archit says emulators are off limits, that holds for everybody until they lift it.
 2. **Only the senior tests on one.** The junior does everything else, Robolectric included.
-3. **One combined test for a group of dependent tickets,** on one emulator, when the group is ready. Not one each. Independent tickets share one when that fits.
+3. **One combined test for a group of dependent tickets,** on one emulator, when the group is ready. Not one each. Independent tickets share one when that fits. Setting up, and testing the version Archit has now, may come first, while the code is being built.
 4. Before starting: ask the lead; look at `adb devices`, the memory and the load; take the lock when the laptop has one.
 5. Start your own, without a window, read-only, on a free port, and name it in every command (`adb -s emulator-<port>`). Never touch another session's emulator or Archit's phone.
 6. Use invented data. A copy of real data needs Archit's yes and is removed afterwards.

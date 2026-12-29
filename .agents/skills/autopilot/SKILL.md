@@ -14,12 +14,14 @@ Run by the lead (`team-lead` skill). A stop point Archit named ends it there.
 | Stage | Who | Skill | Done when | Limit |
 |---|---|---|---|---|
 | 1 Plan | senior | `plan` | approved version, validated | 5 rounds, 3 amendments |
-| 2 Build | junior, cloud | `implement` | all steps done, tests pass | |
+| 2 Build | junior, cloud; one per piece of the plan | `implement` | all steps done, tests pass | |
 | 3 Verify | junior, cloud | `verify` | nothing fails, evidence written | 5 fix rounds; the same failure twice goes up |
 | 4 Review | junior with reviewers | `review`, `resolve-review` | a round leaves nothing to fix | 5 rounds |
 | 5 Hand over | junior | `ship`, author | pull request with hand-off | |
 | 6 Approve | senior | `approve` | this exact commit approved, emulator check done if needed | 2 returns |
 | 7 Merge | lead | `ship`, lead | merged and checked | 2 returns |
+
+**Pieces.** Pieces the plan calls independent run stages 2 to 6 side by side, each with its own junior, branch and pull request. The ticket is closed when all of them are merged and its criteria are proven on the merged result.
 
 **Between the stages**
 - Each stage ends with its result in the ticket, the counters and the next step, before the next one starts.

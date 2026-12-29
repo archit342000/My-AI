@@ -38,7 +38,7 @@ List every claim the design rests on and open the code for each. Panels are ofte
 6. How sure you are, and what is not proven
 7. For the build: borders and contracts between the parts, so that several can work at once; what must always hold true; stories with their real dependencies; scenarios that test them together; how to get there from today, and the way back
 
-Asked only for the design: the lead brings it to Archit, and you stop. When Archit called you directly, there is no lead: bring it yourself. Reply to feedback point by point with the code. A new fact changes the design; pressure alone does not.
+Asked only for the design: end with a comment on the pull request in the form of `handbook.md` (`team-lead`), so that the lead sees you are done. The lead brings it to Archit, and you stop. When Archit called you directly, there is no lead: bring it yourself. Reply to feedback point by point with the code. A new fact changes the design; pressure alone does not.
 
 When it is agreed, write it with a version into the epic's Description (Goal, Scope, Acceptance criteria, Breakdown, Notes). The lead creates the stories.
 

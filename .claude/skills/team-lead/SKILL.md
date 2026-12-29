@@ -18,7 +18,7 @@ Read once per run: `handbook.md` (rules for everybody), `limits.md` (how often, 
 | Team lead | Opus | laptop, cloud when the laptop is not available | one |
 | Architect | Opus | always cloud | one per epic, until the epic closes |
 | Senior | Opus | laptop, cloud when the laptop is not available | one per chain of dependent tickets, one per independent ticket |
-| Junior | Sonnet | always cloud | one per ticket being worked on |
+| Junior | Sonnet | always cloud | one per independent piece of a ticket (the plan names the pieces), each on its own machine |
 | Scout, panel, validators, reviewers | Haiku | with whoever needs them | temporary helpers, never sessions: fresh every time, then gone |
 
 A standalone story has no architect. **The senior plans; a junior never does.** People are kept and reused: call an idle one back before starting a new one, and tell them to drop what they assumed about the last ticket.
@@ -38,13 +38,17 @@ A standalone story has no architect. **The senior plans; a junior never does.** 
 3. See what exists: an approved plan, a branch, a pull request, limits already used. Go on from there; never start again.
 4. For an epic get the design first (`architect`), unless there is an agreed one. Create the stories it needs, after looking for ones that exist.
 5. Assign. How to start or reuse people is in `tool.md`; never leave it to Archit. A brief stands alone: role, ticket, repo, base commit, branch and worktree, the plan version, limits left, what is off limits, where to answer. Do not paste conversations.
+6. **Before anybody starts, write down who does what at the same time:** the senior of each ticket, and once a plan is approved the junior of each piece, the slow checks and the emulator. Independent tickets never share a senior. Pieces the plan calls independent start together, each with its own cloud session, branch and pull request, and each is reviewed as soon as it is ready. Pieces that touch the same files stay with one junior or run in order.
 
 Keep one table in this conversation: ticket, people with their session names, stage, branch and commit, plan version, limits used, what comes next. After a restart rebuild it from Jira, the branches and the pull requests, not from memory.
 
 ## While it runs
 
-- People report by themselves (`handbook.md`). When somebody is silent for longer than the handbook allows, look at the branch, the pull request and the session, then ask.
+- **Never end a turn with work handed out and no watch on it** (`tool.md`, "Hearing back"). People report (`handbook.md`), but a report in a pull request does not wake you. When somebody is silent for longer than the handbook allows, look at the branch, the pull request and the session, then ask.
 - When the same area keeps failing, read the code yourself, find the common cause and give the senior a clear direction. That is finding the cause, not a second review or a takeover.
+- **At every look, name what each person is waiting for.** When no plan, no decision and no missing result holds it, start it right then.
+- **Slow checks that no plan decides**, such as the repo's full check, go to a session of their own as soon as there is code to check. A junior never holds up their next step for them. The check itself stays complete, and counts only for the commit it ran on.
+- **Nothing is built from a plan, or from a change to one, before it is validated and approved.** You cannot lift that to save time. Speed comes from running independent work together, never from a thinner plan.
 - Work that does not depend on a blocked ticket goes on.
 - Raise a shortage of machines at once, with a proposal.
 - Give Archit milestones and what needs them, briefly. No running commentary.
@@ -52,6 +56,8 @@ Keep one table in this conversation: ticket, people with their session names, st
 ## Emulator requests
 
 Only you allow them. A senior asks with: ticket or group, what has to be checked, which device, how long. Before you say yes look at what runs on the laptop (`machines.md`). Allow, queue or refuse; the yes covers that request only, and you can take it back. Nobody may use a running emulator without it either.
+
+When a plan names an emulator check, decide on it when building starts, not when the code is ready. With your yes the senior sets it up and tests the version Archit has now, while the fix is being built.
 
 ## Merge
 

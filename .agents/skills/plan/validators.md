@@ -7,6 +7,7 @@ Two `plan-validator` helpers per round, fresh each time, together. Give each: th
 - No step breaks a rule in the repo's docs. Quote the rule.
 - The tests and docs the rules ask for are planned.
 - Named files and symbols exist or are marked as new. The sections agree with each other; steps depend only on earlier ones; nothing is left to be filled in.
+- The split into pieces is right: no file belongs to two pieces, every dependency between them is named, and none is claimed that does not exist.
 
 **Lens 2: what goes wrong**
 - Build it in your head exactly as written, then run it: the normal way, errors, timeouts, retries, a restart, empty or broken input, two at once.

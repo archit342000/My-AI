@@ -17,7 +17,15 @@ Lead, architect and senior: Opus. Junior: Sonnet. Scout, panel, validators, revi
 - If an agent cannot start helpers itself, the lead starts them for it and passes their answers on unchanged.
 
 ## Hearing back
-A cloud session cannot write to a laptop session, unless Archit allowed it on their device; do not ask for that. Cloud sessions can write to each other. The pull request is the mailbox: the junior puts its hand-off there (`ship`), and opens a draft pull request with the question when it is stuck. The lead or senior reads it; answers go by `SendMessage` to the session's name, or as a comment on the pull request when that fails. Look every 5 minutes while work is running, silently when nothing changed.
+A cloud session cannot write to a laptop session, unless Archit allowed it on their device; do not ask for that. Cloud sessions can write to each other. The pull request is the mailbox: the junior puts its hand-off there (`ship`), and opens a draft pull request with the question when it is stuck. The lead or senior reads it; answers go by `SendMessage` to the session's name, or as a comment on the pull request when that fails.
+
+**Nothing wakes you by itself.** When your turn ends, a finished cloud session stays unnoticed until Archit writes. So no turn ends with work handed out and no watch running:
+1. Before the message goes out: `bash ~/.claude/skills/team-lead/watch.sh mark <checkout> <branch>`.
+2. After it: `bash ~/.claude/skills/team-lead/watch.sh wait <checkout> <branch> <mark> 5` with `run_in_background`. Its end wakes you. One watch for each branch; in a cloud session the path is `.claude/skills/team-lead/watch.sh`.
+3. `CHANGED`: read the branch and the pull request. A hand-over: act on it at once. Only progress: watch again with the new mark, 15 minutes, and say nothing.
+4. `QUIET` or `BLIND`: see with `ListAgents` whether the session runs. Running: watch again. Idle with nothing handed in: ask it once, then use the dispatcher.
+
+For a session on this laptop use `SendMessage` with `notify_when_idle: true` instead. The junior or architect ends its work with a comment on the pull request in the form of `handbook.md`; say so in the brief.
 
 ## Files
 Skills: `~/.claude/skills` on the laptop, `.claude/skills` in a repo. Roles: `agents/` beside them.

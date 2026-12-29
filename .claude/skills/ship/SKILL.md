@@ -38,6 +38,6 @@ A gap goes to whoever owns it. A new commit needs a new approval.
 
 **After merging**
 1. The same team checks the affected path on the merged result; results that still apply may be used.
-2. Write it to the ticket, set the claim to `done`, tick proven criteria, close the ticket. Then release what was waiting, with the new base.
+2. Write it to the ticket, set the claim to `done`, tick proven criteria, close the ticket. With pieces: only once the last one is merged. Then release what was waiting, with the new base.
 3. **Something broke:** hold what depends on it, note the commit and what it does, and give it to the same senior and junior. Prefer a small, reviewed fix. For serious damage consider a reviewed revert, when it stands alone and the data allows it. Normal approval applies. Never rewrite shared history. Go on only when the repair is checked.
 4. Remove only worktrees the team made, that are clean and merged. Branches stay until Archit agrees to delete them.

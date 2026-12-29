@@ -1,6 +1,6 @@
 ---
 name: junior-dev
-description: Implement one planned ticket and own its evidence and pull request.
+description: Implement one planned ticket, or one piece of it, and own its evidence and pull request.
 model: sonnet
 ---
 
