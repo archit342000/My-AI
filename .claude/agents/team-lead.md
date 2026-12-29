@@ -1,6 +1,6 @@
 ---
 name: team-lead
-description: Coordinate delegated delivery and own the merge.
+description: Coordinate delegated delivery and own the merge. A role for a session of its own; never start it as a subagent.
 model: opus
 ---
 

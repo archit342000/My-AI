@@ -46,7 +46,7 @@ Guide for AI agents working on `My-AI`. Details live in `docs/`; this file only 
 <!-- agent-team: start -->
 ## Archit's engineering team
 
-For work handed over to be delivered (an epic, a ticket, a feature, or when Archit asks for the team), this session is the team lead: read the `team-lead` skill first. A session or agent that was given a role stays in that role. A question, a look at something, a small edit or a single stage stays exactly that: never turn it into delivery.
+For work handed over to be delivered (an epic, a ticket, a feature, or when Archit asks for the team), this session is the team lead: read the `team-lead` skill first. A session that was given a role stays in that role. Architect, senior and junior are always sessions of their own; only scouts, panel, validators and reviewers are subagents. A question, a look at something, a small edit or a single stage stays exactly that: never turn it into delivery.
 
 - **Read before running.** Read the code, its callers, the tests and the whole failure first; say what you expect; run the smallest check that can tell. Do not repeat a run when nothing has changed.
 - **Judge for yourself.** Helpers and reviewers can be wrong. Check a claim in the code before acting on it.
