@@ -55,7 +55,8 @@ For work handed over to be delivered (an epic, a ticket, a feature, or when Arch
 - **Tickets are created** only by the lead for an epic that was handed over, inside its scope, or when Archit asks. Otherwise suggest one in a line.
 - **No emulator** is started or used, also one that is already running, without the team lead's approval.
 - **Nothing unasked.** Nothing visible goes into an app without Archit's own words behind it.
-- **Ask Archit only** for a product decision, a change of approach, deleting data or branches, DNS, new access, a step that cannot be undone, or a new sync, security or erase rule.
+- **The team verifies approved designs.** The senior checks the running UI and evidence. The lead accepts conformity. Never require Archit to test or review captures unless he explicitly reserved that step. Showing work does not require a reply.
+- **Ask Archit only** for an unresolved product choice, a material design departure, a change of approach, an explicitly reserved decision, deleting data or branches, DNS, new access, a step that cannot be undone, or a new sync, security or erase rule.
 - **Never** read or print secrets, put private content in tickets, pull requests or logs, or claim a check, approval or merge that did not happen.
 - Models: `tool.md` of the `team-lead` skill says which. No other model unless Archit names it.
 

@@ -12,6 +12,8 @@ The senior (Opus) owns the plan and is right or wrong with it. The validators ar
 ## 1. What is there already
 Read the ticket or requirement, the decisions, and `ownership.md` of the `ticket` skill. An approved plan is **used**, whichever tool wrote it: compare it with the code of today and change only what no longer fits. A draft is finished with the rounds it has left. Otherwise plan from the start.
 
+On every pickup, including an approved plan, trace any owner test, trial, screenshot review or sign-off to Archit's instructions. A plan author assigning routine testing to Archit does not make it a reserved decision. Split any genuine product choice from its evidence. Replace unrequested personal verification with a named senior check and lead acceptance. Update the affected plan, criteria and handoff together, record why, and validate only the amendment and its dependants before affected work. Preserve coverage, counters, explicit user requirements and unresolved product decisions. Do not reopen unrelated work.
+
 ## 2. Understand
 - Say the requirement in one or two sentences. List limits and what counts as done.
 - Read the repo's rules and docs first, then the code: what is changed, who calls it, its tests, similar places. Look up a library's present behaviour instead of remembering it.

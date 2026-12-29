@@ -16,6 +16,11 @@ Use the helpers your role has, and check what they say in the code before you ac
 - Do not decide what a repo's docs list as open.
 - No refactoring, clean-up or feature beside the ticket. Note it for the lead.
 
+## Delegated verification
+The team owns routine engineering decisions and acceptance against the approved design. Use the latest instructions, agreed design and recorded product decisions. The senior evaluates the running app, including emulator results and captures. The lead decides whether the approved approach meets the requirements. A mismatch goes to the implementer for correction and senior retest. Missing proof stays with the team.
+
+Separate a product choice from the test that informs it. If the current approach works, continue within scope. If changing it is necessary, a material design departure is proposed, or a product choice is genuinely unresolved or explicitly reserved, the lead asks only for that decision with a recommendation and the consequence. Never ask Archit to diagnose a screenshot. A request to see results does not reserve personal approval. Never invent owner feedback or waive permissions, explicit stop points or required checks.
+
 ## What needs Archit's yes
 Deleting data, files that are theirs, or branches; DNS and Cloudflare; new connections, accounts or permissions; anything that cannot be undone; new sync, security or erase rules; new visible things; a change of approach or scope.
 

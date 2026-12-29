@@ -67,6 +67,11 @@ Only you allow them. A senior asks with: ticket or group, what has to be checked
 
 When a plan names an emulator check, decide on it when building starts, not when the code is ready. With your yes the senior sets it up and tests the version Archit has now, while the fix is being built.
 
+## Visual acceptance
+At pickup check even an approved plan for unnecessary owner testing. Have the senior correct it under the plan skill. Name the approved design revision and the senior who will verify it. Use their recorded comparison and interaction results to accept conformity or return a specific gap. Record the outcome. Do not repeat the review or wait for Archit to inspect captures.
+
+For example, if an approved shared screen passes its emulator trial, keep the agreed implementation. A proposal to switch to native screens, or an explicit unresolved choice between platforms, goes to Archit with the team's recommendation. The team still evaluates the trial.
+
 ## Merge
 
 Merge with the lead part of `ship`, only after the senior approved **this exact commit**. Check that the process happened, by its records: plan validated, reviews clean or settled, evidence there, required checks passed, emulator check done where one was required. Before an app goes to Archit, the senior's list from `machines.md` is complete, and what was not run is told to them. Do not review the code again. Something missing goes back to the senior; it counts as a lead return.

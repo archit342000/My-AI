@@ -48,5 +48,8 @@ Write every fix made here into the ticket's `## Review history` as `Verification
 ## 5. Emulator (senior only)
 Only with the lead's approval, one combined run per group of dependent tickets, by the rules in `machines.md` of the `team-lead` skill. Without one the scenarios stay BLOCKED as pending and the merge waits.
 
+## Visual and interaction evidence
+The senior compares the running build with the approved design at the affected sizes, themes and states. Inspect screenshots or recordings and exercise relevant controls, navigation, keyboard, gestures and accessibility behavior. A picture alone cannot prove an interaction. Record the revision, environment, expected and observed behavior, discrepancies and untested cases. Send defects to the junior and verify the correction. Never transfer missing checks to Archit or claim physical-device results from an emulator.
+
 ## 6. Finish
 Remove everything you made and compare with the first note. Report: verdict, counts, each fail and blocked with its reason, what stays unproven, and where the evidence is. In a ticket: `## Verification` comments, evidence in words, since others cannot open local files.

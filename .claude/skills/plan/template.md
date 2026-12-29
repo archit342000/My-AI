@@ -40,7 +40,7 @@ What to add or change, and the commands. Tests go where a fault would be silent 
 What can go wrong, what it would do, how to undo it.
 
 ## For Archit
-Only what nobody else can decide: the question, the choices, the recommendation.
+Only unresolved product choices or reserved decisions, with the source of the reservation and a recommendation. Write none if there are no such decisions. Put visual and interaction checks in the team's verification steps with the design revision, senior, expected result and required evidence. Personal testing needs an explicit request.
 
 ## Done when
 - [ ] checkable outcomes
