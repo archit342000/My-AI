@@ -1,3 +1,4 @@
+import ast
 import json
 import shutil
 import tempfile
@@ -104,6 +105,18 @@ def test_index_route(client):
         assert response.status_code == 200
         assert response.data == b"index html content"
         mock_send.assert_called_with('static', 'index.html')
+
+def test_main_runs_without_debug_mode():
+    """The app's address is public behind a login, so it starts without debugger and reloader."""
+    with open(os.path.join(os.path.dirname(__file__), "..", "app.py"), encoding="utf-8") as source:
+        tree = ast.parse(source.read())
+    calls = [node for node in ast.walk(tree)
+             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "run"
+             and isinstance(node.func.value, ast.Name) and node.func.value.id == "app"]
+    assert len(calls) == 1
+    options = {keyword.arg: keyword.value for keyword in calls[0].keywords}
+    for name in ("debug", "use_reloader"):
+        assert isinstance(options[name], ast.Constant) and options[name].value is False
 
 def test_chat_route(client):
     """Test the chat route serves index.html in legacy mode."""
