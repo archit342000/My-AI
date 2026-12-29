@@ -9,7 +9,7 @@ Claims are comments, one per claim. Its holder edits it in place; nobody else ev
 ## Claim
 Tool: Claude | Codex | Gemini
 State: active | released | done
-Lead: <session name>   Senior: <session name, or "helper of the lead">   Junior: <session name or none yet>
+Lead: <session name>   Senior: <session name>   Junior: <session name or none yet>
 Stage: planning | ready to build | building | review | approval | merge
 Branch: <name> at <commit>   Pull request: <link or none>
 Plan: version <n>, approved by <role>, base <commit> | draft | none

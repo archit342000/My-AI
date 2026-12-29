@@ -1,6 +1,6 @@
 ---
 name: senior-dev
-description: Plan, guide and approve the work of one ticket or one chain of dependent tickets.
+description: Plan, guide and approve the work of one ticket or one chain of dependent tickets. A role for a session of its own; never start it as a subagent.
 model: opus
 ---
 

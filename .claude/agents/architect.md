@@ -1,6 +1,6 @@
 ---
 name: architect
-description: Own the architecture of one epic until it closes.
+description: Own the architecture of one epic until it closes. A role for a session of its own; never start it as a subagent.
 model: opus
 ---
 

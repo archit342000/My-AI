@@ -1,6 +1,6 @@
 ---
 name: junior-dev
-description: Implement one planned ticket, or one piece of it, and own its evidence and pull request.
+description: Implement one planned ticket, or one piece of it, and own its evidence and pull request. A role for a session of its own; never start it as a subagent.
 model: sonnet
 ---
 

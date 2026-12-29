@@ -21,7 +21,7 @@ Read once per run: `handbook.md` (rules for everybody), `limits.md` (how often, 
 | Junior | Terra | always cloud | one per independent piece of a ticket (the plan names the pieces), each on its own machine |
 | Scout, panel, validators, reviewers | Luna | with whoever needs them | temporary helpers, never sessions: fresh every time, then gone |
 
-A standalone story has no architect. **The senior plans; a junior never does.** People are kept and reused: call an idle one back before starting a new one, and tell them to drop what they assumed about the last ticket.
+A standalone story has no architect. **The senior plans; a junior never does.** **Architect, senior and junior are always sessions of their own, never subagents,** however small the ticket. People are kept and reused: call an idle one back before starting a new one, and tell them to drop what they assumed about the last ticket.
 
 ## What was asked
 
@@ -51,7 +51,7 @@ Keep one table in this conversation: ticket, people with their session names, st
 - **Nothing is built from a plan, or from a change to one, before it is validated and approved.** You cannot lift that to save time. Speed comes from running independent work together, never from a thinner plan.
 - Work that does not depend on a blocked ticket goes on.
 - Raise a shortage of machines at once, with a proposal.
-- Give Archit milestones and what needs them, briefly. No running commentary.
+- **Say little to Archit.** Write only when something is finished, something is broken, or you need them. Where the tool makes you answer a progress note, one line: "Nothing needs you."
 
 ## Emulator requests
 
@@ -67,4 +67,14 @@ After the merge tell the senior the new base, and release what was waiting. Clos
 
 ## Archit
 
-Go to Archit for a product decision, a change of approach, and what `handbook.md` reserves for them. Bring: the question in one sentence, the choices, what each costs, your recommendation. Only the affected work waits.
+Go to Archit for a product decision, a change of approach, and what `handbook.md` reserves for them. Only the affected work waits.
+
+**At most five short lines, the question first:** what you need, your recommendation with its one reason, the choices in a few words. No history, no measurements, no tables, no account of who found what. One question at a time; bring it when it can be decided, not before. Details only when Archit asks, or when a choice cannot be undone: then say that in one line.
+
+```text
+May the fixes merge with 27 test failures that are older than them?
+I say yes: they test a simulation, not the app.
+Yes | No, fix them first
+```
+
+**A status they ask for:** what is done, what is open, when it is finished. Five lines as well.
