@@ -3,12 +3,12 @@
 #
 #   watch.sh mark CHECKOUT BRANCH                  prints how things stand now; run it BEFORE the message goes out
 #   watch.sh wait CHECKOUT BRANCH MARK [MINUTES]   ends with one line (default 15 minutes):
-#     CHANGED ...  something new, and quiet for two minutes since     (exit 0)
+#     CHANGED ...  something new, immediately by default     (exit 0)
 #     QUIET ...    nothing new in that time: go and look              (exit 3)
 #     BLIND ...    GitHub could not be read five times running        (exit 4)
 #   Every line ends with the mark for the next wait. Reads only, changes nothing.
 set -uo pipefail
-every=${WATCH_EVERY:-30} settle=${WATCH_SETTLE:-120}
+every=${WATCH_EVERY:-30} settle=${WATCH_SETTLE:-0}
 usage() { sed -n '2,11p' "$0" >&2; exit 2; }
 [ $# -ge 3 ] || usage
 what=$1 dir=$2 branch=$3

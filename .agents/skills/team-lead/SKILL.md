@@ -42,6 +42,14 @@ A standalone story has no architect. **The senior plans; a junior never does.** 
 
 Keep one table in this conversation: ticket, people with their session names, stage, branch and commit, plan version, limits used, what comes next. After a restart rebuild it from Jira, the branches and the pull requests, not from memory.
 
+## Shared work and handoffs
+
+Before dispatch, add each shared path to the work table with its current writer, next writer, base and release condition. Include exports, styles, dependency files, generated outputs and their sources. Agree the order with the seniors once. A free path is assigned immediately. Queue only the overlapping edits. A successor may stack on a stable published commit when the plan allows it. Tell both owners when that commit changes. Recheck the affected combination before landing.
+
+Watch all active sessions together. On a handoff, blocker, failed check or approval, act immediately and renew the watch for the rest. Answer side questions inline and resume supervision in the same turn. After interruption, reconcile outstanding handoffs and restore watches first. If a watch goes blind, check the session and remote directly. A silent or stopped session is never evidence of completion.
+
+As soon as an approval arrives, apply the merge checks below and land the verified commit in dependency order. Do not wait for unrelated pieces. If a check is missing, name it and its owner. Notify successors of the landed base and verify the merged result before releasing work that requires it.
+
 ## While it runs
 
 - **Never end a turn with work handed out and no watch on it** (`tool.md`, "Hearing back"). People report (`handbook.md`), but a report in a pull request does not wake you. When somebody is silent for longer than the handbook allows, look at the branch, the pull request and the session, then ask.

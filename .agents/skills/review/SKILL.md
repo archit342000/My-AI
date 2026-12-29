@@ -11,9 +11,11 @@ description: Review a change with two fresh, independent reviewers, check every 
 - The base, the head and all changed files, new ones included. Freeze the change while it is being reviewed: note the commit, or keep a copy of the diff.
 - The requirement, the criteria and the plan's reviewer brief. Without a requirement say so.
 - The repo's rules that apply, by path. Tests that failed before.
-- The round: one more than the `### Round N` headings in the ticket's `## Review history` (or in the earlier reports). **Rounds 1 and 2: the whole change. From round 3: what the fixes changed, `Verification fix` entries included, who calls it, and what is still open.** When it is not known what changed since the last round, review everything.
+- The round: one more than the `### Round N` headings for this piece in the ticket's `## Review history` (or in the earlier reports). **Rounds 1 and 2: the whole change. From round 3: what the fixes changed, `Verification fix` entries included, who calls it, and what is still open.** When it is not known what changed since the last round, review everything.
 
 Leave out plans, evidence and logs.
+
+In delivery, review independent pieces concurrently as soon as each has a stable diff. Include the callers and any available integration evidence. Report a confirmed blocker immediately, then complete the round and bundle the findings. Separate blocking defects from minor findings and apply the existing resolution rules. Escalate the same failure twice in a row immediately. Track review and verification rounds per piece, senior and lead returns across the ticket. Reassignment never resets them.
 
 ## 2. Two reviewers, every round
 Start two fresh `code-reviewer` helpers (Luna) together, one lens each, with the brief in `reviewers.md`. However small the change is, reading it yourself does not replace them. For a very large change (over about 1,000 lines or 30 files) split each lens by files.

@@ -20,6 +20,8 @@ Size it to the change: for a small one, one normal scenario per criterion, the e
 
 Tests that stay in the repo go where a fault would be silent or costly. Keep the whole suite quick. Rules for syncing or merging are first proven with a small model that is run with random orders.
 
+During implementation, run available scenarios against pinned combinations as soon as they can reveal a fault. Record the base, input commits, environment, result and remaining gaps. Changed inputs invalidate affected evidence. Keep exploratory measurements separate from acceptance criteria. Run the complete required suite on the final candidate and confirm the merged result under the ship skill.
+
 ## 2. Isolation
 - Note what exists: containers, ports, `git status`.
 - Use throwaway data, folders, containers and ports with names of your own, set by configuration and never by editing real files.

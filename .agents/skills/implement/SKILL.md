@@ -27,6 +27,12 @@ The junior (Terra) owns the change, not the plan.
 - A failure: read all of it, to the first cause, before you change anything. The same failure twice in a row goes to the senior.
 - Never skip, weaken or delete a test, and never hide an error, to get a check to pass.
 
+## Check combinations while building
+
+Publish a usable revision in the assigned branch and tell the senior when a caller can exercise it. In an isolated checkout combine the available pieces at recorded commits. Exercise the actual caller early. For UI, render with real fonts and styles, test interaction at relevant widths and measure representative workloads on a quiet machine. Start with the smallest check that exposes the risk. For example, check dense layout while painting is built, then label widths when painting joins it.
+
+Send a reproducible failure to its owner immediately. Keep independent work moving while checks run. The senior arranges slow checks separately. Early evidence adds no approval stage. Keep the full final verification and review on the actual candidate.
+
 ## When the plan does not fit
 Stop the steps it affects. Send the senior: what you found (with the code), what you tried, what you propose, the files and what else it touches. Go on with steps that do not depend on it. Wait for the new version of the plan; do not improvise.
 

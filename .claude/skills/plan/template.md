@@ -26,6 +26,8 @@ What is deliberately left alone.
 
 ## Pieces
 | Piece | Steps | Files it owns | Needs first |
+For shared paths list the writer, next owner and exact handoff condition. Include generated files and their inputs. For each risky integration name the earliest usable pieces, owner, environment, representative input, expected result and work that continues alongside it. For UI include real styles and fonts, relevant viewports, interactions and load. Distinguish required thresholds from tuning goals. State the final combined checks separately.
+
 What can be built at the same time, one junior each. Or: one piece, and why.
 
 ## Tests

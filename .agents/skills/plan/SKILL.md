@@ -24,6 +24,8 @@ Use `template.md`. Paths and symbols exist or are marked as new. Steps stand in 
 
 **Say how the work splits.** Name the pieces that can be built at the same time, the files each one owns, and what really depends on what: code, a contract or a result that must exist first. A small fix that stands alone is a piece of its own. Two pieces never own the same file. When nothing can be split, say so and why.
 
+Use the Pieces section to map shared paths across tickets with the lead. Identify the earliest useful combination of each interface and caller, who checks it and what continues concurrently. Keep small changes proportionate. Reuse approved plans and record scheduling in the work table. Changes to scope, approach or required checks follow the amendment rules.
+
 ## 4. Check it yourself, before every round
 Walk through it as the one who has to build it, with the code open:
 - each criterion has a step that delivers it and a check that proves it;

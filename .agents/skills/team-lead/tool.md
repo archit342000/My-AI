@@ -13,7 +13,7 @@ Lead and architect: Astra. Senior: Sol. Junior: Terra. Scout, panel, validators,
 - If a required independent check cannot run, say so and mark the ticket blocked. Never play the reviewer yourself and never change a model silently.
 
 ## Hearing back
-Direct messages where the runtime has them. The pull request is the mailbox for cloud work: the hand-off, and a draft pull request with the question when the junior is stuck. Before handing work to the cloud run `bash ~/.agents/skills/team-lead/watch.sh mark <checkout> <branch>`, afterwards `watch.sh wait` with that mark. Where the end of a background command does not wake you, keep the turn open until it ends.
+Use direct session messages where available. Wait on all active threads together with a cursor per thread and a timeout no later than the next required check-in. Read changed results, handle completed sessions, and resume unfinished assignments in their original sessions. Re-arm after every wake, including user interruptions. If no reliable wake is available keep the turn open and poll the sessions and PRs. The pull request is the mailbox for cloud work: the hand-off, and a draft pull request with the question when the junior is stuck. Before handing work to the cloud run `bash ~/.agents/skills/team-lead/watch.sh mark <checkout> <branch>`, afterwards `watch.sh wait` with that mark. Where the end of a background command does not wake you, keep the turn open until it ends.
 
 ## The five-hour limit
 Before starting a stage, consider whether the plan's limit will hold for it. When the limit is close, stop at a clean point and release the ticket (`ticket`, `ownership.md`), so that another tool can go on.
