@@ -30,6 +30,7 @@
     4. SSE streams are intercepted by `parsers/` base machines, dynamically segregating text output from reasoning output.
 
 ## 🛠️ Usage & Conventions
+*   **Running:** reached as `http://inference-proxy:5001` from My-AI's Docker network; the port is not published and debug mode is off. A backend started outside Docker has to set `AI_PROXY_URL` itself. A change of the proxy's code needs a restart of its container.
 *   **Patterns:**
     - **Stateless Operation:** No database connections are maintained; all historical state or media files are resolved app-side before sending.
     - **Concurrency Limits:** Shares concurrency slots via `AsyncMPSemaphore` across active Gunicorn workers.

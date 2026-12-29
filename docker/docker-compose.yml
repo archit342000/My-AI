@@ -102,8 +102,7 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
     container_name: inference-proxy
-    ports:
-      - "5001:5001"
+    # Port 5001 stays inside the Docker network and is not published: the proxy has no login.
     networks:
       - secure-internal
     extra_hosts:

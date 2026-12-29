@@ -1,6 +1,8 @@
+import ast
 import json
 import pytest
 import os
+from pathlib import Path
 from unittest.mock import patch, MagicMock
 import jwt
 from werkzeug.exceptions import RequestEntityTooLarge
@@ -706,3 +708,15 @@ def test_redirects_use_the_scheme_the_tunnel_forwards(client):
 def test_redirects_without_the_forwarded_header_keep_the_request_scheme(client):
     response = client.get('/api/tools/portal/vnc', headers={"Host": "myai.example.dev"})
     assert response.headers["Location"].startswith("http://myai.example.dev/")
+
+
+def test_main_runs_without_debug_mode():
+    """The app's address is public behind a login, so it starts without debugger and reloader."""
+    tree = ast.parse((Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8"))
+    calls = [node for node in ast.walk(tree)
+             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "run"
+             and isinstance(node.func.value, ast.Name) and node.func.value.id == "app"]
+    assert len(calls) == 1
+    options = {keyword.arg: keyword.value for keyword in calls[0].keywords}
+    for name in ("debug", "use_reloader"):
+        assert isinstance(options[name], ast.Constant) and options[name].value is False
