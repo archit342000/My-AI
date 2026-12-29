@@ -9,6 +9,8 @@ Two `plan-validator` helpers per round, fresh each time, together. Give each: th
 - Named files and symbols exist or are marked as new. The sections agree with each other; steps depend only on earlier ones; nothing is left to be filled in.
 - The split into pieces is right: no file belongs to two pieces, every dependency between them is named, and none is claimed that does not exist.
 
+Check for hidden contention in shared files and generated outputs. Verify the earliest useful integration can run with its named inputs, and that required browser, performance and final checks have observable outcomes. Flag invented dependencies or extra signoffs.
+
 **Lens 2: what goes wrong**
 - Build it in your head exactly as written, then run it: the normal way, errors, timeouts, retries, a restart, empty or broken input, two at once.
 - Look for a wrong order, races, things never released, state left after a failure, callers that see another behaviour, a neighbour that breaks.

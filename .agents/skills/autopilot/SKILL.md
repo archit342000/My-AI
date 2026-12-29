@@ -23,6 +23,8 @@ Run by the lead (`team-lead` skill). A stop point Archit named ends it there.
 
 **Pieces.** Pieces the plan calls independent run stages 2 to 6 side by side, each with its own junior, branch and pull request. The ticket is closed when all of them are merged and its criteria are proven on the merged result.
 
+During implementation run early integration checks alongside independent work. These checks add no stage and do not replace formal verification.
+
 **Between the stages**
 - Each stage ends with its result in the ticket, the counters and the next step, before the next one starts.
 - A fix that changes behaviour, in any stage, runs the scenarios it touches again.

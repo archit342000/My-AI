@@ -28,6 +28,8 @@ Each ticket runs `autopilot`.
 ## 3. Keep it moving
 Table per ticket: ready, planning, building, review, approval, waiting (for what), merged. The moment a blocker is merged, start what waited for it, on the new base, and let its senior check the assumptions of the plan again. One blocked ticket does not stop the others.
 
+Apply the shared work table in the team-lead skill across tickets. Arrange early combined checks as soon as the relevant interfaces meet. Keep unrelated implementation and review running. Release each path on its agreed event without waiting for another dispatch cycle.
+
 ## 4. Test together
 - **A group of dependent tickets:** when all are ready, their senior tests them on one emulator in one run, with the lead's approval. Nothing of the group that needs that check is merged before.
 - **Where chains meet, and before the epic closes:** a senior takes the architect's common scenarios, a junior runs them on the combined result in isolation, the senior checks the evidence and repeats the critical ones. A break goes back to the team of the change that caused it, and what depends on it waits.

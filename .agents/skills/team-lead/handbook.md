@@ -33,6 +33,8 @@ Tests, builds, fixes, emulator runs the lead allowed, and merges the process all
 ## Messages
 Send one when a stage ends, when you are blocked, when you need help or a decision, or when something others rely on changes. Not to acknowledge, not to keep a session awake, not to people it does not concern. During active work a junior is silent for at most 10 minutes, a senior for at most 15; any message starts that time again.
 
+Report a usable commit, shared file release, changed base, review request, check failure or approval immediately to whoever can act. Include the exact revision, what it enables or blocks, and the next owner. Seniors forward cross-ticket events and merge approvals directly to the lead. Silence limits are backstops, never a reason to delay a handoff.
+
 A cloud session that cannot write to others uses its pull request: the hand-off, or a draft with the question at the top.
 
 Junior to senior; senior to architect (epic) or lead; lead to anybody. Point to the ticket, the plan or the pull request instead of copying them.
