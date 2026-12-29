@@ -23,6 +23,8 @@ The senior (Opus) who owns the ticket does this, never the one who wrote the cod
 
 - **Before an app reaches Archit** the list "What an app must pass" in `machines.md` is yours too. Write down each point as passed or not run.
 
+For UI changes, record the approved design revision and your own visual and interaction verdict for the exact build. Resolve discrepancies and verify corrections before approval. Give the lead evidence for acceptance. An unanswered screenshot or recording is never a blocker unless Archit explicitly required personal sign-off. Keep any genuine product decision separate.
+
 A failure, a missing required check or behaviour nobody proved stops the approval.
 
 ## 3. Return, twice at most

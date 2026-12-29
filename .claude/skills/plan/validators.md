@@ -11,6 +11,8 @@ Two `plan-validator` helpers per round, fresh each time, together. Give each: th
 
 Check for hidden contention in shared files and generated outputs. Verify the earliest useful integration can run with its named inputs, and that required browser, performance and final checks have observable outcomes. Flag invented dependencies or extra signoffs.
 
+Reject criteria that depend on Archit testing, viewing captures or replying without an explicit instruction. Require a senior check with equivalent coverage. Preserve any genuine owner choice separately from the evidence.
+
 **Lens 2: what goes wrong**
 - Build it in your head exactly as written, then run it: the normal way, errors, timeouts, retries, a restart, empty or broken input, two at once.
 - Look for a wrong order, races, things never released, state left after a failure, callers that see another behaviour, a neighbour that breaks.

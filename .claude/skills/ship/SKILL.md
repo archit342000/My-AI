@@ -36,6 +36,8 @@ A gap goes to whoever owns it. A new commit needs a new approval.
 
 **Stacked pull requests:** merge them in order. As soon as one is merged, point the next one at the branch it was merged into, before anybody deletes the merged branch: GitHub may otherwise close it. After a squash merge the next branch first takes in the new base with a merge commit, never a rebase. That is a new commit, so the senior approves it again. Some repos wait for a word of Archit's before a merge or release: follow what the repo says.
 
+For UI changes, confirm the senior's comparison and the lead's acceptance are recorded. Provide requested artifacts and retain required evidence. Screenshots and recordings are optional for Archit to view. Never wait for acknowledgment to merge or close unless he explicitly required it. Keep unresolved product decisions and missing required checks open. Report the result, limitations and any actual decision needed.
+
 **After merging**
 1. The same team checks the affected path on the merged result; results that still apply may be used.
 2. Write it to the ticket, set the claim to `done`, tick proven criteria, close the ticket. With pieces: only once the last one is merged. Then release what was waiting, with the new base.
