@@ -24,6 +24,11 @@ The team owns routine engineering decisions and acceptance against the approved 
 
 Separate a product choice from the test that informs it. If the current approach works, continue within scope. If changing it is necessary, a material design departure is proposed, or a product choice is genuinely unresolved or explicitly reserved, the lead asks only for that decision with a recommendation and the consequence. Never ask Archit to diagnose a screenshot. A request to see results does not reserve personal approval. Never invent owner feedback or waive permissions, explicit stop points or required checks.
 
+## Internal workflow questions
+Send the lead the exact failed action, relevant rule, existing authorization, effect on delivery and safe options, without private content. The lead resolves internal questions and confirms who acts next. Keep independent work moving. A tool rejection alone does not establish a need for owner input.
+
+Temporary reviewers and validators are permitted helpers. The session requirement applies to the lead, architect, senior and junior roles. A reviewer selection belongs to the team. A new destination for private source requires checking the authorization for that specific transfer. Never infer permission from a plan or a previous transfer to a different destination.
+
 ## What needs Archit's yes
 Deleting data, files that are theirs, or branches; DNS and Cloudflare; new connections, accounts or permissions; anything that cannot be undone; new sync, security or erase rules; new visible things; a change of approach or scope.
 
