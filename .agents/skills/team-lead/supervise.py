@@ -8,6 +8,13 @@ import time
 
 
 LIMIT = 600
+STALL = 2 * LIMIT
+
+
+def progress_deadline(row):
+    if row.get("role") == "lead":
+        return float("inf")
+    return max(row.get("advanced", 0) + STALL, row.get("intervened", 0) + LIMIT)
 
 
 def fresh(value, now):
@@ -32,6 +39,8 @@ def inspect(rows, now, final=False):
             reason = "missing session or watch"
         elif not row.get("report_id") or not fresh(row.get("reported"), now):
             reason = "report missing, overdue or invalid clock"
+        elif now >= progress_deadline(row):
+            reason = "delivery stalled: inspect evidence and intervene"
         elif final:
             reason = "live assignment requires supervision"
         else:
@@ -56,6 +65,8 @@ def main():
     for key in ("state", "owner", "session", "watch", "next", "evidence", "blocker", "resume"):
         p.add_argument("--" + key)
     p.add_argument("--role", choices=["junior", "senior", "lead", "architect", "helper"], default="senior")
+    p.add_argument("--outcome")
+    p.add_argument("--intervention")
     p.add_argument("--report-id")
     p.add_argument("--reported-at", type=int)
     a = p.parse_args()
@@ -77,6 +88,9 @@ def main():
             now = int(time.time())
             row["checked"] = now
             old = rows[a.tickets[0]]
+            for field in ("advanced", "outcomes", "intervention", "intervened"):
+                if field in old:
+                    row[field] = old[field]
             if row.get("session") and row["session"] == old.get("session"):
                 for field in ("report_id", "reported"):
                     if field in old:
@@ -91,6 +105,13 @@ def main():
                 row.update(report_id=event, reported=stamp)
             if a.state == "active" and not row.get("reported"):
                 p.error("first registration needs a dispatch or report event")
+            if a.state == "active":
+                row.setdefault("advanced", row["reported"])
+                if row.get("outcome") and row["outcome"] not in row.get("outcomes", []):
+                    row.setdefault("outcomes", []).append(row["outcome"])
+                    row["advanced"] = now
+                if a.intervention and a.intervention.strip():
+                    row["intervened"] = now
             rows[a.tickets[0]] = row
             save(a.file, rows)
             return 0
@@ -103,6 +124,7 @@ def main():
             return 0
         deadline = min(r["checked"] if r["state"] == "blocked" else min(r["checked"], r["reported"])
                        for r in rows.values() if r["state"] in ("active", "blocked")) + LIMIT
+        deadline = min(deadline, min(progress_deadline(r) for r in rows.values() if r["state"] == "active"))
         time.sleep(max(0, min(5, deadline - time.time())))
 
 

@@ -9,6 +9,10 @@ description: Prove that a change works by running the real thing - write scenari
 
 Reading code or a passing unit test does not prove what a user sees. This does.
 
+## Delivery progress
+
+For each acceptance criterion record the exact tested inputs, result and remaining gap as evidence becomes available. Reuse matching evidence. Run the smallest discriminating check first and reserve full gates for required milestones or affected changes. Never repeat an unchanged check without new evidence or a documented transient failure.
+
 ## 1. Scenarios, before anything runs
 From the criteria **and** from what the diff really changed. Per scenario: an id, what it proves, the steps, the expected result, the files it covers, where it runs, whether it is critical.
 

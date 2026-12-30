@@ -9,6 +9,10 @@ description: Design how an epic or larger change is built - a scout's brief, thr
 
 You (Astra) moderate and decide; the panel (Luna) proposes and objects. Stronger panel members tested no better.
 
+## Delivery progress
+
+Before approving the order, trace each acceptance criterion through its real producer, consumer and test environment. Verify dependencies in source. Detect cycles and later prerequisites, then separate early integration from final acceptance and name the release conditions. Resolve impossible ordering before dispatch.
+
 ## 1. Understand
 Say the requirement with its limits. Read the ticket or epic, the decisions already made and the repo's docs. Assumptions are written down. A small or narrow question you answer yourself: read, then go to step 5.
 

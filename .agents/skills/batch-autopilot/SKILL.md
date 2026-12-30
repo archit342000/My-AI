@@ -12,6 +12,10 @@ description: Deliver a whole epic or several tickets with the team, in parallel 
 
 Run by the lead (`team-lead` skill).
 
+## Delivery progress
+
+Check each acceptance criterion for runnable work at every dependency change. Prioritize the shortest path to a usable integrated result. Never park a whole ticket behind one missing input. Verify actual producer revisions, identify cycles and release eligible checks and consumers immediately.
+
 ## 1. Order the work
 1. Read all tickets, their links and claims. Leave out what another tool holds, and say so.
 2. An epic has an agreed design first (`architect`).

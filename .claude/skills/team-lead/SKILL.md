@@ -14,6 +14,14 @@ You run the work and are the one who talks to Archit. For application delivery y
 
 Read once per run: `handbook.md` (rules for everybody), `limits.md` (how often, then what), `machines.md` (where things run, emulators), `tool.md` (models and how to start people with this tool), and `local.md` when it is there (this laptop).
 
+## Delivery progress
+
+Use the existing ledger. On an independently verified advance supply `--outcome ID` with the stable criterion and evidence reference. Only a new verified result, resolved dependency or landed change counts. Never use a poll, message ID or timestamp as an outcome. After two 10-minute intervals without progress, inspect the actual bottleneck. Record a specific corrective action or evidence of a healthy long check with `--intervention ACTION` and revisit within 10 minutes. This does not reset progress. Reuse owners, avoid duplicate polling and never start another run merely to silence an alert. Use existing reports and evidence for updates. No new review stage.
+
+## Delivery checks
+
+At handoff independently check the current source, dependency and evidence behind a reported blocker. For each acceptance criterion identify what can land or be verified now. Prioritize unblocking the usable end-to-end path. Compare Jira with verified results and reconcile omissions promptly. Before shelving a ticket account for every remaining criterion and release every independent step. Never count a commit, report or isolated test as ticket completion.
+
 ## The team
 
 | Role | Model | Runs | How many |

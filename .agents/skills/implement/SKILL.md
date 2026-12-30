@@ -9,6 +9,10 @@ description: Build an approved plan step by step in its own branch and worktree,
 
 The junior (Terra) owns the change, not the plan.
 
+## Delivery progress
+
+Connect each change to an acceptance criterion. Hand off the first usable integration point with the tested revision and remaining gaps. Bundle related fixes by owner. Preserve useful partial work and keep independent steps moving.
+
 ## Before the first edit
 1. Read the ticket, the approved plan and its version, and who your senior is. No approved plan: stop and tell the senior. You do not write one.
 2. Check that the claim on the ticket is your team's (`ownership.md` of the `ticket` skill).
