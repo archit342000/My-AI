@@ -18,7 +18,7 @@ Run by the lead (`team-lead` skill). A stop point Archit named ends it there.
 | Stage | Who | Skill | Done when | Limit |
 |---|---|---|---|---|
 | 1 Plan | senior | `plan` | approved version, validated | 5 rounds, 3 amendments |
-| 2 Build | junior, cloud; one owner per ticket | `implement` | all steps done, tests pass | |
+| 2 Build | junior, cloud; one owner per ticket | `implement` | all planned changes integrated, local checks pass | |
 | 3 Verify | junior, cloud | `verify` | nothing fails, evidence written | 5 fix rounds; the same failure twice goes up |
 | 4 Review | junior with reviewers | `review`, `resolve-review` | a round leaves nothing to fix | 5 rounds |
 | 5 Hand over | junior | `ship`, author | pull request with hand-off | |
@@ -27,7 +27,9 @@ Run by the lead (`team-lead` skill). A stop point Archit named ends it there.
 
 One senior session, one owning junior session and one PR per ticket by default. Only the owning junior may dispatch temporary implementation subagents for disjoint files. The junior integrates, tests and publishes the combined change. Keep fixes on that PR. A separate PR requires a verified independent release that unblocks another ticket and a reason recorded by the lead. Verify the integrated result and close only after merge and acceptance. For active tickets choose one existing junior to integrate. Preserve all branches, valid evidence and prior approvals. Other owners finish their current bounded change, hand off exact revisions and stop taking assignments. Preserve existing PRs where consolidation would lose reviewed work. Carry prior limits forward and never reset them by switching owners. Do not restart a gate for administrative changes.
 
-During implementation run early integration checks alongside independent work. These checks add no stage and do not replace formal verification.
+Integrate before functional verification. During Build use cheap local checks. Reserve earlier integration checks for a concrete high-risk assumption, a required dependency handoff or a mandatory gate. The owning junior verifies the complete candidate in one coordinated pass. Consolidate findings before corrections and retain valid evidence.
+
+The senior confirms receipt of changed instructions from the actual owner and compares the delivered revision with the acknowledged scope. Report any missing delta immediately. Keep the assignment through remaining eligible work.
 
 **Between the stages**
 - Each stage ends with its result in the ticket, the counters and the next step, before the next one starts.
