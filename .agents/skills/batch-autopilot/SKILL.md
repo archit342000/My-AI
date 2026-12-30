@@ -7,6 +7,8 @@ description: Deliver a whole epic or several tickets with the team, in parallel 
 
 # An epic, or several tickets
 
+Before dispatch, map prerequisites to producers and identify the shortest path to a usable application. Verify writable checkout, authorized publication and integration paths, build tools and required runtime capabilities. Prove the riskiest assumption early. Prioritize finishing work that releases successors. Limit starts when integration is saturated.
+
 **Maintenance exception.** For agent-team maintenance and generated-only rollouts, the lead edits, verifies and merges directly without senior approval, review sessions or the ticket workflow. Run the source checks, inspect the diff, verify installer drift and confirm the landed result. Preserve required repository checks, access controls and permissions. Separate any application changes and apply the normal process to them. The delivery steps below apply to other work.
 
 
