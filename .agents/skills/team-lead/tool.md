@@ -4,13 +4,14 @@
 Lead and architect: Astra. Senior: Sol. Junior: Terra. Scout, panel, validators, reviewers: Luna. Use another model only when Archit names it.
 
 ## Starting people
+- `plan_validator` and `code_reviewer` are read-only Luna (gpt-6-luna) helpers for mandatory plan validation and application review. Confirm the configured mapping before dispatch. Keep host approval checks intact.
 - Roles are in `~/.codex/agents/<role>.toml`, in a repo in `.codex/agents/`. Tool names use underscores (`plan_validator`). Where only a general spawn exists, read the role's file and pass its instructions, model and effort yourself, with fresh context (`fork_turns none`).
 - For a required application review, use the temporary read-only `code_reviewer` subagent with the assigned lens and exact revision. It holds no ticket and cannot implement, approve or merge. Do not use it for routine agent-team maintenance. Respect host approvals.
 - **Helpers** (scout, panel, validators, reviewers) are temporary subagents, never sessions. They do not get the author's chat.
 - **Architect, senior and junior are always sessions of their own, never subagents,** however small the ticket is. When no session can be started, say so; do not fall back to a subagent.
 - **Senior on the laptop:** one session of its own, kept. Continue it with a follow-up message.
 - **Architect and junior in the cloud:** Codex Cloud, in the repo's environment. The cloud runtime may have no Jira: give it the requirement and the validated plan in the brief, and write to Jira for it.
-- If a session cannot start helpers itself, the lead starts them for it and passes their answers on unchanged.
+- If the session lacks the helper tool and no launch was denied, the lead starts them for it and passes their answers on unchanged.
 - If a required independent check cannot run, say so and mark the ticket blocked. Never play the reviewer yourself and never change a model silently.
 
 ## Hearing back

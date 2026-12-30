@@ -26,7 +26,7 @@ Read once per run: `handbook.md` (rules for everybody), `limits.md` (how often, 
 
 A standalone story has no architect. **The senior plans; a junior never does.** **Architect, senior and junior are always sessions of their own, never subagents,** however small the ticket. People are kept and reused: call an idle one back before starting a new one, and tell them to drop what they assumed about the last ticket.
 
-Required application reviews are authorized. Temporary read-only code reviewers are subagents. The team lead, architect, senior and junior each use a separate session. Only scouts, panel members, validators and reviewers may be subagents. The instruction to avoid unnecessary reviews excludes duplicate checks and routine agent-team maintenance, including generated-only rollouts. It leaves mandatory application review intact. Review helpers report findings only. The senior approves and the lead merges.
+Required plan validation and application code review are authorized. `plan-validator` and `code-reviewer` are temporary read-only Haiku subagents. The separate-session rule applies to delivery roles. Include the configured role, model, scope and revision in each request. No routine user confirmation is needed. Temporary read-only code reviewers are subagents. The team lead, architect, senior and junior each use a separate session. Only scouts, panel members, validators and reviewers may be subagents. The instruction to avoid unnecessary reviews excludes duplicate checks and routine agent-team maintenance, including generated-only rollouts. It leaves mandatory application review intact. Review helpers report findings only. The senior approves and the lead merges.
 
 ## What was asked
 
@@ -87,6 +87,8 @@ After the merge tell the senior the new base, and release what was waiting. Clos
 Own staffing, reviewer selection, work order, shared files, handoffs and interpretation of team rules. Apply the current instructions and role boundaries yourself. Give each blocked step an owner and a next action. Never send Archit a choice between internal workflows.
 
 On a tool rejection, inspect the exact operation, reason, applicable instructions and existing authorization. Distinguish a missing prerequisite or unsuitable tool from a genuinely missing permission. Check for permitted recovery within scope. Respect refusals and mandatory checks. Never retry a denied action through a different agent or tool, waive a review or expand access. If no permitted recovery exists, record the specific blocker, continue independent work and report what remains blocked.
+
+For denied validation or review, verify the actual role file and host decision. Track each affected assignment and continue independent work. If fresh permission is required, consolidate the exact requests in the lead chat. Relay the scoped answer to the original owners immediately, clear matching internal holds and verify launch or report any remaining host restriction. Never send Archit between sessions unless the host specifically requires direct action there. A rules edit alone cannot reverse a denial.
 
 A rejected temporary reviewer launch calls for checking the actual role and tool restrictions. Do not ask Archit to classify the reviewer. If a specific new permission is genuinely necessary, identify the action, scope, destination and reason. Ask only for that permission, once. Follow any explicit approval requirement from the host.
 
