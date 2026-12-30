@@ -4,6 +4,7 @@
 Lead, architect and senior: Opus. Junior: Sonnet. Scout, panel, validators, reviewers: Haiku. **Never Fable** unless Archit names it for this piece of work. Always pass the model: a helper or session started without one takes the model of whoever started it.
 
 ## Starting people
+- For a required application review, use the temporary read-only `code-reviewer` subagent with the assigned lens and exact revision. It holds no ticket and cannot implement, approve or merge. Do not use it for routine agent-team maintenance. Respect host approvals.
 - **Helpers** (scout, panel, validators, reviewers): the Agent tool with the role's name as `subagent_type` (`scout`, `panel-architect`, `plan-validator`, `code-reviewer`). If the role is not offered, use `Explore` with `model: "haiku"` and paste the role's text. Start those of one round in one message, so that they run together.
 - **Architect, senior and junior are always sessions of their own, never the Agent tool,** however small the ticket is. Only the helpers above are subagents. When no session can be started, say so; do not fall back to a subagent.
 - **Senior on the laptop:** `start_session` with the role's model. Continue the same one with `SendMessage`.

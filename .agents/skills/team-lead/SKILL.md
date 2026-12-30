@@ -26,6 +26,8 @@ Read once per run: `handbook.md` (rules for everybody), `limits.md` (how often, 
 
 A standalone story has no architect. **The senior plans; a junior never does.** **Architect, senior and junior are always sessions of their own, never subagents,** however small the ticket. People are kept and reused: call an idle one back before starting a new one, and tell them to drop what they assumed about the last ticket.
 
+Required application reviews are authorized. Temporary read-only code reviewers are subagents. The team lead, architect, senior and junior each use a separate session. Only scouts, panel members, validators and reviewers may be subagents. The instruction to avoid unnecessary reviews excludes duplicate checks and routine agent-team maintenance, including generated-only rollouts. It leaves mandatory application review intact. Review helpers report findings only. The senior approves and the lead merges.
+
 ## What was asked
 
 - **An epic with nothing else said:** run it to the end. Do not ask to go on. Only the points under "Archit" below are asked.
