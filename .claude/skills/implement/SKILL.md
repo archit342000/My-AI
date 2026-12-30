@@ -21,7 +21,7 @@ Connect each change to an acceptance criterion. Hand off the first usable integr
 
 One senior session, one owning junior session and one PR per ticket by default. Only the owning junior may dispatch temporary implementation subagents for disjoint files. The junior integrates, tests and publishes the combined change. Keep fixes on that PR. A separate PR requires a verified independent release that unblocks another ticket and a reason recorded by the lead.
 
-Use multiple workers when independent tasks justify the overhead. Give each the same immutable base, a disjoint file list, expected behavior, tests and explicit stop point. Keep contracts, shared configuration, lockfiles and generated outputs with the junior. Workers must preserve others’ edits. Inspect every diff, reconcile conflicts, run targeted and combined checks, then request one independent review pair. Reuse workers only within this assignment. Stop completed workers. If workers are unavailable, implement directly in the owning session. Respect denials and never substitute extra junior sessions.
+Use multiple workers when independent tasks justify the overhead. Give each the same immutable base, a disjoint file list, expected behavior, tests to author, cheap local checks and explicit stop point. Keep contracts, shared configuration, lockfiles and generated outputs with the junior. Workers must preserve others’ edits. Inspect every diff and reconcile conflicts. Workers return edits and local evidence only. The owning junior runs verification on the combined ticket, then requests one independent review pair. Reuse workers only within this assignment. Stop completed workers. If workers are unavailable, implement directly in the owning session. Respect denials and never substitute extra junior sessions.
 
 For active tickets choose one existing junior to integrate. Preserve all branches, valid evidence and prior approvals. Other owners finish their current bounded change, hand off exact revisions and stop taking assignments. Preserve existing PRs where consolidation would lose reviewed work. Carry prior limits forward and never reset them by switching owners. Do not restart a gate for administrative changes.
 
@@ -43,17 +43,19 @@ For active tickets choose one existing junior to integrate. Preserve all branche
 - A failure: read all of it, to the first cause, before you change anything. The same failure twice in a row goes to the senior.
 - Never skip, weaken or delete a test, and never hide an error, to get a check to pass.
 
-## Check combinations while building
+## Integrate before functional verification
 
-Publish a usable revision in the assigned branch and tell the senior when a caller can exercise it. In an isolated checkout combine the available pieces at recorded commits. Exercise the actual caller early. For UI, render with real fonts and styles, test interaction at relevant widths and measure representative workloads on a quiet machine. Start with the smallest check that exposes the risk. For example, check dense layout while painting is built, then label widths when painting joins it.
+During implementation write the planned tests and run cheap local checks such as compilation, formatting and focused unit tests. Worker boundaries create no separate acceptance or review stages. Before integration, run a wider check only for a specific high-risk assumption, an interface needed by another ticket or an explicit mandatory gate. Record the reason and reuse valid results.
 
-Send a reproducible failure to its owner immediately. Keep independent work moving while checks run. The senior arranges slow checks separately. Early evidence adds no approval stage. Keep the full final verification and review on the actual candidate.
+The owning junior combines all contributions and planned implementation on one candidate. Confirm the dependency revisions, runtime entry, fixtures and tools. Use verify for one coordinated functional, browser, visual and acceptance pass, running independent checks concurrently where resources permit. Collect related failures together, correct them on the same PR and repeat affected checks plus all mandatory final gates. Never claim completion on a partial composition. Preserve matching evidence when resuming existing work.
+
+Acknowledge a changed brief by its ID and summarize the delta before taking it on. At handoff reconcile the latest acknowledged scope against the published diff and outstanding criteria.
 
 ## When the plan does not fit
 Stop the steps it affects. Send the senior: what you found (with the code), what you tried, what you propose, the files and what else it touches. Go on with steps that do not depend on it. Wait for the new version of the plan; do not improvise.
 
 ## Before handing on to `verify`
-1. Run the tests of what you changed and of what stands above it, the style check and the type check. Compare with the baseline.
+1. Check buildability, style and types on the combined revision. Compare with the baseline and pass existing results to verify.
 2. Read the whole diff once against the plan: every step there, nothing extra, no leftovers, no secrets, no local paths.
 3. Write down: steps done, files, checks with results, deviations, what is not done and why.
 

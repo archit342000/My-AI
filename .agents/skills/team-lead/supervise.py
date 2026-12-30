@@ -27,6 +27,9 @@ def inspect(rows, now, final=False):
     issues = []
     for ticket, row in rows.items():
         state = row.get("state")
+        if row.get("brief") and (final or state != "active" or
+                                 not fresh(row.get("brief_at"), now)):
+            issues.append(f"{ticket}: missing receipt for {row['brief']}")
         if state == "done" and row.get("evidence"):
             continue
         if not all(str(row.get(k) or "").strip() for k in ("owner", "next", "evidence")):
@@ -71,11 +74,13 @@ def snapshot(rows, now):
         if state in ("active", "blocked"):
             deadlines.append(row.get("checked", 0) + LIMIT)
         if state == "active":
+            if row.get("brief"):
+                deadlines.append(row["brief_at"] + LIMIT)
             deadlines.extend([row.get("reported", 0) + LIMIT, progress_deadline(row)])
             if row.get("role") != "lead" and row.get("session"):
                 targets[key] = {"session": row["session"], "cursor": row.get("cursor")}
     issues = inspect(rows, now)
-    return {"active": targets, "issues": issues,
+    return {"pending": {k: r["brief"] for k, r in rows.items() if r.get("brief")}, "active": targets, "issues": issues,
             "wait_seconds": 0 if issues or not deadlines else max(0, int(min(deadlines) - now))}
 
 
@@ -103,7 +108,7 @@ def ingest(rows, events, now):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("file", type=Path)
-    p.add_argument("action", choices=["add", "set", "check", "finish", "watch", "snapshot", "events"])
+    p.add_argument("action", choices=["add", "set", "check", "finish", "watch", "snapshot", "events", "brief", "ack", "withdraw"])
     p.add_argument("tickets", nargs="*")
     for key in ("state", "owner", "session", "watch", "next", "evidence", "blocker", "resume"):
         p.add_argument("--" + key)
@@ -114,7 +119,10 @@ def main():
     p.add_argument("--intervention")
     p.add_argument("--report-id")
     p.add_argument("--reported-at", type=int)
+    p.add_argument("--brief")
+    p.add_argument("--receipt")
     a = p.parse_args()
+    previous = None
     while True:
         rows = json.loads(a.file.read_text()) if a.file.exists() else {}
         if a.action == "add" and a.tickets:
@@ -133,12 +141,39 @@ def main():
                 save(a.file, rows)
             print(json.dumps(snapshot(rows, time.time())))
             return 0
+        if a.action in ("brief", "ack", "withdraw"):
+            if len(a.tickets) != 1 or a.tickets[0] not in rows or not (a.brief or "").strip():
+                p.error("registered key and nonempty brief required")
+            row = rows[a.tickets[0]]
+            if a.action != "withdraw" and (not a.session or a.session != row.get("session")):
+                p.error("wrong recipient")
+            if a.action == "brief":
+                if row.get("state") != "active" or row.get("brief") or a.brief in row.get("brief_log", {}):
+                    p.error("use a fresh revision on an active assignment with no pending brief")
+                row.update(brief=a.brief, brief_at=int(time.time()), recipient=a.session)
+            else:
+                if row.get("brief") != a.brief:
+                    p.error("wrong brief")
+                log = row.setdefault("brief_log", {})
+                if a.action == "ack":
+                    if (row.get("recipient") != a.session or not (a.receipt or "").strip()
+                            or any(v.get("receipt") == a.receipt for v in log.values())):
+                        p.error("new receipt from the intended recipient required")
+                    log[a.brief] = dict(session=a.session, receipt=a.receipt)
+                elif (a.evidence or "").strip():
+                    log[a.brief] = dict(withdrawn=a.evidence)
+                else:
+                    p.error("withdrawal requires cancellation evidence")
+                for field in ("brief", "brief_at", "recipient"):
+                    del row[field]
+            save(a.file, rows)
+            return 0
         if a.action == "set":
             if len(a.tickets) != 1 or a.tickets[0] not in rows:
                 p.error("set one registered assignment")
             if a.state not in ("active", "handoff", "idle", "blocked", "done"):
                 p.error("state required")
-            row = {k: v.strip() for k, v in vars(a).items() if isinstance(v, str) and k not in ("action", "report_id")}
+            row = {k: v.strip() for k, v in vars(a).items() if isinstance(v, str) and k not in ("action", "report_id", "brief", "receipt")}
             now = int(time.time())
             old = rows[a.tickets[0]]
             if a.checked_at is not None and not old.get("checked", 0) <= a.checked_at <= now:
@@ -153,7 +188,9 @@ def main():
             if a.outcome and (a.state != "active" or not a.evidence or
                               not re.fullmatch(r"(criterion|merge|dependency):[A-Za-z0-9._/-]+@[a-f0-9]{7,40}", a.outcome)):
                 p.error("expected criterion, merge or dependency with ID@revision and evidence")
-            for field in ("advanced", "outcomes", "intervention", "intervened"):
+            if old.get("brief") and (a.state in ("done", "blocked") or old["recipient"] != a.session):
+                p.error("resolve pending brief before closing or changing recipient")
+            for field in ("brief", "brief_at", "recipient", "brief_log", "advanced", "outcomes", "intervention", "intervened"):
                 if field in old:
                     row[field] = old[field]
             if row.get("session") and row["session"] == old.get("session"):
@@ -185,16 +222,17 @@ def main():
             save(a.file, rows)
             return 0
         problems = inspect(rows, time.time(), a.action == "finish")
-        if problems:
-            print(*problems, sep="\n", flush=True)
-            return 1
-        if a.action != "watch" or not any(r["state"] == "active" for r in rows.values()):
+        if a.action != "watch":
+            print("\n".join(problems) or "All assignments accounted for", flush=True)
+            return int(bool(problems))
+        if problems != previous:
+            if problems or previous:
+                print("\n".join(problems) or "Supervision restored", flush=True)
+            previous = problems
+        if not problems and not any(r["state"] == "active" for r in rows.values()):
             print("All assignments accounted for", flush=True)
             return 0
-        deadline = min(r["checked"] if r["state"] == "blocked" else min(r["checked"], r["reported"])
-                       for r in rows.values() if r["state"] in ("active", "blocked")) + LIMIT
-        deadline = min(deadline, min(progress_deadline(r) for r in rows.values() if r["state"] == "active"))
-        time.sleep(max(0, min(5, deadline - time.time())))
+        time.sleep(5)
 
 
 if __name__ == "__main__":
