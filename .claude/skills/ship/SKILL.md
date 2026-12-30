@@ -46,3 +46,9 @@ For UI changes, confirm the senior's comparison and the lead's acceptance are re
 2. Write it to the ticket, set the claim to `done`, tick proven criteria, close the ticket. With pieces: only once the last one is merged. Then release what was waiting, with the new base.
 3. **Something broke:** hold what depends on it, note the commit and what it does, and give it to the same senior and junior. Prefer a small, reviewed fix. For serious damage consider a reviewed revert, when it stands alone and the data allows it. Normal approval applies. Never rewrite shared history. Go on only when the repair is checked.
 4. Remove only worktrees the team made, that are clean and merged. Branches stay until Archit agrees to delete them.
+
+## Android ticket delivery
+
+After every completed Android ticket, share a debug APK with Archit. Continue subsequent work in parallel unless an explicit requirement or a real dependency needs the APK. Never wait for installation or feedback unless Archit reserved that step.
+
+On the final ticket merge, pin the landed revision and use the repository's documented app module, debug variant, signing setup and private delivery location. Reuse a verified matching build or build in isolation. Give each file a unique ticket and commit name. Give the lead the verified file and checksum for delivery. Do not publish publicly, use release keys or commit binaries. If there is no installable target, report that explicitly.

@@ -53,3 +53,9 @@ The senior compares the running build with the approved design at the affected s
 
 ## 6. Finish
 Remove everything you made and compare with the first note. Report: verdict, counts, each fail and blocked with its reason, what stays unproven, and where the evidence is. In a ticket: `## Verification` comments, evidence in words, since others cannot open local files.
+
+## Android ticket delivery
+
+After every completed Android ticket, share a debug APK with Archit. Continue subsequent work in parallel unless an explicit requirement or a real dependency needs the APK. Never wait for installation or feedback unless Archit reserved that step.
+
+Verify the file from the landed revision, debug signature, application ID, minimum Android version, supported ABIs and SHA-256. Confirm the link or attachment resolves to that file. Distinguish phone builds from emulator-only builds. Flag conflicts with installed app identities and never advise deleting user data. Record actual checks and any untested device behavior. Existing required acceptance gates still apply.

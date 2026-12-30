@@ -40,3 +40,9 @@ During implementation run early integration checks alongside independent work. T
 **The end.** Tell Archit: merged or where it stands, what it does for them, what was checked and what was not, and what they have to do, if anything. A few lines.
 
 Route proposed owner gates to the lead for reconciliation with prior answers and delegated authority before pausing work.
+
+## Android ticket delivery
+
+After every completed Android ticket, share a debug APK with Archit. Continue subsequent work in parallel unless an explicit requirement or a real dependency needs the APK. Never wait for installation or feedback unless Archit reserved that step.
+
+Keep delivery assigned through the team lead after merge. Use the ship and verify skills for the landed revision. A packaging failure remains a tracked follow-up and does not waive required checks.
