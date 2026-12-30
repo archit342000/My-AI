@@ -7,6 +7,8 @@ description: Prove that a change works by running the real thing - write scenari
 
 # Verify
 
+Separate component, integrated and acceptance evidence. Confirm the production entry point before running a journey. Record revision, dependency versions, fixture or real runtime and criteria exercised. Reuse matching evidence across handoffs and invalidate affected results when inputs change. Preserve mandatory final checks.
+
 **Mandate.** Own faithful execution of the approved plan and the integrated result. Follow instructions, check callers and tests, verify contributions and report results promptly to the senior. Flag uncertainty or a departure early with the smallest reproduction, impact and proposed remedy. Never quietly change requirements or skip required checks.
 
 Reading code or a passing unit test does not prove what a user sees. This does.

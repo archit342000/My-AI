@@ -2,6 +2,8 @@
 import argparse
 import json
 import os
+import re
+import sys
 from pathlib import Path
 import tempfile
 import time
@@ -29,6 +31,10 @@ def inspect(rows, now, final=False):
             continue
         if not all(str(row.get(k) or "").strip() for k in ("owner", "next", "evidence")):
             reason = "missing owner, action or evidence"
+        elif state == "blocked" and row.get("depends") and any(
+                dep not in rows or rows[dep].get("state") == "done"
+                for dep in row["depends"]):
+            reason = "dependency changed or missing: reconcile now"
         elif not fresh(row.get("checked"), now):
             reason = "check overdue or invalid clock"
         elif state == "blocked" and row.get("blocker") and row.get("resume"):
@@ -57,14 +63,53 @@ def save(path, rows):
     os.replace(f.name, path)
 
 
+def snapshot(rows, now):
+    deadlines = []
+    targets = {}
+    for key, row in rows.items():
+        state = row.get("state")
+        if state in ("active", "blocked"):
+            deadlines.append(row.get("checked", 0) + LIMIT)
+        if state == "active":
+            deadlines.extend([row.get("reported", 0) + LIMIT, progress_deadline(row)])
+            if row.get("role") != "lead" and row.get("session"):
+                targets[key] = {"session": row["session"], "cursor": row.get("cursor")}
+    issues = inspect(rows, now)
+    return {"active": targets, "issues": issues,
+            "wait_seconds": 0 if issues or not deadlines else max(0, int(min(deadlines) - now))}
+
+
+def ingest(rows, events, now):
+    # One batch per wake. Cursor comparison prevents stale or duplicated dispatch.
+    if not isinstance(events, list):
+        raise ValueError("expected an event array")
+    for event in events:
+        row = rows[event["key"]]
+        cursor = event["cursor"]
+        if not isinstance(cursor, str) or not cursor or event["session"] != row.get("session"):
+            raise ValueError("invalid cursor or wrong owner")
+        if cursor == row.get("cursor"):
+            continue
+        if event.get("after") != row.get("cursor") or row["state"] != "active":
+            raise ValueError("stale event, reconcile assignment")
+        status = event["status"]
+        if status not in ("running", "completed", "failed", "idle", "interrupted", "blind"):
+            raise ValueError("unknown status")
+        row.update(cursor=cursor, event=status, observed=now)
+        if status != "running":
+            row["state"] = "handoff"
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("file", type=Path)
-    p.add_argument("action", choices=["add", "set", "check", "finish", "watch"])
+    p.add_argument("action", choices=["add", "set", "check", "finish", "watch", "snapshot", "events"])
     p.add_argument("tickets", nargs="*")
     for key in ("state", "owner", "session", "watch", "next", "evidence", "blocker", "resume"):
         p.add_argument("--" + key)
     p.add_argument("--role", choices=["junior", "senior", "lead", "architect", "helper"], default="senior")
+    p.add_argument("--checked-at", type=int)
+    p.add_argument("--depends", action="append")
     p.add_argument("--outcome")
     p.add_argument("--intervention")
     p.add_argument("--report-id")
@@ -79,6 +124,15 @@ def main():
             return 0
         if not rows:
             p.error("register the full assignment list first")
+        if a.action in ("snapshot", "events"):
+            if a.action == "events":
+                try:
+                    ingest(rows, json.load(sys.stdin), int(time.time()))
+                except (ValueError, TypeError, KeyError) as e:
+                    p.error(str(e))
+                save(a.file, rows)
+            print(json.dumps(snapshot(rows, time.time())))
+            return 0
         if a.action == "set":
             if len(a.tickets) != 1 or a.tickets[0] not in rows:
                 p.error("set one registered assignment")
@@ -86,13 +140,24 @@ def main():
                 p.error("state required")
             row = {k: v.strip() for k, v in vars(a).items() if isinstance(v, str) and k not in ("action", "report_id")}
             now = int(time.time())
-            row["checked"] = now
             old = rows[a.tickets[0]]
+            if a.checked_at is not None and not old.get("checked", 0) <= a.checked_at <= now:
+                p.error("invalid inspection time")
+            row["checked"] = a.checked_at if a.checked_at is not None else old.get("checked", 0)
+            if a.depends:
+                if a.state != "blocked" or any(d not in rows or d == a.tickets[0] for d in a.depends):
+                    p.error("register each dependency first")
+                row["depends"] = a.depends
+            elif a.state == "blocked" and old.get("depends"):
+                row["depends"] = old["depends"]
+            if a.outcome and (a.state != "active" or not a.evidence or
+                              not re.fullmatch(r"(criterion|merge|dependency):[A-Za-z0-9._/-]+@[a-f0-9]{7,40}", a.outcome)):
+                p.error("expected criterion, merge or dependency with ID@revision and evidence")
             for field in ("advanced", "outcomes", "intervention", "intervened"):
                 if field in old:
                     row[field] = old[field]
             if row.get("session") and row["session"] == old.get("session"):
-                for field in ("report_id", "reported"):
+                for field in ("report_id", "reported", "cursor"):
                     if field in old:
                         row[field] = old[field]
             if a.report_id is not None or a.reported_at is not None:
@@ -103,6 +168,10 @@ def main():
                 if stamp < row.get("reported", 0) or (event == row.get("report_id") and stamp != row.get("reported")):
                     p.error("stale or retimed report")
                 row.update(report_id=event, reported=stamp)
+            if a.state == "active" and old.get("state") == "handoff" and a.report_id == old.get("report_id"):
+                p.error("new dispatch required after handoff")
+            if a.state == "active" and old.get("state") == "handoff" and not a.report_id:
+                p.error("missing dispatch")
             if a.state == "active" and not row.get("reported"):
                 p.error("first registration needs a dispatch or report event")
             if a.state == "active":
