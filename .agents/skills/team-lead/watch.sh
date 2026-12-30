@@ -2,7 +2,7 @@
 # Waits for a hand-over in a branch or its pull request, then ends. Observe the exit explicitly unless the host provides a verified wake.
 #
 #   watch.sh mark CHECKOUT BRANCH                  prints how things stand now; run it BEFORE the message goes out
-#   watch.sh wait CHECKOUT BRANCH MARK [MINUTES]   ends with one line (default 15 minutes):
+#   watch.sh wait CHECKOUT BRANCH MARK [MINUTES]   ends with one line (maximum 10 minutes):
 #     CHANGED ...  something new, immediately by default     (exit 0)
 #     QUIET ...    nothing new in that time: go and look              (exit 3)
 #     BLIND ...    GitHub could not be read five times running        (exit 4)
@@ -16,11 +16,19 @@ git -C "$dir" rev-parse --git-dir >/dev/null || exit 2
 
 # head of the branch + a sum over the pull request (text, state, comments, reviews); fails when either cannot be read
 mark() {
-  local head pr=none
-  head=$(GIT_TERMINAL_PROMPT=0 timeout 60 git -C "$dir" ls-remote origin "refs/heads/$branch" 2>/dev/null) || return 1
+  local head pr=none budget=60
+  if [[ $what == wait ]]; then
+    (( end > SECONDS )) || return 1
+    (( end - SECONDS < budget )) && budget=$((end - SECONDS))
+  fi
+  head=$(GIT_TERMINAL_PROMPT=0 timeout "$budget" git -C "$dir" ls-remote origin "refs/heads/$branch" 2>/dev/null) || return 1
   head=${head%%[[:space:]]*}
   if [ -z "${WATCH_NO_PR:-}" ] && command -v gh >/dev/null; then
-    pr=$(cd "$dir" && timeout 60 gh pr list --head "$branch" --state all --limit 5 --json number,title,body,state,isDraft,comments,reviews 2>/dev/null) || return 1
+    if [[ $what == wait ]]; then
+      (( end > SECONDS )) || return 1
+      (( end - SECONDS < budget )) && budget=$((end - SECONDS))
+    fi
+    pr=$(cd "$dir" && timeout "$budget" gh pr list --head "$branch" --state all --limit 5 --json number,title,body,state,isDraft,comments,reviews 2>/dev/null) || return 1
     pr=$(printf %s "$pr" | cksum | cut -d' ' -f1)
   fi
   echo "${head:-none}/$pr"
@@ -32,7 +40,9 @@ wait)
   [ $# -ge 4 ] || usage
   [[ $4 == */* ]] || usage
   old=$4 last=$4 since=$SECONDS failed=0
-  end=$((SECONDS + ${WATCH_SECONDS:-$((${5:-15} * 60))}))
+  duration=${WATCH_SECONDS:-$((${5:-10} * 60))}
+  (( duration > 600 )) && duration=600
+  end=$((SECONDS + duration))
   while :; do
     if now=$(mark); then
       failed=0
@@ -49,7 +59,7 @@ wait)
       [ "$last" = "$old" ] || { echo "CHANGED $branch, still moving, next mark: $last"; exit 0; }
       echo "QUIET $branch, nothing new, next mark: $old"; exit 3
     fi
-    sleep "$every"
+    sleep "$(awk -v s="$every" -v remaining="$((end - SECONDS))" 'BEGIN {print s < remaining ? s : remaining}')"
   done ;;
 *) usage ;;
 esac

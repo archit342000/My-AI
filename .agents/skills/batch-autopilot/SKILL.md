@@ -50,3 +50,5 @@ After every completed Android ticket, share a debug APK with Archit. Continue su
 Track one delivery per ticket, even within a batch. Record the owner, landed revision, build status and private link. Release eligible successors immediately while packaging runs. A failed delivery remains assigned until resolved. Do not defer all APKs to batch close or substitute a later build for earlier tickets.
 
 Follow team-lead supervision for delegated delivery. Register each assignment before dispatch, reconcile stalled sessions and run the supervision finish check before ending the turn. Release ready successors immediately, including after side questions.
+
+Report meaningful progress at least every 10 minutes during active work, including long checks. Report results, blockers, approvals and handoffs immediately. Polling never resets the reporting deadline. Release each eligible successor immediately without waiting for other tickets or the next report. Record each dependency, owner and release condition.

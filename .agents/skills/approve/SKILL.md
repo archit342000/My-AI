@@ -52,3 +52,5 @@ A return is counted once per list, against the commit you looked at.
 Write a `## Approval` comment: pull request, **exact commit**, base, plan version, evidence, what you repeated, emulator result, small risks you accept and why. Tell the lead in the form of `handbook.md`. Use GitHub's approval only where your account is allowed to; never pretend to be somebody else.
 
 Any new commit cancels the approval. When the base has moved, check what that touches. You never merge, and you stay responsible until the merge is checked.
+
+Report meaningful progress at least every 10 minutes during active work, including long checks. Report results, blockers, approvals and handoffs immediately. Polling never resets the reporting deadline. Begin verification on the first eligible handoff. Send exact approval or the missing evidence and owner to the lead immediately. Do not wait for unrelated pieces.

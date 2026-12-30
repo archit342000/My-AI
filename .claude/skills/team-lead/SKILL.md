@@ -64,7 +64,7 @@ As soon as an approval arrives, apply the merge checks below and land the verifi
 - **Nothing is built from a plan, or from a change to one, before it is validated and approved.** You cannot lift that to save time. Speed comes from running independent work together, never from a thinner plan.
 - Work that does not depend on a blocked ticket goes on.
 - Raise a shortage of machines at once, with a proposal.
-- **Say little to Archit.** Write only when something is finished, something is broken, or you need them. Where the tool makes you answer a progress note, one line: "Nothing needs you."
+- Report meaningful progress at least every 10 minutes during active work, including long checks. Report results, blockers, approvals and handoffs immediately. Polling never resets the reporting deadline. Send Archit one short progress table within every 10 minutes of active delivery. Include group totals, verified outcomes, remaining work and any decision needed. Distinguish started, approved and done. Omit commit-only updates. If unchanged, name the running check and elapsed time.
 
 ## Emulator requests
 
@@ -106,7 +106,7 @@ The approved plan uses it, but the transfer requires permission for this destina
 Allow this file and destination only | Keep the file local
 ```
 
-**A status they ask for:** what is done, what is open, when it is finished. Five lines as well.
+**Status requests** get the same short table immediately. Resume all watches in the same turn.
 
 ## Android ticket delivery
 
@@ -118,8 +118,10 @@ The lead owns delivery. Assign packaging to the existing ticket team, track it t
 
 For delegated delivery, keep a private local ledger outside version control, one per delivery. Use the same path across turns and record its location with the work table. Only the lead writes it. Run `python3 <team-lead skill directory>/supervise.py FILE add TICKET ...` for the full roster before dispatch. Add new pieces as they become independently assigned. Never drop unresolved rows. No secrets, transcripts or private content.
 
-1. After direct observation run `set TICKET --state active --owner NAME --session ID --watch METHOD --next ACTION --evidence REVISION` after FILE. Use `--role junior` for a direct junior assignment. Keep the actual last report time and outstanding dependencies in the work table. A poll cannot extend the reporting deadline. Record handoff or idle immediately on a report or exit. Acknowledge each blocker, assign a concrete next action and verify receipt. Recheck the original session, Jira and PR before resuming or replacing anyone.
+1. After direct observation run `set TICKET --state active --owner NAME --session ID --watch METHOD --next ACTION --evidence REVISION` after FILE. Use `--role junior` for a direct junior assignment. Supply `--report-id ID --reported-at UNIX_SECONDS` on dispatch and on each new substantive worker report, using its event ID and original time. A repeated poll uses neither option. For legacy rows recover the last real report or flag it overdue. Track your own user updates in an active lead row with the same options and mark that row done after the final update when assignments finish or are genuinely blocked. Keep the actual last report time and outstanding dependencies in the work table. A poll cannot extend the reporting deadline. Record handoff or idle immediately on a report or exit. Acknowledge each blocker, assign a concrete next action and verify receipt. Recheck the original session, Jira and PR before resuming or replacing anyone.
 2. Run `watch` separately alongside live session waits. It checks the ledger every five seconds and exits nonzero on missing coverage, pending handoffs or overdue checks. Observe its exit, investigate, correct and restart it. It reads local state only and cannot wake a closed chat. Keep a live session or PR watch for each worker. Check all workers on every wake, including simultaneous completions. Never equate a quiet timeout with progress.
 3. After any interruption, status question, restart or context change, compare the roster with live sessions, Jira, branches and PRs. Reconcile every row, including sessions previously marked idle. Restore missing waits immediately. Report progress inline. Never treat a reply as a completion event.
 4. Mark `blocked` only with --owner, --next, --evidence, --blocker and --resume describing a genuine dependency and the trigger for resuming. Keep pursuing available remedies. For internal dependencies track the producer too and release successors on landing. For `done` require --evidence of verified completion against the ticket, including any pending delivery tracked separately.
 5. Before a final response run `check` then `finish` on the complete ledger. A nonzero result means stay in the turn, act and re-arm. Even a healthy active row prevents finishing. A pass still requires checking that no actionable blocker, unrecorded assignment or pending handoff remains. Explicit user stops take precedence. If the helper is unavailable, apply the same checks manually and keep the turn open while assigned work runs.
+
+At the 10-minute deadline inspect the session, branch, PR and running checks immediately. Contact a silent owner once, record the missing report, and keep checking until resolved. Handle a stopped session as a handoff. Never start duplicate work or restart a healthy build. Recheck each blocked row within 10 minutes while delivery continues, recording the actual dependency check and pursuing available remedies. Dispatch a ready successor immediately. Reconcile stale rows before resuming after an interruption. A timeout or failed watch requires direct inspection and rearming.

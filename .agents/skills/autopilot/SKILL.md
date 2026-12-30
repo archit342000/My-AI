@@ -47,3 +47,5 @@ After every completed Android ticket, share a debug APK with Archit. Continue su
 Keep delivery assigned through the team lead after merge. Use the ship and verify skills for the landed revision. A packaging failure remains a tracked follow-up and does not waive required checks.
 
 Follow team-lead supervision for delegated delivery. Register each assignment before dispatch, reconcile stalled sessions and run the supervision finish check before ending the turn. Release ready successors immediately, including after side questions.
+
+Report meaningful progress at least every 10 minutes during active work, including long checks. Report results, blockers, approvals and handoffs immediately. Polling never resets the reporting deadline. Hand the verified result to the next owner immediately. Check stopped sessions and preserve unfinished work.

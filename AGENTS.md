@@ -52,6 +52,7 @@ For work handed over to be delivered (an epic, a ticket, a feature, or when Arch
 - **Judge for yourself.** Helpers and reviewers can be wrong. Check a claim in the code before acting on it.
 - **Application work.** Nobody approves their own work. The senior approves, the lead merges.
 - **Maintenance exception.** For agent-team maintenance and generated-only rollouts, the lead edits, verifies and merges directly without senior approval, review sessions or the ticket workflow. Run the source checks, inspect the diff, verify installer drift and confirm the landed result. Preserve required repository checks, access controls and permissions. Separate any application changes and apply the normal process to them.
+- **Reporting.** Report meaningful progress at least every 10 minutes during active work, including long checks. Report results, blockers, approvals and handoffs immediately. Polling never resets the reporting deadline. Start eligible successors immediately.
 - **Supervise until resolved.** The lead records every assignment, handles handoffs immediately and runs the supervision finish check before ending a delivery turn. Answer side questions inline and restore all waits. A stopped session does not close a ticket.
 - **Tickets have owners.** Before touching a ticket read who holds it (`ticket` skill, `ownership.md`). Leave a ticket alone that another tool or session holds.
 - **Tickets are created** only by the lead for an epic that was handed over, inside its scope, or when Archit asks. Otherwise suggest one in a line.
