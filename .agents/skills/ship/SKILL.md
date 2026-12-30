@@ -15,7 +15,7 @@ description: Two parts - the author commits, pushes and opens a pull request wit
 2. **Checks.** Run what the repo requires (`./check` or its documented commands) on the final content. Do not commit work this change broke.
 3. **Commit** by the repo's rules, on the ticket's branch, with paths named one by one. One purpose per commit. The message says why when that is not obvious.
 4. **Push** after fetching the base and checking that it still merges. A conflict goes to the senior. When the network fails, try again up to four times with growing pauses. A push that is refused goes to the senior. No force push, no `--no-verify`.
-5. **Pull request:** one per branch, against the branch the plan names. A dependent ticket goes onto the branch of the one before it, and says so. Use the repo's template. It holds:
+5. **Pull request:** one per ticket by default, with fixes on the same PR, against the branch the plan names. A dependent ticket goes onto the branch of the one before it, and says so. Use the repo's template. It holds:
    - what and why, the ticket, the plan's version
    - what changed, in groups
    - checks with results, scenarios with evidence in words, **what is not proven**, `emulator: pending` where one is needed

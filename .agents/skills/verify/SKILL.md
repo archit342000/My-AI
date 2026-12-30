@@ -43,11 +43,11 @@ During implementation, run available scenarios against pinned combinations as so
 - Expected something wrong? Do not edit the expectation. Mark the scenario as replaced, give the reason with the requirement's words, and add a new one.
 
 ## 4. Failures
-Say which it is: fault in the change, in the helper script, in the environment, or a wrong expectation. The junior fixes only the first in the code, with a cause found by reading. At most five fix rounds per ticket (per piece, when the plan splits it), and two identical failures in a row go to the senior at once.
+Say which it is: fault in the change, in the helper script, in the environment, or a wrong expectation. The junior fixes only the first in the code, with a cause found by reading. At most five fix rounds per ticket, and two identical failures in a row go to the senior at once.
 
 After a fix run again: what failed, what has no result yet, and every scenario whose files changed since its result (compare with the commit or hashes noted there). An older pass is carried forward only when its files are the same, and you say so.
 
-Write every fix made here into the ticket's `## Review history` as `Verification fix`, with the files and functions. From review round 3 on, reviewers look only at what is listed there.
+Write every fix made here into the ticket's `## Review history` as `Verification fix`, with the files and functions. From review round 2 on, reviewers look only at what is listed there.
 
 ## 5. Emulator (senior only)
 Only with the lead's approval, one combined run per group of dependent tickets, by the rules in `machines.md` of the `team-lead` skill. Without one the scenarios stay BLOCKED as pending and the merge waits.

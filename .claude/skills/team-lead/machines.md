@@ -10,7 +10,7 @@ What does not need the laptop does not run on it.
 | browser tests in a headless browser | installs, and checks of services that run on the laptop |
 | reviews, simulations, long test runs | tests that need this computer's kernel, files or hardware |
 
-Architect and junior always work in the cloud. Lead and senior work on the laptop, and in the cloud when the laptop is not available. Several cloud sessions at once are fine: one per independent piece, with borders and contracts settled in the plan first, so that they do not edit the same files.
+Architect and junior always work in the cloud. Lead and senior work on the laptop, and in the cloud when the laptop is not available. Several cloud sessions at once are fine: one junior per ticket, with borders and contracts settled in the plan first, so that they do not edit the same files.
 
 **Measurements and long checks never share a machine**, in the cloud or on the laptop: a busy machine spoils the numbers, and one would wait for the other. In the cloud each gets a session of its own.
 
