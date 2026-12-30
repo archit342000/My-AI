@@ -24,7 +24,7 @@ A cloud session cannot write to a laptop session, unless Archit allowed it on th
 **Nothing wakes you by itself.** When your turn ends, a finished cloud session stays unnoticed until Archit writes. So no turn ends with work handed out and no watch running:
 1. Before the message goes out: `bash ~/.claude/skills/team-lead/watch.sh mark <checkout> <branch>`.
 2. After it: `bash ~/.claude/skills/team-lead/watch.sh wait <checkout> <branch> <mark> 5` with `run_in_background`. Its end wakes you. One watch for each branch; in a cloud session the path is `.claude/skills/team-lead/watch.sh`.
-3. `CHANGED`: read the branch and the pull request. A hand-over: act on it at once. After every wake, immediately renew the watch for every still-active assignment with its latest mark, even on progress alone. Limit each wait to the time remaining until the next check-in (10 minutes for juniors, 15 for seniors). Keep the other watches live. After an interruption check all pending handoffs and re-arm missing watches.
+3. `CHANGED`: read the branch and the pull request. A hand-over: act on it at once. After every wake, immediately renew the watch for every still-active assignment with its latest mark, even on progress alone. Limit each wait to the time remaining until the next check-in (10 minutes for every active session). Keep the other watches live. After an interruption check all pending handoffs and re-arm missing watches.
 4. `QUIET` or `BLIND`: see with `ListAgents` whether the session runs. Running: watch again. Idle with nothing handed in: ask it once, then use the dispatcher.
 
 For a session on this laptop use `SendMessage` with `notify_when_idle: true` instead. The junior or architect ends its work with a comment on the pull request in the form of `handbook.md`; say so in the brief.
@@ -33,3 +33,5 @@ For a session on this laptop use `SendMessage` with `notify_when_idle: true` ins
 Skills: `~/.claude/skills` on the laptop, `.claude/skills` in a repo. Roles: `agents/` beside them.
 
 Run the team-lead supervise.py watchdog alongside the tool’s session waits. Monitor its exit separately. A completed wait, status reply or worker exit requires reconciliation and renewed waits before continuing. Use the finish check on the full roster. A local watchdog alone cannot resume a closed chat.
+
+Report meaningful progress at least every 10 minutes during active work, including long checks. Report results, blockers, approvals and handoffs immediately. Polling never resets the reporting deadline. Cap every wait at the earliest remaining deadline across all assignments. On timeout or tool error directly inspect all due sessions, act on blockers and restore waits. Use the actual report event time even if the message arrives late.

@@ -7,6 +7,13 @@ import tempfile
 import time
 
 
+LIMIT = 600
+
+
+def fresh(value, now):
+    return type(value) is int and 0 <= now - value < LIMIT
+
+
 def inspect(rows, now, final=False):
     issues = []
     for ticket, row in rows.items():
@@ -15,14 +22,16 @@ def inspect(rows, now, final=False):
             continue
         if not all(str(row.get(k) or "").strip() for k in ("owner", "next", "evidence")):
             reason = "missing owner, action or evidence"
+        elif not fresh(row.get("checked"), now):
+            reason = "check overdue or invalid clock"
         elif state == "blocked" and row.get("blocker") and row.get("resume"):
             continue
         elif state != "active":
             reason = "unhandled " + str(state)
         elif not row.get("session") or not row.get("watch"):
             reason = "missing session or watch"
-        elif not 0 <= now - row["checked"] < row["limit"]:
-            reason = "check overdue or invalid clock"
+        elif not row.get("report_id") or not fresh(row.get("reported"), now):
+            reason = "report missing, overdue or invalid clock"
         elif final:
             reason = "live assignment requires supervision"
         else:
@@ -46,7 +55,9 @@ def main():
     p.add_argument("tickets", nargs="*")
     for key in ("state", "owner", "session", "watch", "next", "evidence", "blocker", "resume"):
         p.add_argument("--" + key)
-    p.add_argument("--role", choices=["junior", "senior"], default="senior")
+    p.add_argument("--role", choices=["junior", "senior", "lead", "architect", "helper"], default="senior")
+    p.add_argument("--report-id")
+    p.add_argument("--reported-at", type=int)
     a = p.parse_args()
     while True:
         rows = json.loads(a.file.read_text()) if a.file.exists() else {}
@@ -62,8 +73,24 @@ def main():
                 p.error("set one registered assignment")
             if a.state not in ("active", "handoff", "idle", "blocked", "done"):
                 p.error("state required")
-            row = {k: v.strip() for k, v in vars(a).items() if isinstance(v, str) and k != "action"}
-            row.update(checked=int(time.time()), limit=600 if a.role == "junior" else 900)
+            row = {k: v.strip() for k, v in vars(a).items() if isinstance(v, str) and k not in ("action", "report_id")}
+            now = int(time.time())
+            row["checked"] = now
+            old = rows[a.tickets[0]]
+            if row.get("session") and row["session"] == old.get("session"):
+                for field in ("report_id", "reported"):
+                    if field in old:
+                        row[field] = old[field]
+            if a.report_id is not None or a.reported_at is not None:
+                event = (a.report_id or "").strip()
+                stamp = a.reported_at
+                if not event or stamp is None or not 0 < stamp <= now or not row.get("session"):
+                    p.error("supply session, report ID and original event time")
+                if stamp < row.get("reported", 0) or (event == row.get("report_id") and stamp != row.get("reported")):
+                    p.error("stale or retimed report")
+                row.update(report_id=event, reported=stamp)
+            if a.state == "active" and not row.get("reported"):
+                p.error("first registration needs a dispatch or report event")
             rows[a.tickets[0]] = row
             save(a.file, rows)
             return 0
@@ -74,7 +101,9 @@ def main():
         if a.action != "watch" or not any(r["state"] == "active" for r in rows.values()):
             print("All assignments accounted for", flush=True)
             return 0
-        time.sleep(5)
+        deadline = min(r["checked"] if r["state"] == "blocked" else min(r["checked"], r["reported"])
+                       for r in rows.values() if r["state"] in ("active", "blocked")) + LIMIT
+        time.sleep(max(0, min(5, deadline - time.time())))
 
 
 if __name__ == "__main__":

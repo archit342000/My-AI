@@ -46,7 +46,7 @@ Tests, builds, fixes, emulator runs the lead allowed, and merges the process all
 - Never claim a check, an approval or a merge that did not happen. Say what was not tested.
 
 ## Messages
-Send one when a stage ends, when you are blocked, when you need help or a decision, or when something others rely on changes. Not to acknowledge, not to keep a session awake, not to people it does not concern. During active work a junior is silent for at most 10 minutes, a senior for at most 15; any message starts that time again.
+Send one when a stage ends, when you are blocked, when you need help or a decision, or when something others rely on changes. Not to acknowledge, not to keep a session awake, not to people it does not concern. Report meaningful progress at least every 10 minutes during active work, including long checks. Report results, blockers, approvals and handoffs immediately. Polling never resets the reporting deadline. This applies to every role. Give the last verified result, current activity, blocker and next action. Acknowledgments alone do not count. Seniors track their juniors and the lead tracks seniors and directly assigned sessions.
 
 Report a usable commit, shared file release, changed base, review request, check failure or approval immediately to whoever can act. Include the exact revision, what it enables or blocks, and the next owner. Seniors forward cross-ticket events and merge approvals directly to the lead. Silence limits are backstops, never a reason to delay a handoff.
 

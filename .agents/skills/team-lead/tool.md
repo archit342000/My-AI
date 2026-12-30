@@ -23,3 +23,5 @@ Before starting a stage, consider whether the plan's limit will hold for it. Whe
 Skills: `~/.agents/skills` on the laptop, `.agents/skills` in a repo.
 
 Run the team-lead supervise.py watchdog alongside the tool’s session waits. Monitor its exit separately. A completed wait, status reply or worker exit requires reconciliation and renewed waits before continuing. Use the finish check on the full roster. A local watchdog alone cannot resume a closed chat.
+
+Report meaningful progress at least every 10 minutes during active work, including long checks. Report results, blockers, approvals and handoffs immediately. Polling never resets the reporting deadline. Cap every wait at the earliest remaining deadline across all assignments. On timeout or tool error directly inspect all due sessions, act on blockers and restore waits. Use the actual report event time even if the message arrives late.

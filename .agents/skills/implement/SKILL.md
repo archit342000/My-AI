@@ -42,3 +42,5 @@ Stop the steps it affects. Send the senior: what you found (with the code), what
 3. Write down: steps done, files, checks with results, deviations, what is not done and why.
 
 Commit on your branch as the repo's rules say, and push at every stage end: a cloud session's work exists only once it is pushed.
+
+Report meaningful progress at least every 10 minutes during active work, including long checks. Report results, blockers, approvals and handoffs immediately. Polling never resets the reporting deadline. Give the senior test results and the next executable step. During builds report elapsed time and the last completed stage.
