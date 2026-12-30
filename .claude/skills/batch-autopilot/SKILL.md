@@ -43,3 +43,9 @@ Apply the shared work table in the team-lead skill across tickets. Arrange early
 The epic closes when its criteria are proven, the tickets work together and the architect agrees. Tell Archit in a few lines: what works now, what they have to try or decide, what is not proven, and tickets that are left, with the reason.
 
 Before blocking a chain, have the lead check prior decisions and delegation. Release every affected successor as soon as the choice is resolved.
+
+## Android ticket delivery
+
+After every completed Android ticket, share a debug APK with Archit. Continue subsequent work in parallel unless an explicit requirement or a real dependency needs the APK. Never wait for installation or feedback unless Archit reserved that step.
+
+Track one delivery per ticket, even within a batch. Record the owner, landed revision, build status and private link. Release eligible successors immediately while packaging runs. A failed delivery remains assigned until resolved. Do not defer all APKs to batch close or substitute a later build for earlier tickets.
