@@ -20,3 +20,5 @@ Before starting a stage, consider whether the plan's limit will hold for it. Whe
 
 ## Files
 Skills: `~/.agents/skills` on the laptop, `.agents/skills` in a repo.
+
+Run the team-lead supervise.py watchdog alongside the tool’s session waits. Monitor its exit separately. A completed wait, status reply or worker exit requires reconciliation and renewed waits before continuing. Use the finish check on the full roster. A local watchdog alone cannot resume a closed chat.

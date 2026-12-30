@@ -30,3 +30,5 @@ For a session on this laptop use `SendMessage` with `notify_when_idle: true` ins
 
 ## Files
 Skills: `~/.claude/skills` on the laptop, `.claude/skills` in a repo. Roles: `agents/` beside them.
+
+Run the team-lead supervise.py watchdog alongside the tool’s session waits. Monitor its exit separately. A completed wait, status reply or worker exit requires reconciliation and renewed waits before continuing. Use the finish check on the full roster. A local watchdog alone cannot resume a closed chat.
