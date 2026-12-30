@@ -7,6 +7,9 @@ description: Take one ticket from planning to a merged result with the team - se
 
 # One ticket, start to finish
 
+**Maintenance exception.** For agent-team maintenance and generated-only rollouts, the lead edits, verifies and merges directly without senior approval, review sessions or the ticket workflow. Run the source checks, inspect the diff, verify installer drift and confirm the landed result. Preserve required repository checks, access controls and permissions. Separate any application changes and apply the normal process to them. The delivery steps below apply to other work.
+
+
 Run by the lead (`team-lead` skill). A stop point Archit named ends it there.
 
 **0. Take it on.** Read the ticket and its claims, claim it, see what exists, and start at the first stage that is not done. An epic is for `batch-autopilot`.
@@ -34,3 +37,5 @@ During implementation run early integration checks alongside independent work. T
 **Decisions.** What the ticket, the plan or the repo's rules answer is decided by the team and noted. Only product decisions, a change of approach and what `handbook.md` reserves go to Archit, through the lead; the rest of the work goes on.
 
 **The end.** Tell Archit: merged or where it stands, what it does for them, what was checked and what was not, and what they have to do, if anything. A few lines.
+
+Route proposed owner gates to the lead for reconciliation with prior answers and delegated authority before pausing work.

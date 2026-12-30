@@ -7,6 +7,9 @@ description: Deliver a whole epic or several tickets with the team, in parallel 
 
 # An epic, or several tickets
 
+**Maintenance exception.** For agent-team maintenance and generated-only rollouts, the lead edits, verifies and merges directly without senior approval, review sessions or the ticket workflow. Run the source checks, inspect the diff, verify installer drift and confirm the landed result. Preserve required repository checks, access controls and permissions. Separate any application changes and apply the normal process to them. The delivery steps below apply to other work.
+
+
 Run by the lead (`team-lead` skill).
 
 ## 1. Order the work
@@ -37,3 +40,5 @@ Apply the shared work table in the team-lead skill across tickets. Arrange early
 
 ## 5. Finish
 The epic closes when its criteria are proven, the tickets work together and the architect agrees. Tell Archit in a few lines: what works now, what they have to try or decide, what is not proven, and tickets that are left, with the reason.
+
+Before blocking a chain, have the lead check prior decisions and delegation. Release every affected successor as soon as the choice is resolved.

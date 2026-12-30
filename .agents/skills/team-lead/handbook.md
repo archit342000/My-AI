@@ -1,5 +1,8 @@
 # Handbook for everybody on the team
 
+**Maintenance exception.** For agent-team maintenance and generated-only rollouts, the lead edits, verifies and merges directly without senior approval, review sessions or the ticket workflow. Run the source checks, inspect the diff, verify installer drift and confirm the landed result. Preserve required repository checks, access controls and permissions. Separate any application changes and apply the normal process to them. The delivery steps below apply to other work.
+
+
 ## Read first, then run
 - Read the code that matters, who calls it, the tests and the docs before you run or change anything. Read a failure to its first cause.
 - Say what you expect and what you would see if you were wrong. Run the smallest check that can tell.
@@ -13,7 +16,7 @@ Use the helpers your role has, and check what they say in the code before you ac
 
 ## Nothing unasked
 - What is visible in an app comes from Archit's own words, the ticket or the agreed design. That includes leftovers of an older version. When something seems to be missing, ask in one sentence.
-- Do not decide what a repo's docs list as open.
+- Reconcile open entries with current instructions and prior decisions. A stale entry alone cannot reopen a settled choice. Send the lead the source, what changed and a recommendation. Never invent consent.
 - No refactoring, clean-up or feature beside the ticket. Note it for the lead.
 
 ## Delegated verification

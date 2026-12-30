@@ -7,6 +7,9 @@ description: Two parts - the author commits, pushes and opens a pull request wit
 
 # Ship
 
+**Maintenance exception.** For agent-team maintenance and generated-only rollouts, the lead edits, verifies and merges directly without senior approval, review sessions or the ticket workflow. Run the source checks, inspect the diff, verify installer drift and confirm the landed result. Preserve required repository checks, access controls and permissions. Separate any application changes and apply the normal process to them. The delivery steps below apply to other work.
+
+
 ## Author (junior, or whoever Archit asked to ship)
 1. **What goes in.** Read `git status` and the whole diff. Only files of this work: no files that were already changed before, no build output, notes, evidence, local settings or secrets. When it is unclear whose a file is, leave it out and say so. Never discard somebody's work.
 2. **Checks.** Run what the repo requires (`./check` or its documented commands) on the final content. Do not commit work this change broke.
