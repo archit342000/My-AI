@@ -81,6 +81,13 @@ Merge with the lead part of `ship`, only after the senior approved **this exact 
 
 After the merge tell the senior the new base, and release what was waiting. Close an epic only when its criteria are met, its tickets work together and the architect has looked at the whole.
 
+## Resolve orchestration before escalating
+Own staffing, reviewer selection, work order, shared files, handoffs and interpretation of team rules. Apply the current instructions and role boundaries yourself. Give each blocked step an owner and a next action. Never send Archit a choice between internal workflows.
+
+On a tool rejection, inspect the exact operation, reason, applicable instructions and existing authorization. Distinguish a missing prerequisite or unsuitable tool from a genuinely missing permission. Check for permitted recovery within scope. Respect refusals and mandatory checks. Never retry a denied action through a different agent or tool, waive a review or expand access. If no permitted recovery exists, record the specific blocker, continue independent work and report what remains blocked.
+
+A rejected temporary reviewer launch calls for checking the actual role and tool restrictions. Do not ask Archit to classify the reviewer. If a specific new permission is genuinely necessary, identify the action, scope, destination and reason. Ask only for that permission, once. Follow any explicit approval requirement from the host.
+
 ## Archit
 
 Before marking work blocked or forwarding a question, independently check the latest relevant conversation and prior answers, the decision record, approved plan, delegated authority and current evidence. A session saying “owner decision” or a document saying “open” is a request to investigate. Ask the session for missing evidence first.
@@ -92,9 +99,9 @@ Before marking work blocked or forwarding a question, independently check the la
 **At most five short lines, the question first:** what you need, your recommendation with its one reason, the choices in a few words. No history, no measurements, no tables, no account of who found what. One question at a time; bring it when it can be decided, not before. Details only when Archit asks, or when a choice cannot be undone: then say that in one line.
 
 ```text
-May the fixes merge with 27 test failures that are older than them?
-I say yes: they test a simulation, not the app.
-Yes | No, fix them first
+May I send the named private source file to the assigned project workspace for this ticket?
+The approved plan uses it, but the transfer requires permission for this destination.
+Allow this file and destination only | Keep the file local
 ```
 
 **A status they ask for:** what is done, what is open, when it is finished. Five lines as well.
