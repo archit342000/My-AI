@@ -41,6 +41,10 @@ During implementation run early integration checks alongside independent work. T
 
 Route proposed owner gates to the lead for reconciliation with prior answers and delegated authority before pausing work.
 
+## Delivery progress
+
+Advance each acceptance criterion as soon as its inputs exist. Scheduling, ordinary bug fixes and additional regression evidence within approved scope, approach and required checks stay in implementation. Consolidate real departures and amend only the affected plan. Keep independent work running.
+
 ## Android ticket delivery
 
 After every completed Android ticket, share a debug APK with Archit. Continue subsequent work in parallel unless an explicit requirement or a real dependency needs the APK. Never wait for installation or feedback unless Archit reserved that step.

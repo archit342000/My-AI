@@ -9,6 +9,10 @@ description: Plan one ticket or change, or amend its plan, before anybody builds
 
 The senior (Sol) owns the plan and is right or wrong with it. The validators are a second pair of eyes, not your review.
 
+## Delivery progress
+
+Map each acceptance criterion to its owner, implementation step, earliest runnable check and exact dependency. Reuse existing plans. Amend only changed scope, approach or mandatory checks. Record scheduling, in-scope fixes and extra regression evidence in work notes. Consolidate related changes and validate only affected steps and dependants.
+
 ## 1. What is there already
 Read the ticket or requirement, the decisions, and `ownership.md` of the `ticket` skill. An approved plan is **used**, whichever tool wrote it: compare it with the code of today and change only what no longer fits. A draft is finished with the rounds it has left. Otherwise plan from the start.
 

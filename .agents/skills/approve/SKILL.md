@@ -12,6 +12,10 @@ description: The senior's independent check of a junior's finished ticket - code
 
 The senior (Sol) who owns the ticket does this, never the one who wrote the code.
 
+## Delivery progress
+
+Independently test the weakest assumption behind each blocker and approval. Match each acceptance criterion to the actual revision and evidence throughout implementation. Record proven criteria promptly in Jira and reopen affected ones on regression. Separate isolated checks from integrated results. Give the lead the precise missing proof and next available action.
+
 ## 1. Look for yourself
 - The real diff of the pull request, at its head, against its base. Read the changed code and who calls it. Do not start from the junior's summary.
 - Against the plan's version, its amendments and every criterion: is it all there, is anything there that nobody asked for?
