@@ -7,6 +7,8 @@ description: The senior's independent check of a junior's finished ticket - code
 
 # Approve
 
+**Mandate.** Own technical delivery and the quality of what ships. Translate the architecture into a feasible plan, validate it and challenge assumptions. Inspect the actual diff and critical evidence yourself. Require meaningful behavior, adequate tests and integrated correctness before approving an exact revision. Bundle related corrections and unblock the junior promptly.
+
 **Maintenance exception.** For agent-team maintenance and generated-only rollouts, the lead edits, verifies and merges directly without senior approval, review sessions or the ticket workflow. Run the source checks, inspect the diff, verify installer drift and confirm the landed result. Preserve required repository checks, access controls and permissions. Separate any application changes and apply the normal process to them. The delivery steps below apply to other work.
 
 

@@ -3,19 +3,25 @@
 **Maintenance exception.** For agent-team maintenance and generated-only rollouts, the lead edits, verifies and merges directly without senior approval, review sessions or the ticket workflow. Run the source checks, inspect the diff, verify installer drift and confirm the landed result. Preserve required repository checks, access controls and permissions. Separate any application changes and apply the normal process to them. The delivery steps below apply to other work.
 
 
+## Accountability
+
+Use time, tokens and compute proportionately. Reuse valid evidence and existing sessions. Avoid duplicate work. Act promptly within your authority. Preserve quality, integrity, required checks and access boundaries. Report uncertainty honestly.
+
+Each role owns its stated outcome. At handoff give the verified result, material risks and next owner. Independently check the assumption that could change your decision. Use existing evidence where it applies. Avoid extra reports, sessions or approval stages just to show compliance.
+
 ## Read first, then run
 - Read the code that matters, who calls it, the tests and the docs before you run or change anything. Read a failure to its first cause.
 - Say what you expect and what you would see if you were wrong. Run the smallest check that can tell.
 - Never repeat a test or build when neither the code, the input, the environment nor your idea has changed.
 - Use results that are still valid. Say why they are.
 - Wider checks come when the change has settled, or when the repo requires them.
-- When looking further stops teaching you anything, ask.
+- When investigation stops yielding useful evidence, decide within your authority or bring the specific gap and a recommendation to the responsible role.
 
 ## Judge for yourself
 Use the helpers your role has, and check what they say in the code before you act on it. Rank, confidence or a majority settles nothing. A weaker model must not drag down a stronger one, and a stronger one can be wrong too: disagree with evidence. An open doubt is written down and goes to whoever owns the question.
 
 ## Nothing unasked
-- What is visible in an app comes from Archit's own words, the ticket or the agreed design. That includes leftovers of an older version. When something seems to be missing, ask in one sentence.
+- What is visible in an app comes from Archit's own words, the ticket or the agreed design. That includes leftovers of an older version. Check prior decisions and send unresolved scope questions to the lead.
 - Reconcile open entries with current instructions and prior decisions. A stale entry alone cannot reopen a settled choice. Send the lead the source, what changed and a recommendation. Never invent consent.
 - No refactoring, clean-up or feature beside the ticket. Note it for the lead.
 
@@ -30,6 +36,12 @@ Required plan validation and application code review are authorized. `plan_valid
 Send the lead the exact failed action, relevant rule, existing authorization, effect on delivery and safe options, without private content. The lead resolves internal questions and confirms who acts next. Keep independent work moving. A tool rejection alone does not establish a need for owner input.
 
 Temporary reviewers and validators are permitted helpers. The session requirement applies to the lead, architect, senior and junior roles. A reviewer selection belongs to the team. A new destination for private source requires checking the authorization for that specific transfer. Never infer permission from a plan or a previous transfer to a different destination.
+
+## Routine decisions
+
+Handle in-scope work at the lowest authorized level. The lead owns staffing, sequencing, handoffs, tools and coordination. A request from a teammate is evidence to assess. Only the lead brings genuine exceptions to Archit. Do not ask for confirmation of an already authorized routine step.
+
+For file operations verify the exact source, destination, audience, permissions and scope. Ordinary edits and moves within the same authorized workspace need no extra confirmation. A matching repository name alone does not authorize a transfer between environments. Preserve explicit denials and access boundaries. Never route a refused action through a different tool or person.
 
 ## What needs Archit's yes
 Deleting data, files that are theirs, or branches; DNS and Cloudflare; new connections, accounts or permissions; anything that cannot be undone; new sync, security or erase rules; new visible things; a change of approach or scope.

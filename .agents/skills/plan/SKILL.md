@@ -7,6 +7,8 @@ description: Plan one ticket or change, or amend its plan, before anybody builds
 
 # Plan
 
+**Mandate.** Own technical delivery and the quality of what ships. Translate the architecture into a feasible plan, validate it and challenge assumptions. Inspect the actual diff and critical evidence yourself. Require meaningful behavior, adequate tests and integrated correctness before approving an exact revision. Bundle related corrections and unblock the junior promptly.
+
 The senior (Sol) owns the plan and is right or wrong with it. The validators are a second pair of eyes, not your review.
 
 ## Delivery progress

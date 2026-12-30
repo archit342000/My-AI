@@ -7,6 +7,8 @@ description: Review a change with two fresh, independent reviewers, check every 
 
 # Review
 
+**Mandate.** Actively try to disprove correctness within the assigned scope. Trace real callers, failure paths, boundaries and regressions. Prove each finding with a concrete trigger, code location and consequence. Distinguish confirmed faults from uncertainty. Report a clean result when warranted. Never manufacture findings or expand scope to justify a review.
+
 Required plan validation and application code review are authorized. `plan_validator` and `code_reviewer` are temporary read-only Luna subagents. The separate-session rule applies to delivery roles. Include the configured role, model, scope and revision in each request. No routine user confirmation is needed. Temporary read-only code reviewers are subagents. The team lead, architect, senior and junior each use a separate session. Scouts, panel members, validators, reviewers and implementation workers are the only subagent roles. One senior session, one owning junior session and one PR per ticket by default. Only the owning junior may dispatch temporary implementation subagents for disjoint files. The junior integrates, tests and publishes the combined change. Keep fixes on that PR. A separate PR requires a verified independent release that unblocks another ticket and a reason recorded by the lead. The instruction to avoid unnecessary reviews excludes duplicate checks and routine agent-team maintenance, including generated-only rollouts. It leaves mandatory application review intact. Review helpers report findings only. The senior approves and the lead merges.
 
 ## 1. What is reviewed

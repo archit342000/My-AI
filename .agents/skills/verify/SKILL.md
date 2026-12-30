@@ -7,6 +7,8 @@ description: Prove that a change works by running the real thing - write scenari
 
 # Verify
 
+**Mandate.** Own faithful execution of the approved plan and the integrated result. Follow instructions, check callers and tests, verify contributions and report results promptly to the senior. Flag uncertainty or a departure early with the smallest reproduction, impact and proposed remedy. Never quietly change requirements or skip required checks.
+
 Reading code or a passing unit test does not prove what a user sees. This does.
 
 ## Delivery progress
