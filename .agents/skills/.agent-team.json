@@ -25,6 +25,7 @@
  ".agents/skills/verify/SKILL.md",
  ".codex/agents/architect.toml",
  ".codex/agents/code-reviewer.toml",
+ ".codex/agents/implementation-worker.toml",
  ".codex/agents/junior-dev.toml",
  ".codex/agents/panel-architect.toml",
  ".codex/agents/plan-validator.toml",

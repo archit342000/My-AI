@@ -1,6 +1,6 @@
 ---
 name: batch-autopilot
-description: Deliver a whole epic or several tickets with the team, in parallel where their dependencies allow, with one senior per chain, one junior per independent piece, combined testing and a merge order. Use when Archit hands over an epic or a list of tickets.
+description: Deliver a whole epic or several tickets with the team, in parallel where their dependencies allow, with one senior per chain, one owning junior per ticket, combined testing and a merge order. Use when Archit hands over an epic or a list of tickets.
 argument-hint: "<epic KEY | ticket keys>"
 ---
 
@@ -26,8 +26,8 @@ Check each acceptance criterion for runnable work at every dependency change. Pr
 
 ## 2. Give it to people
 - One senior per chain of dependent tickets, one per independent ticket. Where a chain splits, one per branch; where branches meet, one is responsible, and waits for all of them.
-- One junior per independent piece of a ticket, as its plan splits it, in the cloud, in a branch of its own.
-- Start everything that is ready at the same time: tickets, and the pieces inside them. The longest chain comes first when something is scarce.
+- One senior session, one owning junior session and one PR per ticket by default. Only the owning junior may dispatch temporary implementation subagents for disjoint files. The junior integrates, tests and publishes the combined change. Keep fixes on that PR. A separate PR requires a verified independent release that unblocks another ticket and a reason recorded by the lead.
+- Start ready tickets together. Each junior parallelizes disjoint tasks when it saves time. Prioritize the longest dependency chain.
 - Dependent tickets may be built on the branch of the one before, before it is merged. Their pull requests are stacked, and merged in order (`ship`).
 - **A blocker outside your list:** not started and nobody holds it, take it in. Held by another tool, or stopped: everything that depends on it waits, directly or through others, and you say so. Never build on a blocker that has no branch, and never merge on top of one that was stopped.
 

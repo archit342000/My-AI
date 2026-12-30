@@ -1,6 +1,7 @@
 [
  ".claude/agents/architect.md",
  ".claude/agents/code-reviewer.md",
+ ".claude/agents/implementation-worker.md",
  ".claude/agents/junior-dev.md",
  ".claude/agents/panel-architect.md",
  ".claude/agents/plan-validator.md",

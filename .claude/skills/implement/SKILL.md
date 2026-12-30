@@ -13,6 +13,14 @@ The junior (Sonnet) owns the change, not the plan.
 
 Connect each change to an acceptance criterion. Hand off the first usable integration point with the tested revision and remaining gaps. Bundle related fixes by owner. Preserve useful partial work and keep independent steps moving.
 
+## Parallel implementation
+
+One senior session, one owning junior session and one PR per ticket by default. Only the owning junior may dispatch temporary implementation subagents for disjoint files. The junior integrates, tests and publishes the combined change. Keep fixes on that PR. A separate PR requires a verified independent release that unblocks another ticket and a reason recorded by the lead.
+
+Use multiple workers when independent tasks justify the overhead. Give each the same immutable base, a disjoint file list, expected behavior, tests and explicit stop point. Keep contracts, shared configuration, lockfiles and generated outputs with the junior. Workers must preserve others’ edits. Inspect every diff, reconcile conflicts, run targeted and combined checks, then request one independent review pair. Reuse workers only within this assignment. Stop completed workers. If workers are unavailable, implement directly in the owning session. Respect denials and never substitute extra junior sessions.
+
+For active tickets choose one existing junior to integrate. Preserve all branches, valid evidence and prior approvals. Other owners finish their current bounded change, hand off exact revisions and stop taking assignments. Preserve existing PRs where consolidation would lose reviewed work. Carry prior limits forward and never reset them by switching owners. Do not restart a gate for administrative changes.
+
 ## Before the first edit
 1. Read the ticket, the approved plan and its version, and who your senior is. No approved plan: stop and tell the senior. You do not write one.
 2. Check that the claim on the ticket is your team's (`ownership.md` of the `ticket` skill).
