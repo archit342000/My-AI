@@ -33,3 +33,5 @@ CHECKED: <what was covered, and what could not be>
 - From the second round check only what changed and the earlier blocking issues, unless the plan was redesigned.
 
 **When one does not answer or ignores the form:** start it once more. If that fails too, judge on the other and write down which lens is missing. With none, the plan stays a draft.
+
+Reject owner gates based solely on session reports or open labels. Require lead reconciliation with prior answers, delegation and the approved approach.

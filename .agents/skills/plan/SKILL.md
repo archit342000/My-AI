@@ -57,3 +57,5 @@ Give the plan a version and the commit it was made against. Write the validation
 The junior sends facts, what they tried and a proposal. Check it, change the plan, validate the parts that changed and what depends on them, approve the new version. The Plan field always holds the **whole** plan as it stands now, with its version; what changed and why goes into a comment. Work on those steps waits for it. A change of approach goes through architect and lead to Archit.
 
 Without a ticket the plan is a dated file in the folder the repo's docs name for plans, else `plans/`. Planning ends here: building is somebody else's step.
+
+Before marking a step as waiting, give the lead the original reservation, prior decisions and any changed facts. Only a confirmed unresolved choice may block it.

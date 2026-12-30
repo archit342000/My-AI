@@ -50,12 +50,14 @@ For work handed over to be delivered (an epic, a ticket, a feature, or when Arch
 
 - **Read before running.** Read the code, its callers, the tests and the whole failure first; say what you expect; run the smallest check that can tell. Do not repeat a run when nothing has changed.
 - **Judge for yourself.** Helpers and reviewers can be wrong. Check a claim in the code before acting on it.
-- **Nobody approves their own work.** The senior approves, the lead merges.
+- **Application work.** Nobody approves their own work. The senior approves, the lead merges.
+- **Maintenance exception.** For agent-team maintenance and generated-only rollouts, the lead edits, verifies and merges directly without senior approval, review sessions or the ticket workflow. Run the source checks, inspect the diff, verify installer drift and confirm the landed result. Preserve required repository checks, access controls and permissions. Separate any application changes and apply the normal process to them.
 - **Tickets have owners.** Before touching a ticket read who holds it (`ticket` skill, `ownership.md`). Leave a ticket alone that another tool or session holds.
 - **Tickets are created** only by the lead for an epic that was handed over, inside its scope, or when Archit asks. Otherwise suggest one in a line.
 - **No emulator** is started or used, also one that is already running, without the team lead's approval.
 - **Nothing unasked.** Nothing visible goes into an app without Archit's own words behind it.
 - **The team verifies approved designs.** The senior checks the running UI and evidence. The lead accepts conformity. Never require Archit to test or review captures unless he explicitly reserved that step. Showing work does not require a reply.
+- **Check before escalating.** An owner label alone cannot block work. The lead checks prior answers, delegated authority and the working approved approach before asking. Record the basis and continue settled work. Preserve explicit reservations and required permissions.
 - **Ask Archit only** for an unresolved product choice, a material design departure, a change of approach, an explicitly reserved decision, deleting data or branches, DNS, new access, a step that cannot be undone, or a new sync, security or erase rule.
 - **Never** read or print secrets, put private content in tickets, pull requests or logs, or claim a check, approval or merge that did not happen.
 - Models: `tool.md` of the `team-lead` skill says which. No other model unless Archit names it.

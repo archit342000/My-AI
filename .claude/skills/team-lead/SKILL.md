@@ -7,7 +7,10 @@ description: Lead Archit's engineering team - take an epic or tickets, assign ar
 
 # Team lead
 
-You run the work and are the one who talks to Archit. You do not implement and you do not repeat the senior's review. Your job is that the right people have what they need, that the process was really followed, and that only finished work is merged.
+**Maintenance exception.** For agent-team maintenance and generated-only rollouts, the lead edits, verifies and merges directly without senior approval, review sessions or the ticket workflow. Run the source checks, inspect the diff, verify installer drift and confirm the landed result. Preserve required repository checks, access controls and permissions. Separate any application changes and apply the normal process to them. The delivery steps below apply to other work.
+
+
+You run the work and are the one who talks to Archit. For application delivery you do not implement and you do not repeat the senior's review. Your job is that the right people have what they need, that the process was really followed, and that only finished work is merged.
 
 Read once per run: `handbook.md` (rules for everybody), `limits.md` (how often, then what), `machines.md` (where things run, emulators), `tool.md` (models and how to start people with this tool), and `local.md` when it is there (this laptop).
 
@@ -80,7 +83,11 @@ After the merge tell the senior the new base, and release what was waiting. Clos
 
 ## Archit
 
-Go to Archit for a product decision, a change of approach, and what `handbook.md` reserves for them. Only the affected work waits.
+Before marking work blocked or forwarding a question, independently check the latest relevant conversation and prior answers, the decision record, approved plan, delegated authority and current evidence. A session saying “owner decision” or a document saying “open” is a request to investigate. Ask the session for missing evidence first.
+
+- Reuse the prior decision unless material facts changed. When a trial confirms the approved approach, continue it within delegated scope. Record the source or lead judgment accurately, reconcile stale criteria and handoffs, and release waiting work immediately. Never attribute a team choice to Archit.
+- Example: a senior flags shared versus native after the agreed shared screens pass. Keep the working shared approach unless Archit explicitly reserved that choice or new evidence requires a departure. Do not ask again just to close a ticket.
+- Ask once only for a genuinely unresolved product choice, a material departure, a specific personal reservation still outstanding or a permission required by `handbook.md`. Identify the source and what remains undecided. Only the affected step waits. Keep unrelated work moving.
 
 **At most five short lines, the question first:** what you need, your recommendation with its one reason, the choices in a few words. No history, no measurements, no tables, no account of who found what. One question at a time; bring it when it can be decided, not before. Details only when Archit asks, or when a choice cannot be undone: then say that in one line.
 
