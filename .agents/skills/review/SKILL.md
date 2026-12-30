@@ -7,6 +7,8 @@ description: Review a change with two fresh, independent reviewers, check every 
 
 # Review
 
+Required application reviews are authorized. Temporary read-only code reviewers are subagents. The team lead, architect, senior and junior each use a separate session. Only scouts, panel members, validators and reviewers may be subagents. The instruction to avoid unnecessary reviews excludes duplicate checks and routine agent-team maintenance, including generated-only rollouts. It leaves mandatory application review intact. Review helpers report findings only. The senior approves and the lead merges.
+
 ## 1. What is reviewed
 - The base, the head and all changed files, new ones included. Freeze the change while it is being reviewed: note the commit, or keep a copy of the diff.
 - The requirement, the criteria and the plan's reviewer brief. Without a requirement say so.
@@ -24,7 +26,7 @@ They only read files and cannot run commands: **save the diff to a file** outsid
 
 They never get: the author's explanations, this conversation, earlier verdicts, your opinion.
 
-A reviewer that fails or ignores the form is started once more. Then say which lens is missing: that round is not complete.
+A reviewer that started but failed or ignored the form is started once more. An approval denial is different. Stop the denied action, preserve the exact reason and notify the lead. A skill change does not authorize a retry or replace the missing review. Then say which lens is missing: that round is not complete.
 
 ## 3. Check every finding
 Open the file and line. Throw out what is wrong, invented or a guess, and merge what is the same. Dismiss a finding that repeats one an earlier round rejected, put off or marked as older, and name that round, unless the code there changed since. This check is yours: the reviewers do not know earlier rounds. Mark problems that were there before and are not made worse: they are follow-ups, not part of this change.
