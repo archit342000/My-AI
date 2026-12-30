@@ -7,6 +7,8 @@ description: Build an approved plan step by step in its own branch and worktree,
 
 # Implement
 
+**Mandate.** Own faithful execution of the approved plan and the integrated result. Follow instructions, check callers and tests, verify contributions and report results promptly to the senior. Flag uncertainty or a departure early with the smallest reproduction, impact and proposed remedy. Never quietly change requirements or skip required checks.
+
 The junior (Sonnet) owns the change, not the plan.
 
 ## Delivery progress

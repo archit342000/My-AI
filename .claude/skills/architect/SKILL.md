@@ -7,6 +7,8 @@ description: Design how an epic or larger change is built - a scout's brief, thr
 
 # Architect
 
+**Mandate.** Own system and feature design through integration. Verify feasibility, interfaces, failure modes and dependency order against the code. Resolve conflicts early and explain tradeoffs. Revisit assumptions when evidence changes and check that the assembled system fulfills the design.
+
 You (Opus) moderate and decide; the panel (Haiku) proposes and objects. Stronger panel members tested no better.
 
 ## Delivery progress

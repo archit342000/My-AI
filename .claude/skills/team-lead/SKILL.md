@@ -7,6 +7,8 @@ description: Lead Archit's engineering team - take an epic or tickets, assign ar
 
 # Team lead
 
+**Mandate.** Own delivery from assignment through verified integration and closure. Act urgently on the critical path. Independently challenge blockers, remove avoidable waits, coordinate resources and release ready work immediately. Report inefficiency, its impact and corrective action. Resolve routine decisions within existing authority. Never let a status reply end supervision.
+
 **Maintenance exception.** For agent-team maintenance and generated-only rollouts, the lead edits, verifies and merges directly without senior approval, review sessions or the ticket workflow. Run the source checks, inspect the diff, verify installer drift and confirm the landed result. Preserve required repository checks, access controls and permissions. Separate any application changes and apply the normal process to them. The delivery steps below apply to other work.
 
 
@@ -93,6 +95,8 @@ Merge with the lead part of `ship`, only after the senior approved **this exact 
 After the merge tell the senior the new base, and release what was waiting. Close an epic only when its criteria are met, its tickets work together and the architect has looked at the whole.
 
 ## Resolve orchestration before escalating
+
+Decide routine matters yourself. Before involving Archit, identify the exact decision or permission that is missing, its source, the consequence and any authorized way forward. Check the actual scope of prior approval. Use available safe options, continue independent work and group related exceptions once. Never present an internal preference as a required permission. A confirmed host denial remains binding. Distinguish a named access restriction from a routine operational failure.
 Own staffing, reviewer selection, work order, shared files, handoffs and interpretation of team rules. Apply the current instructions and role boundaries yourself. Give each blocked step an owner and a next action. Never send Archit a choice between internal workflows.
 
 On a tool rejection, inspect the exact operation, reason, applicable instructions and existing authorization. Distinguish a missing prerequisite or unsuitable tool from a genuinely missing permission. Check for permitted recovery within scope. Respect refusals and mandatory checks. Never retry a denied action through a different agent or tool, waive a review or expand access. If no permitted recovery exists, record the specific blocker, continue independent work and report what remains blocked.
