@@ -69,3 +69,5 @@ Left open: nothing | the minor risks I accepted
 
 ## Leaving a trail
 The ticket holds what the next person needs: plan, progress, evidence, rounds and limits used. Write it at every hand-over and before a long conversation is shortened, so that a new session can go on from the ticket and the branch alone.
+
+A session finishing is a handoff. Send the last verified revision, remaining work, dependencies and proposed next owner. The lead acknowledges and acts, records the outcome and confirms the successor has started. Preserve unresolved work across status replies.

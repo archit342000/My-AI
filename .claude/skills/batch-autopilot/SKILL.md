@@ -49,3 +49,5 @@ Before blocking a chain, have the lead check prior decisions and delegation. Rel
 After every completed Android ticket, share a debug APK with Archit. Continue subsequent work in parallel unless an explicit requirement or a real dependency needs the APK. Never wait for installation or feedback unless Archit reserved that step.
 
 Track one delivery per ticket, even within a batch. Record the owner, landed revision, build status and private link. Release eligible successors immediately while packaging runs. A failed delivery remains assigned until resolved. Do not defer all APKs to batch close or substitute a later build for earlier tickets.
+
+Follow team-lead supervision for delegated delivery. Register each assignment before dispatch, reconcile stalled sessions and run the supervision finish check before ending the turn. Release ready successors immediately, including after side questions.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Waits for a hand-over in a branch or its pull request, then ends. Run it in the background: its end wakes the lead.
+# Waits for a hand-over in a branch or its pull request, then ends. Observe the exit explicitly unless the host provides a verified wake.
 #
 #   watch.sh mark CHECKOUT BRANCH                  prints how things stand now; run it BEFORE the message goes out
 #   watch.sh wait CHECKOUT BRANCH MARK [MINUTES]   ends with one line (default 15 minutes):

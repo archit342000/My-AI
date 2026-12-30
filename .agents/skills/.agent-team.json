@@ -15,6 +15,7 @@
  ".agents/skills/team-lead/handbook.md",
  ".agents/skills/team-lead/limits.md",
  ".agents/skills/team-lead/machines.md",
+ ".agents/skills/team-lead/supervise.py",
  ".agents/skills/team-lead/tool.md",
  ".agents/skills/team-lead/watch.sh",
  ".agents/skills/ticket/SKILL.md",
