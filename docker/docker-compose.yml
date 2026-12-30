@@ -269,6 +269,9 @@ networks:
   runner-net:
     driver: bridge
     internal: true
+    # Isolated from the host as well (needs Docker 28 or newer).
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
   # The package proxy's only route out. Only pkg-proxy joins it. The bridge name is fixed so an optional host
   # DOCKER-USER rule can match it (docs/standards/security.md); a second copy of the stack on the same host
   # (for example a throwaway verification stack) must override the name.
