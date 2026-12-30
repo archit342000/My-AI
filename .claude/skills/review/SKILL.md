@@ -7,7 +7,7 @@ description: Review a change with two fresh, independent reviewers, check every 
 
 # Review
 
-Required application reviews are authorized. Temporary read-only code reviewers are subagents. The team lead, architect, senior and junior each use a separate session. Only scouts, panel members, validators and reviewers may be subagents. The instruction to avoid unnecessary reviews excludes duplicate checks and routine agent-team maintenance, including generated-only rollouts. It leaves mandatory application review intact. Review helpers report findings only. The senior approves and the lead merges.
+Required plan validation and application code review are authorized. `plan-validator` and `code-reviewer` are temporary read-only Haiku subagents. The separate-session rule applies to delivery roles. Include the configured role, model, scope and revision in each request. No routine user confirmation is needed. Temporary read-only code reviewers are subagents. The team lead, architect, senior and junior each use a separate session. Only scouts, panel members, validators and reviewers may be subagents. The instruction to avoid unnecessary reviews excludes duplicate checks and routine agent-team maintenance, including generated-only rollouts. It leaves mandatory application review intact. Review helpers report findings only. The senior approves and the lead merges.
 
 ## 1. What is reviewed
 - The base, the head and all changed files, new ones included. Freeze the change while it is being reviewed: note the commit, or keep a copy of the diff.

@@ -4,6 +4,7 @@
 Lead, architect and senior: Opus. Junior: Sonnet. Scout, panel, validators, reviewers: Haiku. **Never Fable** unless Archit names it for this piece of work. Always pass the model: a helper or session started without one takes the model of whoever started it.
 
 ## Starting people
+- `plan-validator` and `code-reviewer` are read-only Haiku helpers for mandatory plan validation and application review. Confirm the configured mapping before dispatch. Keep host approval checks intact.
 - For a required application review, use the temporary read-only `code-reviewer` subagent with the assigned lens and exact revision. It holds no ticket and cannot implement, approve or merge. Do not use it for routine agent-team maintenance. Respect host approvals.
 - **Helpers** (scout, panel, validators, reviewers): the Agent tool with the role's name as `subagent_type` (`scout`, `panel-architect`, `plan-validator`, `code-reviewer`). If the role is not offered, use `Explore` with `model: "haiku"` and paste the role's text. Start those of one round in one message, so that they run together.
 - **Architect, senior and junior are always sessions of their own, never the Agent tool,** however small the ticket is. Only the helpers above are subagents. When no session can be started, say so; do not fall back to a subagent.
@@ -16,7 +17,7 @@ Lead, architect and senior: Opus. Junior: Sonnet. Scout, panel, validators, revi
 - **A long brief goes on a branch** as a page (`brief/<ticket>`, `plans/...`). The first message is then short: fetch it, read all of it, do it to the end.
 - The first message to every cloud session ends with: push early, and put your result in the pull request; send it to the session that started you as well.
 - Archit never has to start a session by hand. Only when dispatcher and reuse both fail, say so in one sentence. Never start, prompt or click Claude through a browser.
-- If a session cannot start helpers itself, the lead starts them for it and passes their answers on unchanged.
+- If the session lacks the helper tool and no launch was denied, the lead starts them for it and passes their answers on unchanged.
 
 ## Hearing back
 A cloud session cannot write to a laptop session, unless Archit allowed it on their device; do not ask for that. Cloud sessions can write to each other. The pull request is the mailbox: the junior puts its hand-off there (`ship`), and opens a draft pull request with the question when it is stuck. The lead or senior reads it; answers go by `SendMessage` to the session's name, or as a comment on the pull request when that fails.

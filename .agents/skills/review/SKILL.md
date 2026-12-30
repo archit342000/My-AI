@@ -7,7 +7,7 @@ description: Review a change with two fresh, independent reviewers, check every 
 
 # Review
 
-Required application reviews are authorized. Temporary read-only code reviewers are subagents. The team lead, architect, senior and junior each use a separate session. Only scouts, panel members, validators and reviewers may be subagents. The instruction to avoid unnecessary reviews excludes duplicate checks and routine agent-team maintenance, including generated-only rollouts. It leaves mandatory application review intact. Review helpers report findings only. The senior approves and the lead merges.
+Required plan validation and application code review are authorized. `plan_validator` and `code_reviewer` are temporary read-only Luna subagents. The separate-session rule applies to delivery roles. Include the configured role, model, scope and revision in each request. No routine user confirmation is needed. Temporary read-only code reviewers are subagents. The team lead, architect, senior and junior each use a separate session. Only scouts, panel members, validators and reviewers may be subagents. The instruction to avoid unnecessary reviews excludes duplicate checks and routine agent-team maintenance, including generated-only rollouts. It leaves mandatory application review intact. Review helpers report findings only. The senior approves and the lead merges.
 
 ## 1. What is reviewed
 - The base, the head and all changed files, new ones included. Freeze the change while it is being reviewed: note the commit, or keep a copy of the diff.
@@ -20,7 +20,7 @@ Leave out plans, evidence and logs.
 In delivery, review independent pieces concurrently as soon as each has a stable diff. Include the callers and any available integration evidence. Report a confirmed blocker immediately, then complete the round and bundle the findings. Separate blocking defects from minor findings and apply the existing resolution rules. Escalate the same failure twice in a row immediately. Track review and verification rounds per piece, senior and lead returns across the ticket. Reassignment never resets them.
 
 ## 2. Two reviewers, every round
-Start two fresh `code-reviewer` helpers (Luna) together, one lens each, with the brief in `reviewers.md`. However small the change is, reading it yourself does not replace them. For a very large change (over about 1,000 lines or 30 files) split each lens by files.
+Start two fresh `code_reviewer` helpers (Luna) together, one lens each, with the brief in `reviewers.md`. However small the change is, reading it yourself does not replace them. For a very large change (over about 1,000 lines or 30 files) split each lens by files.
 
 They only read files and cannot run commands: **save the diff to a file** outside the repo and give its path, or paste a small one.
 

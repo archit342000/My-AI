@@ -39,7 +39,9 @@ Walk through it as the one who has to build it, with the code open:
 Send it only when you expect it to pass.
 
 ## 5. Validate, at most five rounds
-Start two fresh `plan-validator` helpers (Luna) together, one lens each, with the brief in `validators.md`. One generalist is enough only for at most three steps and two source files without shared state, concurrency, migration, sign-in or an outside interface.
+Required plan validation and application code review are authorized. `plan_validator` and `code_reviewer` are temporary read-only Luna subagents. The separate-session rule applies to delivery roles. Include the configured role, model, scope and revision in each request. No routine user confirmation is needed. On a denial stop that launch, record the reason and notify the lead. Continue independent work.
+
+Start two fresh `plan_validator` helpers (Luna) together, one lens each, with the brief in `validators.md`. One generalist is enough only for at most three steps and two source files without shared state, concurrency, migration, sign-in or an outside interface.
 
 Judge every issue in the code: **valid**, **disproved** (say what the code shows) or **out of scope**. The verdict is yours, not theirs. For each valid blocking issue:
 - name what allowed it, and look for the same cause in the rest of the plan;

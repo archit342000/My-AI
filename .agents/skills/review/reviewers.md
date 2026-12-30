@@ -1,6 +1,6 @@
 # The reviewers
 
-Two `code-reviewer` helpers per round, fresh, together. Give each: the repo, base and head, the diff as a file or as text, the changed files, the requirement and the reviewer brief, the paths of the repo's rules, tests that failed before, their lens and the answer form. From round 3 also the list of places a fix touched and the open findings as plain claims, and nothing else about earlier rounds.
+Two `code_reviewer` helpers per round, fresh, together. Give each: the repo, base and head, the diff as a file or as text, the changed files, the requirement and the reviewer brief, the paths of the repo's rules, tests that failed before, their lens and the answer form. From round 3 also the list of places a fix touched and the open findings as plain claims, and nothing else about earlier rounds.
 
 **Lens 1: does it work**
 Run the changed code in your head: the normal way, then errors, empty and broken input, slow and failed calls, repeats, wrong order, something torn down in the middle, two at once. Look for logic faults, crashes, state left behind, things never released, changed behaviour for callers elsewhere, compatibility of interfaces and stored data. Describe each finding as a sequence with its result.
