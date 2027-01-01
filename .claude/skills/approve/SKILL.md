@@ -64,3 +64,5 @@ Write a `## Approval` comment: pull request, **exact commit**, base, plan versio
 Any new commit cancels the approval. When the base has moved, check what that touches. You never merge, and you stay responsible until the merge is checked.
 
 Report meaningful progress at least every 10 minutes during active work, including long checks. Report results, blockers, approvals and handoffs immediately. Polling never resets the reporting deadline. Begin verification on the first eligible handoff. Send exact approval or the missing evidence and owner to the lead immediately. Approve the integrated revision once. Verify handoffs early without starting a review cycle per worker.
+
+Before application approval, run the team-lead delivery proof gate at stage approve. Inspect the actual branch log and dependency list. A combined result alone is a functional checkpoint only. Return missing branch evidence immediately.
