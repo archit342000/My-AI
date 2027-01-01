@@ -202,6 +202,104 @@ def ingest(rows, events, now):
             row["state"] = "handoff"
 
 
+STAGES = ("pickup", "integrate", "verify", "merge", "close")
+
+
+def closure_groups(plan, base):
+    """Check every proposed group against the frozen roster and stage prerequisites."""
+    from graphlib import TopologicalSorter, CycleError
+
+    def require(ok, message):
+        if not ok:
+            raise ValueError(message)
+
+    def ref(x):
+        return isinstance(x, str) and x.strip().lower() not in ("", "unknown", "none", "pending", "n/a")
+
+    def ids(xs):
+        return isinstance(xs, list) and xs and all(ref(x) for x in xs) and len(xs) == len(set(xs))
+
+    require(isinstance(plan, dict) and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", base or "")
+            and plan.get("base") == base, "missing or stale group base")
+    scope, tickets, groups = (plan.get(k) for k in ("scope", "tickets", "groups"))
+    require(ids(scope) and isinstance(tickets, dict) and set(scope) == set(tickets)
+            and ref(plan.get("source")), "reconcile the entire sourced roster")
+    require(isinstance(groups, list) and groups and all(ids(g) for g in groups), "invalid group list")
+    flat = [k for group in groups for k in group]
+    require(set(flat) == set(scope) and len(flat) == len(scope), "group every ticket exactly once")
+    rank = {key: i for i, group in enumerate(groups, 1) for key in group}
+    graph, problems = {}, {i: set() for i in range(1, len(groups) + 1)}
+    for key, ticket in tickets.items():
+        require(isinstance(ticket, dict) and ref(ticket.get("source")), f"{key}: cite approved criteria")
+        criteria, coverage, inputs = (ticket.get(k) for k in ("criteria", "coverage", "inputs"))
+        require(ids(criteria) and isinstance(coverage, dict) and set(criteria) == set(coverage)
+                and isinstance(inputs, dict), f"{key}: incomplete criterion coverage")
+        used = set()
+        for ac, row in coverage.items():
+            require(isinstance(row, dict) and ref(row.get("evidence")) and
+                    (row.get("needs") == [] or ids(row.get("needs"))), f"{key}/{ac}: missing analysis")
+            used.update(row["needs"])
+        require(used == set(inputs), f"{key}: reconcile every named input with the criteria")
+        for j, stage in enumerate(STAGES):
+            graph[key, stage] = {(key, STAGES[j-1])} if j else set()
+        for name, edge in inputs.items():
+            require(isinstance(edge, dict) and ref(edge.get("evidence")) and
+                    edge.get("at") in STAGES, f"{key}/{name}: cite stage and evidence")
+            at, kind = edge["at"], edge.get("state")
+            if kind == "available":
+                require(ref(edge.get("revision")), f"{key}/{name}: verify the released input")
+            elif kind == "blocked":
+                require(ref(edge.get("owner")) and ref(edge.get("resume")), f"{key}/{name}: name owner and trigger")
+                problems[rank[key]].add(f"{key}.{at} awaits {name}: {edge['resume']}")
+            else:
+                producer, stage = edge.get("producer"), edge.get("release")
+                require(kind == "internal" and ref(producer) and producer in tickets and stage in STAGES,
+                        f"{key}/{name}: missing producer or release stage")
+                if rank[producer] > rank[key]:
+                    problems[rank[key]].add(f"forward dependency {key}.{at} needs {producer}.{stage}")
+                graph[key, at].add((producer, stage))
+    # Check each group in isolation. Earlier groups can supply only what they can actually finish.
+    blocked = set()
+    results = []
+    for i, group in enumerate(groups, 1):
+        local = {}
+        for node, deps in graph.items():
+            if rank[node[0]] != i:
+                continue
+            local[node] = {d for d in deps if rank[d[0]] == i}
+            for dep in deps:
+                if dep[0] in blocked:
+                    problems[i].add(f"{node[0]} needs held {dep[0]}.{dep[1]}")
+        try:
+            order = [k for k, stage in TopologicalSorter(local).static_order() if stage == "close"]
+        except CycleError as err:
+            problems[i].add("cycle " + " -> ".join(".".join(node) for node in err.args[1]))
+            order = []
+        if problems[i]:
+            blocked.update(group)
+        results.append(dict(group=i, tickets=group, issues=sorted(problems[i]),
+                            closure_order=[] if problems[i] else order))
+    return results
+
+
+def check_commitment(plan, base, ticket, proof):
+    results = closure_groups(plan, base)
+    group = next((r for r in results if ticket in r["tickets"]), None)
+    if not group or group["issues"]:
+        raise ValueError("ticket missing or group held: " + str(group and group["issues"]))
+    record = plan["tickets"][ticket]
+    if set(record["criteria"]) != set(proof["criteria"]):
+        raise ValueError("pickup does not cover the full ticket")
+    for ac, row in proof["coverage"].items():
+        if set(row["requires"]) != set(record["coverage"][ac]["needs"]):
+            raise ValueError(f"{ticket}/{ac}: pickup and group prerequisites differ")
+        for name, first in row["requires"].items():
+            edge = record["inputs"][name]
+            expected = {"integrate": "pickup", "close": "landed"}.get(edge["at"], edge["at"])
+            if first != expected or (edge["state"] == "available" and proof["dependencies"][name] != "landed"):
+                raise ValueError(f"{ticket}/{ac}: reconcile input {name}")
+
+
 def delivery_gate(proof, stage, head, base):
     """Check supplied records. The caller independently verifies their sources."""
     if not isinstance(proof, dict) or not all(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", x or "") for x in (head, base)):
@@ -266,7 +364,7 @@ def delivery_gate(proof, stage, head, base):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("file", type=Path)
-    p.add_argument("action", choices=["gate", "add", "set", "check", "finish", "watch", "snapshot", "events", "live", "brief", "ack", "withdraw"])
+    p.add_argument("action", choices=["groups", "gate", "add", "set", "check", "finish", "watch", "snapshot", "events", "live", "brief", "ack", "withdraw"])
     p.add_argument("tickets", nargs="*")
     for key in ("state", "owner", "session", "watch", "next", "evidence", "blocker", "resume"):
         p.add_argument("--" + key)
@@ -291,12 +389,30 @@ def main():
     p.add_argument("--stage", choices=["pickup", "verify", "approve", "merge", "landed"])
     p.add_argument("--head")
     p.add_argument("--base")
+    p.add_argument("--groups", type=Path)
+    p.add_argument("--ticket")
+    p.add_argument("--work-only", action="store_true")
     a = p.parse_args()
+    if a.action == "groups":
+        try:
+            results = closure_groups(json.loads(a.file.read_text()), a.base)
+        except (ValueError, OSError) as exc:
+            p.error(str(exc))
+        print(json.dumps(results, indent=2))
+        return int(any(r["issues"] for r in results))
     if a.action == "gate":
         if not a.stage or a.tickets:
             p.error("gate needs --stage, --head and --base with a separate proof file")
         try:
-            delivery_gate(json.loads(a.file.read_text()), a.stage, a.head, a.base)
+            proof = json.loads(a.file.read_text())
+            delivery_gate(proof, a.stage, a.head, a.base)
+            if a.stage == "pickup":
+                if a.work_only and not (a.groups or a.ticket):
+                    print("Independent work only. No group closure commitment.")
+                elif a.groups and a.ticket and not a.work_only:
+                    check_commitment(json.loads(a.groups.read_text()), a.base, a.ticket, proof)
+                else:
+                    p.error("pickup requires --groups FILE --ticket KEY or explicit --work-only")
         except (ValueError, OSError) as exc:
             p.error(str(exc))
         print(a.stage, a.head, a.base, "evidence complete")

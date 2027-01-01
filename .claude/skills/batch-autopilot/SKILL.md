@@ -23,11 +23,13 @@ Check each acceptance criterion for runnable work at every dependency change. Ru
 1. Read all tickets, their links and claims. Leave out what another tool holds, and say so.
 2. An epic has an agreed design first (`architect`).
 3. Find the **real** dependencies: code or a contract that must exist first. Related topics and shared files are not dependencies; for shared files settle the border first, or merge one and bring the other up to date.
-4. Circles: go back to what is really needed, and change the order or the split with the architect.
+4. Trace each cycle through the exact release stages. Reuse verified partial releases only for their proven scope. Refer a genuine design cycle to the architect before scheduling affected work. Never waive a prerequisite by grouping the tickets together.
 5. Note what only one can use at a time: emulator, ports, a migration number, a release.
 
 6. Before grouping, build one graph from the lead’s criterion records. Walk each prerequisite to a verified available input or named missing producer, including cross-project and later tickets. Label edges with the first stage that needs them, actual revision, owner and release trigger. Separate resource contention from dependencies. Identify the critical path to closure and distinguish a cycle in ticket names from a real cycle in required stages.
 7. Derive groups from that graph. Show what can start, integrate, merge and close separately. A closure group must contain or have satisfied every mandatory predecessor, with an achievable order. Record outstanding external inputs and flag threatened delivery immediately. Recompute affected paths on changed evidence, scope, base or availability and release ready work immediately. Reuse proofs.
+
+8. Apply the team-lead Closure groups check before presenting the order and before dispatch. Remove all later groups in turn. Every earlier ticket must still have a path through integration, verification, merge and closure. Reject forward dependencies, unresolved cycles, missing criteria and unavailable external inputs. Keep held candidates outside the committed schedule. Show each ticket once, with closure feasibility and exact blockers. If none pass, say so. List independently executable work separately, never as a closure group. Refresh the check when any prerequisite changes.
 
 ## 2. Give it to people
 - One senior per chain of dependent tickets, one per independent ticket. Where a chain splits, one per branch; where branches meet, one is responsible, and integrates each usable input as it arrives. Only checks requiring all inputs wait for all of them.
