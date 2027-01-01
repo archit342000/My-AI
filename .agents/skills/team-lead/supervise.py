@@ -143,7 +143,8 @@ def snapshot(rows, now):
     issues = inspect(rows, now)
     recovery = {k: due for k, r in rows.items()
                 if (due := recovery_due(r)) is not None and (r.get("host_wait") or now >= due - RECOVERY)}
-    return {"recovery_due": recovery, "pending": {k: r["brief"] for k, r in rows.items() if r.get("brief")}, "active": targets, "issues": issues,
+    return {"action_required": sorted(k for k, r in rows.items() if r.get("external") == "archit" and r.get("state") == "blocked"),
+            "recovery_due": recovery, "pending": {k: r["brief"] for k, r in rows.items() if r.get("brief")}, "active": targets, "issues": issues,
             "wait_seconds": 0 if issues or not deadlines else max(0, int(min(deadlines) - now))}
 
 
@@ -212,12 +213,31 @@ def delivery_gate(proof, stage, head, base):
     deps = proof.get("dependencies")
     if not isinstance(deps, dict) or not reference(proof.get("dependency_evidence")):
         raise ValueError("record the dependency check, including when independent")
-    for name, state in deps.items():
-        if not reference(name) or state not in ("landed", "stacked", "blocked"):
-            raise ValueError("invalid dependency")
-        if state == "blocked" or (stage == "merge" and state != "landed"):
-            raise ValueError(f"unresolved dependency: {name}")
-    if stage == "pickup":
+    criteria, coverage = proof.get("criteria"), proof.get("coverage")
+    def valid_ids(ids):
+        return (isinstance(ids, list) and ids and all(reference(i) for i in ids)
+                and len(set(ids)) == len(ids))
+    if (not valid_ids(criteria) or not reference(proof.get("criteria_source"))
+            or not isinstance(coverage, dict) or set(coverage) != set(criteria)):
+        raise ValueError("map every approved criterion and cite its source")
+    selected = proof.get("dispatch") if stage in ("pickup", "verify") else criteria
+    if not valid_ids(selected) or not set(selected) <= set(criteria):
+        raise ValueError("select known criteria for the proposed work")
+    levels = {"pickup": 0, "verify": 1, "approve": 1, "merge": 2, "landed": 3}
+    producers = set()
+    for criterion, item in coverage.items():
+        if not isinstance(item, dict) or not reference(item.get("evidence")) or not isinstance(item.get("requires"), dict):
+            raise ValueError(f"missing dependency analysis for {criterion}")
+        for name, first in item["requires"].items():
+            producers.add(name)
+            if not reference(name) or first not in ("pickup", "verify", "merge", "landed") or deps.get(name) not in ("landed", "stacked", "blocked"):
+                raise ValueError(f"invalid or missing producer for {criterion}")
+            if criterion in selected and ((levels[stage] >= 2 and deps[name] != "landed")
+                    or (levels[first] <= levels[stage] and deps[name] == "blocked")):
+                raise ValueError(f"unresolved dependency: {criterion} needs {name}")
+    if producers != set(deps):
+        raise ValueError("map each declared dependency to a criterion")
+    if stage in ("pickup", "verify"):
         return
     for key in ("branch", "functional"):
         record = proof.get(key)
@@ -268,7 +288,7 @@ def main():
     p.add_argument("--reported-at", type=int)
     p.add_argument("--brief")
     p.add_argument("--receipt")
-    p.add_argument("--stage", choices=["pickup", "approve", "merge", "landed"])
+    p.add_argument("--stage", choices=["pickup", "verify", "approve", "merge", "landed"])
     p.add_argument("--head")
     p.add_argument("--base")
     a = p.parse_args()

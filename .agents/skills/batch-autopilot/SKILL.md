@@ -25,12 +25,15 @@ Check each acceptance criterion for runnable work at every dependency change. Ru
 4. Circles: go back to what is really needed, and change the order or the split with the architect.
 5. Note what only one can use at a time: emulator, ports, a migration number, a release.
 
+6. Before grouping, build one graph from the lead’s criterion records. Walk each prerequisite to a verified available input or named missing producer, including cross-project and later tickets. Label edges with the first stage that needs them, actual revision, owner and release trigger. Separate resource contention from dependencies. Identify the critical path to closure and distinguish a cycle in ticket names from a real cycle in required stages.
+7. Derive groups from that graph. Show what can start, integrate, merge and close separately. A closure group must contain or have satisfied every mandatory predecessor, with an achievable order. Record outstanding external inputs and flag threatened delivery immediately. Recompute affected paths on changed evidence, scope, base or availability and release ready work immediately. Reuse proofs.
+
 ## 2. Give it to people
 - One senior per chain of dependent tickets, one per independent ticket. Where a chain splits, one per branch; where branches meet, one is responsible, and integrates each usable input as it arrives. Only checks requiring all inputs wait for all of them.
 - One senior session, one owning junior session and one PR per ticket by default. Only the owning junior may dispatch temporary implementation subagents for disjoint files. The junior integrates, tests and publishes the combined change. Keep fixes on that PR. A separate PR requires a verified independent release that unblocks another ticket and a reason recorded by the lead.
 - Start ready tickets together. Each junior parallelizes disjoint tasks when it saves time. Use priority only when work competes for the same limited resource. Record the holder and release event.
 - Dependent tickets may be built on the branch of the one before, before it is merged. Their pull requests are stacked, and merged in order (`ship`).
-- **A blocker outside your list:** not started and nobody holds it, take it in. Held by another tool, or stopped: everything that depends on it waits, directly or through others, and you say so. Never build on a blocker that has no branch, and never merge on top of one that was stopped.
+- **A blocker outside your list:** take it in only when authorized, unclaimed and within assigned scope. Otherwise name the dependency and respect scope limits. Held by another tool, or stopped: everything that depends on it waits, directly or through others, and you say so. Never build on a blocker that has no branch, and never merge on top of one that was stopped.
 
 Each ticket runs `autopilot`.
 
