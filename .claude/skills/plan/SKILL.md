@@ -22,6 +22,8 @@ Read the ticket or requirement, the decisions, and `ownership.md` of the `ticket
 
 On every pickup, including an approved plan, trace any owner test, trial, screenshot review or sign-off to Archit's instructions. A plan author assigning routine testing to Archit does not make it a reserved decision. Split any genuine product choice from its evidence. Replace unrequested personal verification with a named senior check and lead acceptance. Update the affected plan, criteria and handoff together, record why, and apply the chosen mode only to the amendment and its dependants before affected work. Preserve coverage, counters, explicit user requirements and unresolved product decisions. Do not reopen unrelated work.
 
+For an uncertain integration, cite the executable caller proof or specify the smallest probe, owner and failure consequence in the existing plan. Check the intended module can call the producer and the required state transition is reachable. Hold only dependent commitments until proved. No extra review round or unrelated plan rewrite.
+
 For uncertain or high-impact assumptions, verify the intended test can actually produce and observe the required behavior on the intended build. Reuse architectural proof or run the smallest permitted isolated probe before approving dependent work. Record the result, limits and who prepares any missing fixture. Keep unaffected work moving. Apply this to both modes without a new review stage or reopening settled plans.
 
 ## Choose the planning mode
