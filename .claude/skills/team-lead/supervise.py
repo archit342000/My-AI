@@ -23,6 +23,20 @@ def fresh(value, now):
     return type(value) is int and 0 <= now - value < LIMIT
 
 
+def escalation_issue(row):
+    external = row.get("external")
+    if not external:
+        return None
+    if external not in ("vendor", "environment", "safety", "scope", "archit"):
+        return "classify external dependency and identify the actual decision maker"
+    if external == "archit":
+        if row.get("decision") not in ("product", "design", "reserved", "access", "irreversible", "host-user-required"):
+            return "lead owns routine decisions, including emulator scheduling and approval"
+        if not all(str(row.get(k) or "").strip() for k in ("reservation", "authority_gap", "parallel")):
+            return "record decision source, gap in prior authority and parallel work before asking Archit"
+    return None
+
+
 def inspect(rows, now, final=False):
     issues = []
     for ticket, row in rows.items():
@@ -43,6 +57,8 @@ def inspect(rows, now, final=False):
         elif state == "blocked" and row.get("blocker") and row.get("resume"):
             if not row.get("depends") and not row.get("external"):
                 reason = "register a producer with --depends or identify an external dependency with --external"
+            elif escalation_issue(row):
+                reason = escalation_issue(row)
             elif final:
                 reason = "blocked assignment requires supervision"
             else:
@@ -122,6 +138,10 @@ def main():
     dependency = p.add_mutually_exclusive_group()
     dependency.add_argument("--depends", action="append")
     dependency.add_argument("--external")
+    p.add_argument("--decision")
+    p.add_argument("--reservation")
+    p.add_argument("--authority-gap")
+    p.add_argument("--parallel")
     p.add_argument("--outcome")
     p.add_argument("--intervention")
     p.add_argument("--report-id")
@@ -186,6 +206,12 @@ def main():
             if a.checked_at is not None and not old.get("checked", 0) <= a.checked_at <= now:
                 p.error("invalid inspection time")
             row["checked"] = a.checked_at if a.checked_at is not None else old.get("checked", 0)
+            if (row.get("owner") or "").casefold() in ("archit", "user"):
+                p.error("keep a team owner responsible for the next action")
+            if any((a.decision, a.reservation, a.authority_gap, a.parallel)) and row.get("external") != "archit":
+                p.error("only use escalation fields with --external archit")
+            if escalation_issue(row):
+                p.error(escalation_issue(row))
             if a.external is not None:
                 if a.state != "blocked" or not a.external.strip():
                     p.error("external dependency requires a blocked row and reason")
