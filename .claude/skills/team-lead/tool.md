@@ -5,7 +5,7 @@ Lead, architect and senior: Opus. Junior: Sonnet. Scout, panel, validators, revi
 
 ## Starting people
 - Only the owning junior dispatches `implementation-worker` (Haiku) for scoped implementation edits. Use the configured worker role with a fresh brief. No delivery session may be replaced by a subagent. If unavailable the junior does the work directly.
-- `plan-validator` and `code-reviewer` are read-only Haiku helpers for mandatory plan validation and application review. Confirm the configured mapping before dispatch. Keep host approval checks intact.
+- `plan-validator` and `code-reviewer` are read-only Haiku helpers for full-mode plan validation and mandatory application review. Confirm the configured mapping before dispatch. Keep host approval checks intact.
 - For a required application review, use the temporary read-only `code-reviewer` subagent with the assigned lens and exact revision. It holds no ticket and cannot implement, approve or merge. Do not use it for routine agent-team maintenance. Respect host approvals.
 - **Helpers** (scout, panel, validators, reviewers): the Agent tool with the role's name as `subagent_type` (`scout`, `panel-architect`, `plan-validator`, `code-reviewer`). If the role is not offered, use `Explore` with `model: "haiku"` and paste the role's text. Start those of one round in one message, so that they run together.
 - **Architect, senior and junior are always sessions of their own, never the Agent tool,** however small the ticket is. Only the listed helpers and implementation workers are subagents. When no session can be started, say so; do not fall back to a subagent.

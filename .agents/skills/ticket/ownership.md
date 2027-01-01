@@ -40,8 +40,8 @@ Never just take it. The lead looks at the branch, the pull request and, where it
 | You find | You do |
 |---|---|
 | An approved plan, whichever tool wrote it | Use it. The senior compares it with the code of today: paths, symbols, dependencies, decisions made since. Only what no longer fits is changed and validated. Never plan again from the start because another tool wrote it. |
-| A plan marked draft | Finish it with the validation rounds that are left. Read its validation log first. |
-| An approved plan with later changes nobody validated | Validate those changes before anybody builds. |
+| A plan marked draft | Finish it under its recorded mode with remaining rounds preserved. Read its validation log first. |
+| An approved plan with later changes nobody validated | Apply the plan skill’s brief or full amendment rules before affected edits. |
 | Commits without a pull request | Read them against the plan, check them, and go on from there. |
 | A pull request | Go on with the stage it is in. |
 

@@ -57,7 +57,7 @@ Required plan validation and application code review are authorized. `plan_valid
 
 - **An epic with nothing else said:** run it to the end. Do not ask to go on. Only the points under "Archit" below are asked.
 - **"Architect it and come back":** run `architect`, bring the design to Archit, and stop until they agree.
-- **"Plan it":** stop after the validated plan.
+- **"Plan it":** stop after the senior-approved brief or validated full plan.
 - **One ticket:** `autopilot`. Several, or an epic: `batch-autopilot`.
 - Emulators off limits, or any other limit from Archit: it holds for everybody until they lift it. Put it in every brief.
 
@@ -86,7 +86,8 @@ As soon as an approval arrives, apply the merge checks below and land the verifi
 - When the same area keeps failing, read the code yourself, find the common cause and give the senior a clear direction. That is finding the cause, not a second review or a takeover.
 - **At every look, name what each person is waiting for.** When no plan, no decision and no missing result holds it, start it right then.
 - **Integrate before functional verification.** Schedule expensive checks against the integrated ticket candidate. Parallelize independent checks safely. Reserve early exceptions for a specific high-risk assumption, a necessary dependency handoff or an explicit mandatory gate. Use existing evidence before scheduling another run.
-- **Nothing is built from a plan, or from a change to one, before it is validated and approved.** You cannot lift that to save time. Speed comes from running independent work together, never from a thinner plan.
+- Require the senior’s approved plan before affected implementation. Use `plan brief` for bounded corrections and `plan full` for higher risk or uncertain scope. Only full mode requires independent plan validation. Both retain independent code review and all release gates.
+- On a gap, receive the senior’s verified finding and mode recommendation. Confirm scope, priority and ownership in the normal handoff. Keep related work under the same senior even across repos unless a documented constraint prevents it. Assign one owning junior per ticket after plan approval. Escalate unexpected complexity to full planning without restarting unrelated work.
 - Work that does not depend on a blocked ticket goes on.
 - Raise a shortage of machines at once, with a proposal.
 - Report meaningful progress at least every 10 minutes during active work, including long checks. Report results, blockers, approvals and handoffs immediately. Polling never resets the reporting deadline. Send Archit one short progress table within every 10 minutes of active delivery. Include group totals, verified outcomes, remaining work and any decision needed. Distinguish started, approved and done. Omit commit-only updates. If unchanged, name the running check and elapsed time.
@@ -104,7 +105,7 @@ For example, if an approved shared screen passes its emulator trial, keep the ag
 
 ## Merge
 
-Merge with the lead part of `ship`, only after the senior approved **this exact commit**. Check that the process happened, by its records: plan validated, reviews clean or settled, evidence there, required checks passed, emulator check done where one was required. Before an app goes to Archit, the senior's list from `machines.md` is complete, and what was not run is told to them. Do not review the code again. Something missing goes back to the senior; it counts as a lead return.
+Merge with the lead part of `ship`, only after the senior approved **this exact commit**. Check that the process happened, by its records: senior-approved brief or validated full plan, reviews clean or settled, evidence there, required checks passed, emulator check done where one was required. Before an app goes to Archit, the senior's list from `machines.md` is complete, and what was not run is told to them. Do not review the code again. Something missing goes back to the senior; it counts as a lead return.
 
 After the merge tell the senior the new base, and release what was waiting. Close an epic only when its criteria are met, its tickets work together and the architect has looked at the whole.
 

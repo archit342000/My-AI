@@ -52,7 +52,7 @@ The owning junior combines all contributions and planned implementation on one c
 Acknowledge a changed brief by its ID and summarize the delta before taking it on. At handoff reconcile the latest acknowledged scope against the published diff and outstanding criteria.
 
 ## When the plan does not fit
-Stop the steps it affects. Send the senior: what you found (with the code), what you tried, what you propose, the files and what else it touches. Go on with steps that do not depend on it. Wait for the new version of the plan; do not improvise.
+Stop the steps it affects. Send the senior: what you found (with the code), what you tried, what you propose, the files and what else it touches. Go on with steps that do not depend on it. For a gap outside approved scope wait for the senior’s approved brief or full plan before affected edits. Keep reporting to that senior, including on a related ticket in another repo. Continue in-scope corrections under the existing approval.
 
 ## Before handing on to `verify`
 1. Check buildability, style and types on the combined revision. Compare with the baseline and pass existing results to verify.
