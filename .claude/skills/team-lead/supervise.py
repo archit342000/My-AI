@@ -82,7 +82,7 @@ def inspect(rows, now, final=False):
                 dep not in rows or rows[dep].get("state") == "done"
                 for dep in row["depends"]):
             reason = "dependency changed or missing: reconcile now"
-        elif state == "blocked" and (changes := dependency_changes(rows, row)):
+        elif state in ("blocked", "active") and (changes := dependency_changes(rows, row)):
             reason = "verified input changed, reassess runnable work: " + str(changes)
         elif (due := recovery_due(row)) is not None and now >= due:
             reason = "delivery stalled: recovery overdue — verify stop or transfer before reassignment"
@@ -324,7 +324,20 @@ def main():
                     if (row.get("recipient") != a.session or not (a.receipt or "").strip()
                             or any(v.get("receipt") == a.receipt for v in log.values())):
                         p.error("new receipt from the intended recipient required")
-                    log[a.brief] = dict(session=a.session, receipt=a.receipt)
+                    try:
+                        reply = json.load(sys.stdin)
+                    except ValueError:
+                        p.error("pipe recipient reply metadata on stdin")
+                    receipt = a.receipt.strip()
+                    if (not isinstance(reply, dict) or receipt != a.receipt
+                            or reply.get("role") != "assistant" or reply.get("session") != a.session
+                            or reply.get("id") != receipt or reply.get("brief") != a.brief
+                            or type(reply.get("at")) is not int
+                            or not row["brief_at"] <= reply["at"] <= int(time.time())
+                            or receipt in (a.session, row.get("live_turn"), row.get("report_id"))
+                            or re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", receipt)):
+                        p.error("require a matching recipient reply after dispatch, not a turn ID")
+                    log[a.brief] = dict(session=a.session, receipt=receipt, at=reply["at"])
                 elif (a.evidence or "").strip():
                     log[a.brief] = dict(withdrawn=a.evidence)
                 else:
@@ -366,27 +379,27 @@ def main():
                 if a.state != "blocked" or not a.external.strip():
                     p.error("external dependency requires a blocked row and reason")
             elif a.depends:
-                if a.state != "blocked" or any(d not in rows or d == a.tickets[0] for d in a.depends):
+                if a.state not in ("active", "blocked") or any(d not in rows or d == a.tickets[0] for d in a.depends):
                     p.error("register each dependency first")
                 row["depends"] = a.depends
-            elif a.state == "blocked" and old.get("depends"):
+            elif a.state in ("active", "blocked") and old.get("depends") and not a.external:
                 row["depends"] = old["depends"]
-            if a.reconcile is not None and (a.state != "blocked" or not a.reconcile.strip()
+            if a.reconcile is not None and (a.state not in ("active", "blocked") or not a.reconcile.strip()
                                             or a.checked_at is None or not row.get("evidence")):
-                p.error("reconciliation requires a blocked row, current inspection, evidence and disposition")
-            if a.state == "blocked":
+                p.error("reconciliation requires an active or blocked row, current inspection, evidence and disposition")
+            if a.state in ("active", "blocked"):
                 if a.reconcile is not None:
                     row["reviewed_outcomes"] = {
                         key: rows[key]["outcomes"][-1] for key in row.get("depends", [])
                         if rows.get(key, {}).get("outcomes")}
                 else:
                     # A poll or a rewritten blocker cannot silently acknowledge new work.
-                    if old.get("state") == "blocked" and set(old.get("depends", [])) - set(row.get("depends", [])):
+                    if old.get("state") in ("active", "blocked") and set(old.get("depends", [])) - set(row.get("depends", [])):
                         p.error("record --reconcile when removing a dependency from a continuing hold")
                     for field in ("reviewed_outcomes", "reconcile"):
                         if field in old:
                             row[field] = old[field]
-            if a.outcome and (a.state != "active" or not a.evidence or
+            if a.outcome and (a.state not in ("active", "blocked") or not a.evidence or
                               not re.fullmatch(r"(criterion|merge|dependency):[A-Za-z0-9._/-]+@[a-f0-9]{7,40}", a.outcome)):
                 p.error("expected criterion, merge or dependency with ID@revision and evidence")
             if old.get("brief") and (a.state in ("done", "blocked") or old["recipient"] != a.session):
@@ -419,11 +432,11 @@ def main():
                 p.error("first registration needs a dispatch or report event")
             if a.state == "active":
                 row.setdefault("advanced", row["reported"])
-                if row.get("outcome") and row["outcome"] not in row.get("outcomes", []):
-                    row.setdefault("outcomes", []).append(row["outcome"])
-                    row["advanced"] = now
                 if a.intervention and a.intervention.strip():
                     row["intervened"] = now
+            if a.outcome and a.outcome not in row.get("outcomes", []):
+                row.setdefault("outcomes", []).append(a.outcome)
+                row["advanced"] = now
             rows[a.tickets[0]] = row
             save(a.file, rows)
             return 0

@@ -7,6 +7,8 @@ description: Prove that a change works by running the real thing - write scenari
 
 # Verify
 
+Before the expensive integrated run compare the candidate with the intended landing base, pending predecessor changes, dependency pins and required runtime inputs. Resolve missing imports and known conflicts first. Run independent checks immediately. If the base moves, identify affected inputs and reuse matching results. Never substitute a combined run for a mandatory clean branch gate.
+
 Separate component, integrated and acceptance evidence. Confirm the production entry point before running a journey. Record revision, dependency versions, fixture or real runtime and criteria exercised. Reuse matching evidence across handoffs and invalidate affected results when inputs change. Preserve mandatory final checks.
 
 **Mandate.** Own faithful execution of the approved plan and the integrated result. Follow instructions, check callers and tests, verify contributions and report results promptly to the senior. Flag uncertainty or a departure early with the smallest reproduction, impact and proposed remedy. Never quietly change requirements or skip required checks.
