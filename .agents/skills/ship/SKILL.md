@@ -49,6 +49,6 @@ For UI changes, confirm the senior's comparison and the lead's acceptance are re
 
 ## Android ticket delivery
 
-After every completed Android ticket, share a debug APK with Archit. Continue subsequent work in parallel unless an explicit requirement or a real dependency needs the APK. Never wait for installation or feedback unless Archit reserved that step.
+After every completed Android ticket, share a debug APK with Archit only after the senior verifies the exact APK against the landed revision and all required checks pass. Keep unverified builds internal, including previews. A build, signature or checksum alone cannot authorize delivery. Continue subsequent work in parallel unless an explicit requirement or a real dependency needs the APK. Never wait for installation or feedback unless Archit reserved that step.
 
 On the final ticket merge, pin the landed revision and use the repository's documented app module, debug variant, signing setup and private delivery location. Reuse a verified matching build or build in isolation. Give each file a unique ticket and commit name. Give the lead the verified file and checksum for delivery. Do not publish publicly, use release keys or commit binaries. If there is no installable target, report that explicitly.

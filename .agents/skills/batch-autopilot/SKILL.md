@@ -51,7 +51,7 @@ Before blocking a chain, have the lead check prior decisions and delegation. Rel
 
 ## Android ticket delivery
 
-After every completed Android ticket, share a debug APK with Archit. Continue subsequent work in parallel unless an explicit requirement or a real dependency needs the APK. Never wait for installation or feedback unless Archit reserved that step.
+After every completed Android ticket, share a debug APK with Archit only after the senior verifies the exact APK against the landed revision and all required checks pass. Keep unverified builds internal, including previews. A build, signature or checksum alone cannot authorize delivery. Continue subsequent work in parallel unless an explicit requirement or a real dependency needs the APK. Never wait for installation or feedback unless Archit reserved that step.
 
 Track one delivery per ticket, even within a batch. Record the owner, landed revision, build status and private link. Release eligible successors immediately while packaging runs. A failed delivery remains assigned until resolved. Do not defer all APKs to batch close or substitute a later build for earlier tickets.
 

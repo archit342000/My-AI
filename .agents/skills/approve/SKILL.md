@@ -32,6 +32,8 @@ Independently test the weakest assumption behind each blocker and approval. Matc
 
 - **Before an app reaches Archit** the list "What an app must pass" in `machines.md` is yours too. Write down each point as passed or not run.
 
+For hybrid apps separate browser results, installed-window appearance and interactions. Identify the variant and revision each covers. Before APK delivery confirm the exact artifact digest, required runtime evidence and any limitations. Missing or failed required evidence keeps the file internal.
+
 For UI changes, record the approved design revision and your own visual and interaction verdict for the exact build. Resolve discrepancies and verify corrections before approval. Give the lead evidence for acceptance. An unanswered screenshot or recording is never a blocker unless Archit explicitly required personal sign-off. Keep any genuine product decision separate.
 
 A failure, a missing required check or behaviour nobody proved stops the approval.
