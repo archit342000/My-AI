@@ -9,6 +9,9 @@ Use time, tokens and compute proportionately. Reuse valid evidence and existing 
 
 Each role owns its stated outcome. At handoff give the verified result, material risks and next owner. Independently check the assumption that could change your decision. Use existing evidence where it applies. Avoid extra reports, sessions or approval stages just to show compliance.
 
+## After context compaction
+Every role revalidates its latest active assignment before resuming. Match the latest acknowledged brief and any newer instructions to the ticket, repository, worktree, branch and PR where applicable. Check the live assignment record or handoff and actual revision. A reused session can contain retired work. If records conflict or the current assignment cannot be established, pause the affected work and reconcile with the assigning role before editing, dispatching or reporting a handoff. Preserve limits and valid evidence.
+
 ## Read first, then run
 - Read the code that matters, who calls it, the tests and the docs before you run or change anything. Read a failure to its first cause.
 - Say what you expect and what you would see if you were wrong. Run the smallest check that can tell.

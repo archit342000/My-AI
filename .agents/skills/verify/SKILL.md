@@ -47,6 +47,11 @@ Use the integrated candidate for one coordinated pass. During implementation lim
 - Expected something wrong? Do not edit the expectation. Mark the scenario as replaced, give the reason with the requirement's words, and add a new one.
 
 ## 4. Failures
+
+Before proposing a fix or treating a finding as blocking, check the approved plan, acceptance criteria and recorded product and architecture decisions. An accepted limitation stays accepted. If intent is unclear or new evidence materially changes the understood impact, give the senior the decision reference and the new evidence. The senior decides within scope and may consult the architect as needed. Continue unaffected checks. Record optional improvements separately without blocking delivery. Never add acceptance criteria, expand scope, reopen planning or waive required checks on your own.
+
+Only for a verification fix that changes a performance-sensitive path, assess how the proposed correction changes work and memory at expected sizes and relevant worst cases. After the combined fix, start with a cheap smoke check of the defect, a neighboring behavior and a representative workload before expensive checks. Reuse equivalent results. If it fails, diagnose and consolidate independent findings before another correction. A slowdown alone creates no new threshold. Keep the approved plan and existing gates.
+
 Report failures promptly and continue every independent runnable scenario in the agreed scope before changing product code. Include affected callers, neighboring behavior and applicable visual and interaction states. Combine junior and senior results in the existing verification record. Mark each scenario passed, failed or blocked with the exact blocker and resumption condition. A blocked scenario need not delay unrelated corrections. If a fault blocks the remaining checks, bundle all known findings, fix the prerequisite and resume those checks immediately. Stop unsafe execution and escalate at once.
 
 Say which it is: fault in the change, in the helper script, in the environment, or a wrong expectation. The junior fixes only the first in the code, with a cause found by reading. At most five fix rounds per ticket, and two identical failures in a row go to the senior at once.
