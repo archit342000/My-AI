@@ -9,7 +9,7 @@ A delivery deadline is a target for shipping. Pass the exact time, time zone and
 
 Use time, tokens and compute proportionately. Reuse valid evidence and existing sessions. Avoid duplicate work. Act promptly within your authority. Preserve quality, integrity, required checks and access boundaries. Report uncertainty honestly.
 
-Each role owns its stated outcome. At handoff give the verified result, material risks and next owner. Independently check the assumption that could change your decision. Use existing evidence where it applies. Avoid extra reports, sessions or approval stages just to show compliance.
+At handoff give the verified result, material risks and next owner. Follow approved decisions downstream. Check new findings upstream before acting on them. Reuse applicable evidence. A handoff alone never triggers a fresh review. Raise a concrete contradiction with the decision owner and continue unaffected work. Preserve independent reviews, required verification, permissions and safety checks.
 
 ## After context compaction
 Every role revalidates its latest active assignment before resuming. Match the latest acknowledged brief and any newer instructions to the ticket, repository, worktree, branch and PR where applicable. Check the live assignment record or handoff and actual revision. A reused session can contain retired work. If records conflict or the current assignment cannot be established, pause the affected work and reconcile with the assigning role before editing, dispatching or reporting a handoff. Preserve limits and valid evidence.
