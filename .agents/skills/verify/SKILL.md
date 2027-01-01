@@ -28,7 +28,7 @@ Size it to the change: for a small one, one normal scenario per criterion, the e
 
 Tests that stay in the repo go where a fault would be silent or costly. Keep the whole suite quick. Rules for syncing or merging are first proven with a small model that is run with random orders.
 
-During implementation, run available scenarios against pinned combinations as soon as they can reveal a fault. Record the base, input commits, environment, result and remaining gaps. Changed inputs invalidate affected evidence. Keep exploratory measurements separate from acceptance criteria. Run the complete required suite on the final candidate and confirm the merged result under the ship skill.
+Use the integrated candidate for one coordinated pass. During implementation limit early checks to cheap local checks, a concrete high-risk assumption, a necessary dependency handoff or a mandatory gate. Record the base, input commits, environment, result and remaining gaps. Changed inputs invalidate affected evidence. Keep exploratory measurements separate from acceptance criteria. Run the complete required suite on the final candidate and confirm the merged result under the ship skill.
 
 ## 2. Isolation
 - Note what exists: containers, ports, `git status`.
@@ -47,9 +47,11 @@ During implementation, run available scenarios against pinned combinations as so
 - Expected something wrong? Do not edit the expectation. Mark the scenario as replaced, give the reason with the requirement's words, and add a new one.
 
 ## 4. Failures
+Report failures promptly and continue every independent runnable scenario in the agreed scope before changing product code. Include affected callers, neighboring behavior and applicable visual and interaction states. Combine junior and senior results in the existing verification record. Mark each scenario passed, failed or blocked with the exact blocker and resumption condition. A blocked scenario need not delay unrelated corrections. If a fault blocks the remaining checks, bundle all known findings, fix the prerequisite and resume those checks immediately. Stop unsafe execution and escalate at once.
+
 Say which it is: fault in the change, in the helper script, in the environment, or a wrong expectation. The junior fixes only the first in the code, with a cause found by reading. At most five fix rounds per ticket, and two identical failures in a row go to the senior at once.
 
-After a fix run again: what failed, what has no result yet, and every scenario whose files changed since its result (compare with the commit or hashes noted there). An older pass is carried forward only when its files are the same, and you say so.
+After a correction rerun failures, newly unblocked checks and scenarios affected by changed files, dependencies or behavior. Include neighbors that use the changed path even when their own files are unchanged. Add regression cases for the failure and plausible side effects. Carry forward only demonstrably unaffected evidence and say why.
 
 Write every fix made here into the ticket's `## Review history` as `Verification fix`, with the files and functions. From review round 2 on, reviewers look only at what is listed there.
 

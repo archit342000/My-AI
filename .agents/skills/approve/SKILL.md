@@ -37,7 +37,7 @@ For UI changes, record the approved design revision and your own visual and inte
 A failure, a missing required check or behaviour nobody proved stops the approval.
 
 ## 3. Return, twice at most
-Collect everything first, and send **one** list.
+Before requesting corrections, compare the existing verification record against the criteria, actual diff, callers and affected neighbors. Confirm every runnable scenario has a result on the applicable inputs. Require a reason and resumption condition for blocked checks. Complete missing runnable checks before returning work. Bundle all findings in **one** list with the expected regression and neighboring behavior checks. If a defect prevents further verification, include the blocked scenarios in that list for immediate resumption after the fix. Report urgent risks immediately.
 
 - **First return:** every valid finding, small ones too.
 - **Second return:** only when something major or blocking is wrong. Note small things and decide on them yourself; they never cause a second return.
