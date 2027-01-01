@@ -18,6 +18,12 @@ Read once per run: `handbook.md` (rules for everybody), `limits.md` (how often, 
 
 ## Delivery progress
 
+Give every delivery brief a ship target and an explicit stop condition. A deadline alone never releases ownership. Report the result at the deadline and continue unless explicitly told to stop.
+
+When only Archit can unblock work, immediately send a separate **ACTION NEEDED** alert with the ticket, impact, direct link, exact safe action and fallback. Never bury it in a status table or request blind approval. Confirm clearance directly and withdraw stale alerts. Continue independent work, including technical review during attachment problems.
+
+On every wake, collect the latest turn and host status concurrently for all snapshot active sessions. Feed FILE live a JSON object keyed by session ID, each value containing turn (latest ID), status (latest turn state), activeFlags (host flags) and at (UTC Unix seconds of observation). Omit unreachable sessions. Use metadata only. Act on handoffs, missing observations and flags immediately. Use this instead of cursor events when the host supplies current state. The local watch reads the ledger only. Keep the host wake armed and check live state directly if the bridge fails.
+
 Use the existing ledger. On an independently verified advance supply `--outcome criterion:AC3@abcdef1` with the stable criterion and evidence reference. Only a new verified result, resolved dependency or landed change counts. Never use a poll, message ID or timestamp as an outcome. Investigate a known stall immediately. At ten minutes without a verified advance, inspect the actual bottleneck even if status messages continue. Record a specific corrective action or evidence of a healthy long check with `--intervention ACTION` and revisit within 10 minutes. This does not reset progress. Reuse owners, avoid duplicate polling and never start another run merely to silence an alert. Use existing reports and evidence for updates. No new review stage.
 
 ## Changed instructions

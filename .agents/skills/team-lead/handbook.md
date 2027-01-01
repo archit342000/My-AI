@@ -5,6 +5,8 @@
 
 ## Accountability
 
+A delivery deadline is a target for shipping. Pass the exact time, time zone and stop condition to every owner. At the deadline report verified results and blockers immediately, retain ownership and continue authorized work unless explicitly told to stop. Never release a claim solely because time expired.
+
 Use time, tokens and compute proportionately. Reuse valid evidence and existing sessions. Avoid duplicate work. Act promptly within your authority. Preserve quality, integrity, required checks and access boundaries. Report uncertainty honestly.
 
 Each role owns its stated outcome. At handoff give the verified result, material risks and next owner. Independently check the assumption that could change your decision. Use existing evidence where it applies. Avoid extra reports, sessions or approval stages just to show compliance.

@@ -90,6 +90,8 @@ def inspect(rows, now, final=False):
                 reason += " (host wait: " + ", ".join(row["host_wait"]) + ")"
         elif state == "active" and row.get("host_wait"):
             reason = "host wait: " + ", ".join(row["host_wait"]) + " — inspect pending operation now"
+        elif row.get("blind"):
+            reason = "live observation missing or stale: inspect session now"
         elif not fresh(row.get("checked"), now):
             reason = "check overdue or invalid clock"
         elif state == "blocked" and row.get("blocker") and row.get("resume"):
@@ -143,6 +145,31 @@ def snapshot(rows, now):
                 if (due := recovery_due(r)) is not None and (r.get("host_wait") or now >= due - RECOVERY)}
     return {"recovery_due": recovery, "pending": {k: r["brief"] for k, r in rows.items() if r.get("brief")}, "active": targets, "issues": issues,
             "wait_seconds": 0 if issues or not deadlines else max(0, int(min(deadlines) - now))}
+
+
+def reconcile_live(rows, observations, now):
+    """Consume current host metadata without treating a poll as delivery progress."""
+    if not isinstance(observations, dict):
+        raise ValueError("expected session observations")
+    for key, target in snapshot(rows, now)["active"].items():
+        row = rows[key]
+        obs = observations.get(target["session"])
+        if not isinstance(obs, dict):
+            row["blind"] = True
+            continue
+        at, flags, turn = obs.get("at"), obs.get("activeFlags"), obs.get("turn")
+        status = obs.get("status")
+        if (not fresh(at, now) or now - at >= RECOVERY or at < row.get("checked", 0)
+                or not isinstance(turn, str) or not turn.strip()
+                or not isinstance(flags, list) or not all(isinstance(f, str) for f in flags)
+                or status not in ("inProgress", "running", "completed", "failed", "interrupted", "idle")):
+            row["blind"] = True
+            continue
+        row.pop("blind", None)
+        row.update(checked=at, observed=at, live_turn=turn, event=status)
+        host_status(row, WAIT_FLAGS.intersection(flags), at)
+        if status not in ("running", "inProgress") and not row["host_wait"]:
+            row["state"] = "handoff"
 
 
 def ingest(rows, events, now):
@@ -219,7 +246,7 @@ def delivery_gate(proof, stage, head, base):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("file", type=Path)
-    p.add_argument("action", choices=["gate", "add", "set", "check", "finish", "watch", "snapshot", "events", "brief", "ack", "withdraw"])
+    p.add_argument("action", choices=["gate", "add", "set", "check", "finish", "watch", "snapshot", "events", "live", "brief", "ack", "withdraw"])
     p.add_argument("tickets", nargs="*")
     for key in ("state", "owner", "session", "watch", "next", "evidence", "blocker", "resume"):
         p.add_argument("--" + key)
@@ -264,7 +291,13 @@ def main():
             return 0
         if not rows:
             p.error("register the full assignment list first")
-        if a.action in ("snapshot", "events"):
+        if a.action in ("snapshot", "events", "live"):
+            if a.action == "live":
+                try:
+                    reconcile_live(rows, json.load(sys.stdin), int(time.time()))
+                except (ValueError, TypeError, KeyError) as e:
+                    p.error(str(e))
+                save(a.file, rows)
             if a.action == "events":
                 try:
                     ingest(rows, json.load(sys.stdin), int(time.time()))
