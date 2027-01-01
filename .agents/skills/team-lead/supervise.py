@@ -67,6 +67,45 @@ def recovery_due(row):
     return min(progress_deadline(row), row.get("reported", 0) + LIMIT) + RECOVERY
 
 
+TICKET = re.compile(r"[A-Z][A-Z0-9_]*-[1-9][0-9]*")
+
+
+def completion_issue(key, row, rows):
+    parent = key.split("-", 2)
+    if len(parent) == 3 and TICKET.fullmatch("-".join(parent[:2])):
+        if "-".join(parent[:2]) not in rows:
+            return "register the parent ticket before closing its assignment"
+    if TICKET.fullmatch(key):
+        if not row.get("closure") or not row.get("evidence"):
+            return "ticket requires --closure Jira-resolution-reference and separate delivery evidence"
+        if row["closure"] == row["evidence"]:
+            return "cite Jira resolution separately from delivery evidence"
+        if any(k.startswith(key + "-") and v.get("state") != "done" for k, v in rows.items()):
+            return "resolve open child assignments first"
+
+
+def report_issues(rows, record, now):
+    problems = inspect(rows, now)
+    tickets = {k for k in rows if TICKET.fullmatch(k)}
+    if not isinstance(record, dict) or not fresh(record.get("at"), now):
+        return problems + ["fresh Jira reconciliation required"]
+    actual = record.get("tickets")
+    if not isinstance(actual, dict) or set(actual) != tickets:
+        return problems + ["reconcile full Jira roster with ticket rows"]
+    for key in tickets:
+        expected = "done" if rows[key].get("state") == "done" else "open"
+        if actual[key] != expected:
+            problems.append(f"{key}: Jira status mismatch")
+    for key, row in rows.items():
+        if row.get("external") == "archit" or row.get("brief"):
+            problems.append(f"{key}: unresolved decision or handoff")
+        if row.get("state") == "active" and row.get("role") != "lead" and not fresh(row.get("observed"), now):
+            problems.append(f"{key}: refresh live session")
+    if record.get("decisions") != []:
+        problems.append("reconcile outstanding decisions")
+    return problems
+
+
 def inspect(rows, now, final=False):
     issues = []
     for ticket, row in rows.items():
@@ -75,6 +114,8 @@ def inspect(rows, now, final=False):
                                  not fresh(row.get("brief_at"), now)):
             issues.append(f"{ticket}: missing receipt for {row['brief']}")
         if state == "done" and row.get("evidence"):
+            if problem := completion_issue(ticket, row, rows):
+                issues.append(f"{ticket}: {problem}")
             continue
         if not all(str(row.get(k) or "").strip() for k in ("owner", "next", "evidence")):
             reason = "missing owner, action or evidence"
@@ -364,7 +405,7 @@ def delivery_gate(proof, stage, head, base):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("file", type=Path)
-    p.add_argument("action", choices=["groups", "gate", "add", "set", "check", "finish", "watch", "snapshot", "events", "live", "brief", "ack", "withdraw"])
+    p.add_argument("action", choices=["report", "groups", "gate", "add", "set", "check", "finish", "watch", "snapshot", "events", "live", "brief", "ack", "withdraw"])
     p.add_argument("tickets", nargs="*")
     for key in ("state", "owner", "session", "watch", "next", "evidence", "blocker", "resume"):
         p.add_argument("--" + key)
@@ -391,6 +432,7 @@ def main():
     p.add_argument("--base")
     p.add_argument("--groups", type=Path)
     p.add_argument("--ticket")
+    p.add_argument("--closure")
     p.add_argument("--work-only", action="store_true")
     a = p.parse_args()
     if a.action == "groups":
@@ -490,6 +532,13 @@ def main():
             row = {k: v.strip() for k, v in vars(a).items() if isinstance(v, str) and k not in ("action", "report_id", "brief", "receipt")}
             now = int(time.time())
             old = rows[a.tickets[0]]
+            if a.state == "done" and (problem := completion_issue(a.tickets[0], row, rows)):
+                p.error(problem)
+            if a.state == "blocked" and TICKET.fullmatch(a.tickets[0]) and (
+                    a.checked_at is None or not fresh(a.checked_at, now) or
+                    not all(row.get(k) for k in ("owner", "next", "blocker", "resume", "evidence")) or
+                    not (a.external or a.depends or old.get("depends"))):
+                p.error("blocked ticket needs owner, action, evidence, dependency, trigger and current checkpoint")
             due = recovery_due(old)
             if old.get("host_wait") and "wait_since" not in old:
                 old["wait_since"] = old.get("observed", old.get("checked", now))
@@ -576,6 +625,13 @@ def main():
             rows[a.tickets[0]] = row
             save(a.file, rows)
             return 0
+        if a.action == "report":
+            try:
+                problems = report_issues(rows, json.load(sys.stdin), int(time.time()))
+            except ValueError as exc:
+                p.error(str(exc))
+            print("\n".join(problems) or "Reconciliation passed")
+            return int(bool(problems))
         problems = inspect(rows, time.time(), a.action == "finish")
         if a.action != "watch":
             print("\n".join(problems) or "All assignments accounted for", flush=True)
