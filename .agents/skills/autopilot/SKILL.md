@@ -16,7 +16,7 @@ Run by the lead (`team-lead` skill). A stop point Archit named ends it there.
 
 | Stage | Who | Skill | Done when | Limit |
 |---|---|---|---|---|
-| 1 Plan | senior | `plan` | approved version, validated | 5 rounds, 3 amendments |
+| 1 Plan | senior | `plan` | senior-approved brief or independently validated and senior-approved full plan | full validation up to 5 rounds, 3 amendments |
 | 2 Build | junior, cloud; one owner per ticket | `implement` | all planned changes integrated, local checks pass | |
 | 3 Verify | junior, cloud | `verify` | nothing fails, evidence written | 5 fix rounds; the same failure twice goes up |
 | 4 Review | junior with reviewers | `review`, `resolve-review` | a round leaves nothing to fix | 5 rounds |
