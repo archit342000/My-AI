@@ -145,9 +145,9 @@ Allow this file and destination only | Keep the file local
 
 ## Android ticket delivery
 
-After every completed Android ticket, share a debug APK with Archit. Continue subsequent work in parallel unless an explicit requirement or a real dependency needs the APK. Never wait for installation or feedback unless Archit reserved that step.
+After every completed Android ticket, share a debug APK with Archit only after the senior verifies the exact APK against the landed revision and all required checks pass. Keep unverified builds internal, including previews. A build, signature or checksum alone cannot authorize delivery. Continue subsequent work in parallel unless an explicit requirement or a real dependency needs the APK. Never wait for installation or feedback unless Archit reserved that step.
 
-The lead owns delivery. Assign packaging to the existing ticket team, track it through delivery and send a direct private download link or attachment in chat with the ticket, landed commit, minimum Android version, supported architectures, install limitations and what can be tried. Follow the project's build and sharing instructions. If delivery fails, report why, keep an owner and retry after correction. Never claim delivery from a build log.
+The lead owns delivery. Before uploading or linking any APK, match its SHA-256 to the senior’s verified artifact and confirm the ticket’s required runtime and visual checks passed. A request for progress or availability never authorizes an early preview. If verification is incomplete, report the gap without sharing the build. Assign packaging to the existing ticket team, track it through delivery and send a direct private download link or attachment in chat with the ticket, landed commit, minimum Android version, supported architectures, install limitations and what can be tried. Follow the project's build and sharing instructions. If delivery fails, report why, keep an owner and retry after correction. Never claim delivery from a build log.
 
 ## Supervision before dispatch and before ending a turn
 

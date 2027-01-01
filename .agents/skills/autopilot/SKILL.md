@@ -48,7 +48,7 @@ Advance each acceptance criterion as soon as its inputs exist. Scheduling, ordin
 
 ## Android ticket delivery
 
-After every completed Android ticket, share a debug APK with Archit. Continue subsequent work in parallel unless an explicit requirement or a real dependency needs the APK. Never wait for installation or feedback unless Archit reserved that step.
+After every completed Android ticket, share a debug APK with Archit only after the senior verifies the exact APK against the landed revision and all required checks pass. Keep unverified builds internal, including previews. A build, signature or checksum alone cannot authorize delivery. Continue subsequent work in parallel unless an explicit requirement or a real dependency needs the APK. Never wait for installation or feedback unless Archit reserved that step.
 
 Keep delivery assigned through the team lead after merge. Use the ship and verify skills for the landed revision. A packaging failure remains a tracked follow-up and does not waive required checks.
 
