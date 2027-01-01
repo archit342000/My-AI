@@ -146,10 +146,52 @@ def ingest(rows, events, now):
             row["state"] = "handoff"
 
 
+def delivery_gate(proof, stage, head, base):
+    """Check supplied records. The caller independently verifies their sources."""
+    if not isinstance(proof, dict) or not all(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", x or "") for x in (head, base)):
+        raise ValueError("provide a proof object and full live head and base IDs")
+    if (proof.get("head"), proof.get("base")) != (head, base):
+        raise ValueError("stale head or base")
+    def reference(value):
+        return isinstance(value, str) and value.strip().lower() not in ("", "none", "pending", "unknown", "n/a")
+    deps = proof.get("dependencies")
+    if not isinstance(deps, dict) or not reference(proof.get("dependency_evidence")):
+        raise ValueError("record the dependency check, including when independent")
+    for name, state in deps.items():
+        if not reference(name) or state not in ("landed", "stacked", "blocked"):
+            raise ValueError("invalid dependency")
+        if state == "blocked" or (stage == "merge" and state != "landed"):
+            raise ValueError(f"unresolved dependency: {name}")
+    if stage == "pickup":
+        return
+    for key in ("branch", "functional"):
+        record = proof.get(key)
+        if (not isinstance(record, dict) or record.get("head") != head
+                or record.get("status") != "passed" or not reference(record.get("evidence"))):
+            raise ValueError(f"missing passing {key} evidence for this head")
+    branch = proof["branch"]
+    if (branch.get("tested") != head or branch.get("base") != base
+            or not reference(branch.get("command"))):
+        raise ValueError("require repository checks on the PR itself against the named base")
+    if not reference(proof["functional"].get("tested")):
+        raise ValueError("identify the actual functional build")
+    if stage in ("merge", "landed"):
+        approval = proof.get("approval")
+        if (not isinstance(approval, dict) or approval.get("head") != head
+                or approval.get("base") != base or not reference(approval.get("evidence"))):
+            raise ValueError("missing exact senior approval")
+        if any(state != "landed" for state in deps.values()):
+            raise ValueError("predecessor still open")
+    if stage == "landed":
+        if (not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", str(proof.get("merge", "")))
+                or not reference(proof.get("post_merge"))):
+            raise ValueError("missing landed revision or post-merge evidence")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("file", type=Path)
-    p.add_argument("action", choices=["add", "set", "check", "finish", "watch", "snapshot", "events", "brief", "ack", "withdraw"])
+    p.add_argument("action", choices=["gate", "add", "set", "check", "finish", "watch", "snapshot", "events", "brief", "ack", "withdraw"])
     p.add_argument("tickets", nargs="*")
     for key in ("state", "owner", "session", "watch", "next", "evidence", "blocker", "resume"):
         p.add_argument("--" + key)
@@ -170,7 +212,19 @@ def main():
     p.add_argument("--reported-at", type=int)
     p.add_argument("--brief")
     p.add_argument("--receipt")
+    p.add_argument("--stage", choices=["pickup", "approve", "merge", "landed"])
+    p.add_argument("--head")
+    p.add_argument("--base")
     a = p.parse_args()
+    if a.action == "gate":
+        if not a.stage or a.tickets:
+            p.error("gate needs --stage, --head and --base with a separate proof file")
+        try:
+            delivery_gate(json.loads(a.file.read_text()), a.stage, a.head, a.base)
+        except (ValueError, OSError) as exc:
+            p.error(str(exc))
+        print(a.stage, a.head, a.base, "evidence complete")
+        return 0
     previous = None
     while True:
         rows = json.loads(a.file.read_text()) if a.file.exists() else {}
