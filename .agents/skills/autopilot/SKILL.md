@@ -31,7 +31,7 @@ Integrate before functional verification. During Build use cheap local checks. R
 The senior confirms receipt of changed instructions from the actual owner and compares the delivered revision with the acknowledged scope. Report any missing delta immediately. Keep the assignment through remaining eligible work.
 
 **Between the stages**
-- Each stage ends with its result in the ticket, the counters and the next step, before the next one starts.
+- Record stage results, counters and next actions as work proceeds. Prepare fixtures, evidence, documentation and merge prerequisites in parallel. Start every action whose inputs are ready. Preserve required stage gates, claims and approvals. Never hold unrelated work for paperwork.
 - A fix that changes behaviour, in any stage, runs the scenarios it touches again.
 - The plan does not fit: the junior stops those steps and asks; the senior amends. Nobody works around a plan.
 - A stage never passes because its limit is used up. `limits.md` says who is next.

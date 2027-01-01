@@ -17,6 +17,8 @@ The junior (Sonnet) owns the change, not the plan.
 
 Connect each change to an acceptance criterion. Hand off the first usable integration point with the tested revision and remaining gaps. Bundle related fixes by owner. Preserve useful partial work and keep independent steps moving.
 
+At pickup confirm available toolchains, exact dependency pins and runtime entry. Send the senior the first usable fixture or interface immediately. Continue disjoint implementation during setup. Do not create separate acceptance runs for worker pieces.
+
 ## Parallel implementation
 
 One senior session, one owning junior session and one PR per ticket by default. Only the owning junior may dispatch temporary implementation subagents for disjoint files. The junior integrates, tests and publishes the combined change. Keep fixes on that PR. A separate PR requires a verified independent release that unblocks another ticket and a reason recorded by the lead.

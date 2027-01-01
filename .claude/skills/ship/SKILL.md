@@ -26,6 +26,8 @@ description: Two parts - the author commits, pushes and opens a pull request wit
 
 Never approve or merge your own work. In a public repo leave out laptop paths and anything private.
 
+Prepare the PR description, evidence links, dependency order and merge checks while verification runs. Keep pending results explicitly pending. Report the technical handoff before a slow upload and track missing artifacts with an owner. Required attachments still gate the relevant acceptance. Recheck mutable merge conditions at the exact approved head, merge immediately when eligible, then verify landing and update the ticket.
+
 ## Lead
 **Before merging**, from the records:
 - The work was asked for, and no stop point of Archit's is in the way.

@@ -26,6 +26,8 @@ What is deliberately left alone.
 
 ## Pieces
 | Piece | Steps | Files it owns | Needs first |
+For each material feasibility risk, cite existing proof or the smallest probe, observed result, remaining gap and owner. Separate what can be proven now from what requires the integrated build.
+
 For shared paths list the writer, next owner and exact handoff condition. Include generated files and their inputs. For each risky integration name the earliest usable pieces, owner, environment, representative input, expected result and work that continues alongside it. For UI include real styles and fonts, relevant viewports, interactions and load. Distinguish required thresholds from tuning goals. State the final combined checks separately.
 
 One owning junior. Identify disjoint worker assignments, shared files retained by the junior and the integration check. Explain any independently releasable exception.
