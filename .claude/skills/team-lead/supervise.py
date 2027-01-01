@@ -37,6 +37,13 @@ def escalation_issue(row):
     return None
 
 
+def dependency_changes(rows, row):
+    seen = row.get("reviewed_outcomes", {})
+    return {key: rows[key]["outcomes"][-1] for key in row.get("depends", [])
+            if rows.get(key, {}).get("outcomes") and
+            seen.get(key) != rows[key]["outcomes"][-1]}
+
+
 def inspect(rows, now, final=False):
     issues = []
     for ticket, row in rows.items():
@@ -52,6 +59,8 @@ def inspect(rows, now, final=False):
                 dep not in rows or rows[dep].get("state") == "done"
                 for dep in row["depends"]):
             reason = "dependency changed or missing: reconcile now"
+        elif state == "blocked" and (changes := dependency_changes(rows, row)):
+            reason = "verified input changed, reassess runnable work: " + str(changes)
         elif not fresh(row.get("checked"), now):
             reason = "check overdue or invalid clock"
         elif state == "blocked" and row.get("blocker") and row.get("resume"):
@@ -142,6 +151,7 @@ def main():
     p.add_argument("--reservation")
     p.add_argument("--authority-gap")
     p.add_argument("--parallel")
+    p.add_argument("--reconcile")
     p.add_argument("--outcome")
     p.add_argument("--intervention")
     p.add_argument("--report-id")
@@ -221,6 +231,21 @@ def main():
                 row["depends"] = a.depends
             elif a.state == "blocked" and old.get("depends"):
                 row["depends"] = old["depends"]
+            if a.reconcile is not None and (a.state != "blocked" or not a.reconcile.strip()
+                                            or a.checked_at is None or not row.get("evidence")):
+                p.error("reconciliation requires a blocked row, current inspection, evidence and disposition")
+            if a.state == "blocked":
+                if a.reconcile is not None:
+                    row["reviewed_outcomes"] = {
+                        key: rows[key]["outcomes"][-1] for key in row.get("depends", [])
+                        if rows.get(key, {}).get("outcomes")}
+                else:
+                    # A poll or a rewritten blocker cannot silently acknowledge new work.
+                    if old.get("state") == "blocked" and set(old.get("depends", [])) - set(row.get("depends", [])):
+                        p.error("record --reconcile when removing a dependency from a continuing hold")
+                    for field in ("reviewed_outcomes", "reconcile"):
+                        if field in old:
+                            row[field] = old[field]
             if a.outcome and (a.state != "active" or not a.evidence or
                               not re.fullmatch(r"(criterion|merge|dependency):[A-Za-z0-9._/-]+@[a-f0-9]{7,40}", a.outcome)):
                 p.error("expected criterion, merge or dependency with ID@revision and evidence")
