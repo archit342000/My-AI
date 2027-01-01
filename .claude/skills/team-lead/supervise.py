@@ -41,7 +41,12 @@ def inspect(rows, now, final=False):
         elif not fresh(row.get("checked"), now):
             reason = "check overdue or invalid clock"
         elif state == "blocked" and row.get("blocker") and row.get("resume"):
-            continue
+            if not row.get("depends") and not row.get("external"):
+                reason = "register a producer with --depends or identify an external dependency with --external"
+            elif final:
+                reason = "blocked assignment requires supervision"
+            else:
+                continue
         elif state != "active":
             reason = "unhandled " + str(state)
         elif not row.get("session") or not row.get("watch"):
@@ -114,7 +119,9 @@ def main():
         p.add_argument("--" + key)
     p.add_argument("--role", choices=["junior", "senior", "lead", "architect", "helper"], default="senior")
     p.add_argument("--checked-at", type=int)
-    p.add_argument("--depends", action="append")
+    dependency = p.add_mutually_exclusive_group()
+    dependency.add_argument("--depends", action="append")
+    dependency.add_argument("--external")
     p.add_argument("--outcome")
     p.add_argument("--intervention")
     p.add_argument("--report-id")
@@ -179,7 +186,10 @@ def main():
             if a.checked_at is not None and not old.get("checked", 0) <= a.checked_at <= now:
                 p.error("invalid inspection time")
             row["checked"] = a.checked_at if a.checked_at is not None else old.get("checked", 0)
-            if a.depends:
+            if a.external is not None:
+                if a.state != "blocked" or not a.external.strip():
+                    p.error("external dependency requires a blocked row and reason")
+            elif a.depends:
                 if a.state != "blocked" or any(d not in rows or d == a.tickets[0] for d in a.depends):
                     p.error("register each dependency first")
                 row["depends"] = a.depends
@@ -229,7 +239,7 @@ def main():
             if problems or previous:
                 print("\n".join(problems) or "Supervision restored", flush=True)
             previous = problems
-        if not problems and not any(r["state"] == "active" for r in rows.values()):
+        if not problems and all(r["state"] == "done" for r in rows.values()):
             print("All assignments accounted for", flush=True)
             return 0
         time.sleep(5)
