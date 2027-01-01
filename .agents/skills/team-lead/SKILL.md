@@ -76,6 +76,8 @@ Treat all assigned delivery as urgent. At pickup and every handoff, dispatch all
 
 Inspect host flags as well as turn status. Feed waitingOnApproval or waitingOnUserInput to events even when a turn still says running. When a cursor is unavailable or unchanged, inspect directly and use set with the same active session, --checked-at and --host-status waitingOnApproval or waitingOnUserInput. Use --host-status clear only after confirming the host wait ended. This does not count as progress. Identify the exact pending operation and authority, contact the owner once, preserve its evidence and route unaffected work. A queued message is not recovery. If the owner is unresponsive, confirm a safe stop or explicit transfer of the affected scope before replacing it. Never create competing writers, bypass denials or reset limits. A blocked attachment must not delay a technical verdict.
 
+Start recovery immediately. The supervisor exposes recovery_due in Unix seconds, five minutes after the first host wait or detected stall. Inspect before that deadline even if the backup heartbeat is later. Polling and repeated flags cannot restart the host timer. Preserve evidence, check the host and route independent work immediately. By the deadline resume the owner, or confirm a stop or explicit transfer and assign one replacement. Cite the source of that confirmation with --handoff-proof on set. If neither is possible keep the original owner and report the specific unresolved restriction. Never assume expiry ends a session or grants approval. Clear a wait only after direct confirmation. An intervention must document an actual recovery action.
+
 ## Shared work and handoffs
 
 Before dispatch, add each shared path to the work table with its current writer, next writer, base and release condition. Include exports, styles, dependency files, generated outputs and their sources. Agree the order with the seniors once. A free path is assigned immediately. Queue only the overlapping edits. A successor may stack on a stable published commit when the plan allows it. Tell both owners when that commit changes. Recheck the affected combination before landing.
@@ -101,7 +103,7 @@ As soon as an approval arrives, apply the merge checks below and land the verifi
 
 Only you allow them. A senior asks with: ticket or group, what has to be checked, which device, how long. Before you say yes look at what runs on the laptop (`machines.md`). Allow, queue or refuse; the yes covers that request only, and you can take it back. Nobody may use a running emulator without it either.
 
-When a plan names an emulator check, decide on it when building starts, not when the code is ready. With your yes the senior sets it up and tests the version Archit has now, while the fix is being built.
+When a plan names an emulator check, decide on it when building starts, not when the code is ready. You own the launch, lock, serial handoff and verified shutdown under `machines.md`. Only the assigned senior runs tests. Prepare the slot early and reuse it for the approved scope. Existing host restrictions and denials remain binding.
 
 ## Visual acceptance
 At pickup check even an approved plan for unnecessary owner testing. Have the senior correct it under the plan skill. Name the approved design revision and the senior who will verify it. Use their recorded comparison and interaction results to accept conformity or return a specific gap. Record the outcome. Do not repeat the review or wait for Archit to inspect captures.

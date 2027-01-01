@@ -36,7 +36,7 @@ Use the integrated candidate for one coordinated pass. During implementation lim
 - Note what exists: containers, ports, `git status`.
 - Use throwaway data, folders, containers and ports with names of your own, set by configuration and never by editing real files.
 - Print the resolved paths, ports and names and check that they are the throwaway ones **before** the first run. When you cannot be sure, do not run it: BLOCKED.
-- Never real data, real services, real keys, or another session's container, emulator or device.
+- Never real data, real services, real keys, or an unassigned container, emulator or device.
 - Helper scripts stay outside the source tree and take their targets as arguments.
 
 ## 3. Run
@@ -63,7 +63,7 @@ After a correction rerun failures, newly unblocked checks and scenarios affected
 Write every fix made here into the ticket's `## Review history` as `Verification fix`, with the files and functions. From review round 2 on, reviewers look only at what is listed there.
 
 ## 5. Emulator (senior only)
-Only with the lead's approval, one combined run per group of dependent tickets, by the rules in `machines.md` of the `team-lead` skill. Without one the scenarios stay BLOCKED as pending and the merge waits.
+The lead launches and stops the dedicated instance. The senior tests only the handed-off serial within the approved slot, one combined run per group of dependent tickets, by the rules in `machines.md` of the `team-lead` skill. Without one the scenarios stay BLOCKED as pending and the merge waits.
 
 ## Visual and interaction evidence
 The senior compares the running build with the approved design at the affected sizes, themes and states. Inspect screenshots or recordings and exercise relevant controls, navigation, keyboard, gestures and accessibility behavior. A picture alone cannot prove an interaction. Record the revision, environment, expected and observed behavior, discrepancies and untested cases. Send defects to the junior and verify the correction. Never transfer missing checks to Archit or claim physical-device results from an emulator.

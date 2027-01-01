@@ -31,10 +31,10 @@ Architect and junior always work in the cloud. Lead and senior work on the lapto
 1. **Nobody starts or uses one without the lead's approval**, also not one that is already running. When Archit says emulators are off limits, that holds for everybody until they lift it.
 2. **Only the senior tests on one.** The junior does everything else, Robolectric included.
 3. **One combined test for a group of dependent tickets,** on one emulator, when the group is ready. Not one each. Independent tickets share one when that fits. Setting up, and testing the version Archit has now, may come first, while the code is being built.
-4. Before starting: ask the lead; look at `adb devices`, the memory and the load; take the lock when the laptop has one.
-5. Start your own, without a window, read-only, on a free port, and name it in every command (`adb -s emulator-<port>`). Never touch another session's emulator or Archit's phone.
+4. The lead checks the requested scope, device list, memory, load, locks and host permission before launch. Reserve the slot for the named senior and ticket.
+5. The lead starts one dedicated headless read-only emulator on a free port, holds the lock, confirms boot and gives the senior its serial, build, scope and expiry. The senior verifies that identity and tests only that instance with explicit adb -s targeting. Never use an unrelated device or Archit's phone.
 6. Use invented data. A copy of real data needs Archit's yes and is removed afterwards.
-7. Stop it when done, remove what you made, and tell the lead that it is free.
+7. The senior cleans up test state and reports completion. The lead stops only that verified instance on completion, timeout or abandonment, confirms shutdown and releases the lock. A senior already running an authorized session finishes its original cleanup. Never change operators to retry a denial.
 8. **No emulator to be had:** the check is pending, the merge waits, other work goes on. A required check is never waived.
 
 **What an app must pass before it reaches Archit**

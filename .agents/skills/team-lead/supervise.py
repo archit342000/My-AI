@@ -11,6 +11,7 @@ import time
 
 LIMIT = 600
 STALL = LIMIT
+RECOVERY = 300
 WAIT_FLAGS = {"waitingOnApproval", "waitingOnUserInput"}
 
 
@@ -45,6 +46,27 @@ def dependency_changes(rows, row):
             seen.get(key) != rows[key]["outcomes"][-1]}
 
 
+def host_status(row, flags, now):
+    if flags:
+        if not row.get("host_wait"):
+            row["wait_since"] = int(now)
+        else:
+            row.setdefault("wait_since", row.get("observed", row.get("checked", int(now))))
+    else:
+        row.pop("wait_since", None)
+    row["host_wait"] = sorted(flags)
+
+
+def recovery_due(row):
+    if row.get("state") != "active":
+        return None
+    if row.get("host_wait"):
+        return row.get("wait_since", row.get("observed", row.get("checked", 0))) + RECOVERY
+    if row.get("role") == "lead":
+        return None
+    return min(progress_deadline(row), row.get("reported", 0) + LIMIT) + RECOVERY
+
+
 def inspect(rows, now, final=False):
     issues = []
     for ticket, row in rows.items():
@@ -62,6 +84,10 @@ def inspect(rows, now, final=False):
             reason = "dependency changed or missing: reconcile now"
         elif state == "blocked" and (changes := dependency_changes(rows, row)):
             reason = "verified input changed, reassess runnable work: " + str(changes)
+        elif (due := recovery_due(row)) is not None and now >= due:
+            reason = "delivery stalled: recovery overdue — verify stop or transfer before reassignment"
+            if row.get("host_wait"):
+                reason += " (host wait: " + ", ".join(row["host_wait"]) + ")"
         elif state == "active" and row.get("host_wait"):
             reason = "host wait: " + ", ".join(row["host_wait"]) + " — inspect pending operation now"
         elif not fresh(row.get("checked"), now):
@@ -113,7 +139,9 @@ def snapshot(rows, now):
             if row.get("role") != "lead" and row.get("session"):
                 targets[key] = {"session": row["session"], "cursor": row.get("cursor")}
     issues = inspect(rows, now)
-    return {"pending": {k: r["brief"] for k, r in rows.items() if r.get("brief")}, "active": targets, "issues": issues,
+    recovery = {k: due for k, r in rows.items()
+                if (due := recovery_due(r)) is not None and (r.get("host_wait") or now >= due - RECOVERY)}
+    return {"recovery_due": recovery, "pending": {k: r["brief"] for k, r in rows.items() if r.get("brief")}, "active": targets, "issues": issues,
             "wait_seconds": 0 if issues or not deadlines else max(0, int(min(deadlines) - now))}
 
 
@@ -140,7 +168,7 @@ def ingest(rows, events, now):
         if status not in ("running", "completed", "failed", "idle", "interrupted", "blind"):
             raise ValueError("unknown status")
         if status == "running" and ("activeFlags" in event or event["status"] in WAIT_FLAGS):
-            row["host_wait"] = sorted(WAIT_FLAGS.intersection(flags))
+            host_status(row, WAIT_FLAGS.intersection(flags), now)
         row.update(cursor=cursor, event=status, observed=now)
         if status != "running":
             row["state"] = "handoff"
@@ -207,6 +235,7 @@ def main():
     p.add_argument("--reconcile")
     p.add_argument("--outcome")
     p.add_argument("--intervention")
+    p.add_argument("--handoff-proof")
     p.add_argument("--host-status", choices=sorted(WAIT_FLAGS | {"clear"}))
     p.add_argument("--report-id")
     p.add_argument("--reported-at", type=int)
@@ -279,6 +308,18 @@ def main():
             row = {k: v.strip() for k, v in vars(a).items() if isinstance(v, str) and k not in ("action", "report_id", "brief", "receipt")}
             now = int(time.time())
             old = rows[a.tickets[0]]
+            due = recovery_due(old)
+            if old.get("host_wait") and "wait_since" not in old:
+                old["wait_since"] = old.get("observed", old.get("checked", now))
+            if (old.get("host_wait") or (due is not None and now >= due)) and (
+                    a.state != "active" or old.get("session") != a.session):
+                if not (a.handoff_proof or "").strip():
+                    p.error("record confirmed stop or explicit scope transfer with --handoff-proof")
+            if old.get("handoff_log"):
+                row["handoff_log"] = old["handoff_log"]
+            if (a.handoff_proof or "").strip():
+                row.setdefault("handoff_log", []).append(
+                    dict(session=old.get("session"), proof=a.handoff_proof.strip(), at=now))
             if a.checked_at is not None and not old.get("checked", 0) <= a.checked_at <= now:
                 p.error("invalid inspection time")
             row["checked"] = a.checked_at if a.checked_at is not None else old.get("checked", 0)
@@ -321,14 +362,14 @@ def main():
                 if field in old:
                     row[field] = old[field]
             if row.get("session") and row["session"] == old.get("session"):
-                for field in ("report_id", "reported", "cursor", "host_wait"):
+                for field in ("report_id", "reported", "cursor", "host_wait", "wait_since"):
                     if field in old:
                         row[field] = old[field]
             if a.host_status is not None:
                 if (a.state != "active" or a.checked_at is None or not a.session
                         or old.get("session") != a.session):
                     p.error("direct host status requires an inspected active session")
-                row["host_wait"] = [] if a.host_status == "clear" else [a.host_status]
+                host_status(row, [] if a.host_status == "clear" else [a.host_status], now)
             if a.report_id is not None or a.reported_at is not None:
                 event = (a.report_id or "").strip()
                 stamp = a.reported_at
