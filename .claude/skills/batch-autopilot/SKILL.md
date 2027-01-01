@@ -8,7 +8,7 @@ argument-hint: "<epic KEY | ticket keys>"
 
 # An epic, or several tickets
 
-Before dispatch, map prerequisites to producers and identify the shortest path to a usable application. Verify writable checkout, authorized publication and integration paths, build tools and required runtime capabilities. Prove the riskiest assumption early. Prioritize finishing work that releases successors. Limit starts when integration is saturated.
+Before dispatch, map prerequisites to producers and identify the shortest path to a usable application. Verify writable checkout, authorized publication and integration paths, build tools and required runtime capabilities. Prove the riskiest assumption early. Start every eligible path immediately. Queue only the operation competing for a shared resource.
 
 **Maintenance exception.** For agent-team maintenance and generated-only rollouts, the lead edits, verifies and merges directly without senior approval, review sessions or the ticket workflow. Run the source checks, inspect the diff, verify installer drift and confirm the landed result. Preserve required repository checks, access controls and permissions. Separate any application changes and apply the normal process to them. The delivery steps below apply to other work.
 
@@ -17,7 +17,7 @@ Run by the lead (`team-lead` skill).
 
 ## Delivery progress
 
-Check each acceptance criterion for runnable work at every dependency change. Prioritize the shortest path to a usable integrated result. Never park a whole ticket behind one missing input. Verify actual producer revisions, identify cycles and release eligible checks and consumers immediately.
+Check each acceptance criterion for runnable work at every dependency change. Run independent work concurrently regardless of its place in the sequence. Never park a whole ticket behind one missing input. Verify actual producer revisions, identify cycles and release eligible checks and consumers immediately.
 
 ## 1. Order the work
 1. Read all tickets, their links and claims. Leave out what another tool holds, and say so.
@@ -27,21 +27,21 @@ Check each acceptance criterion for runnable work at every dependency change. Pr
 5. Note what only one can use at a time: emulator, ports, a migration number, a release.
 
 ## 2. Give it to people
-- One senior per chain of dependent tickets, one per independent ticket. Where a chain splits, one per branch; where branches meet, one is responsible, and waits for all of them.
+- One senior per chain of dependent tickets, one per independent ticket. Where a chain splits, one per branch; where branches meet, one is responsible, and integrates each usable input as it arrives. Only checks requiring all inputs wait for all of them.
 - One senior session, one owning junior session and one PR per ticket by default. Only the owning junior may dispatch temporary implementation subagents for disjoint files. The junior integrates, tests and publishes the combined change. Keep fixes on that PR. A separate PR requires a verified independent release that unblocks another ticket and a reason recorded by the lead.
-- Start ready tickets together. Each junior parallelizes disjoint tasks when it saves time. Prioritize the longest dependency chain.
+- Start ready tickets together. Each junior parallelizes disjoint tasks when it saves time. Use priority only when work competes for the same limited resource. Record the holder and release event.
 - Dependent tickets may be built on the branch of the one before, before it is merged. Their pull requests are stacked, and merged in order (`ship`).
 - **A blocker outside your list:** not started and nobody holds it, take it in. Held by another tool, or stopped: everything that depends on it waits, directly or through others, and you say so. Never build on a blocker that has no branch, and never merge on top of one that was stopped.
 
 Each ticket runs `autopilot`.
 
 ## 3. Keep it moving
-Table per ticket: ready, planning, building, review, approval, waiting (for what), merged. The moment a blocker is merged, start what waited for it, on the new base, and let its senior check the assumptions of the plan again. One blocked ticket does not stop the others.
+Table per ticket: ready, planning, building, review, approval, waiting (for what), merged. Release each action on its actual prerequisite: verified contract, usable branch, tested composition or landed revision. Recheck only affected assumptions when the base changes. One blocked ticket does not stop the others.
 
 Apply the shared work table in the team-lead skill across tickets. Arrange early combined checks as soon as the relevant interfaces meet. Keep unrelated implementation and review running. Release each path on its agreed event without waiting for another dispatch cycle.
 
 ## 4. Test together
-- **A group of dependent tickets:** when all are ready, their senior tests them on one emulator in one run, with the lead's approval. Nothing of the group that needs that check is merged before.
+- **A group of dependent tickets:** combine the scenarios sharing a ready build in one senior-run emulator session, with the lead's approval. Nothing of the group that needs that check is merged before.
 - **Where chains meet, and before the epic closes:** a senior takes the architect's common scenarios, a junior runs them on the combined result in isolation, the senior checks the evidence and repeats the critical ones. A break goes back to the team of the change that caused it, and what depends on it waits.
 - The architect compares the whole with the design.
 

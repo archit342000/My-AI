@@ -21,6 +21,7 @@ Lead, architect and senior: Opus. Junior: Sonnet. Scout, panel, validators, revi
 - If the session lacks the helper tool and no launch was denied, the lead starts them for it and passes their answers on unchanged.
 
 ## Hearing back
+Inspect host approval and input waits before counting a running session as working. Forward supported activeFlags with the real event cursor to the supervision ledger. On stale or unavailable events inspect the session and PR directly. Check the latest substantive result and running operation. If stalled, follow the lead recovery procedure immediately. Keep unrelated sessions moving.
 A cloud session cannot write to a laptop session, unless Archit allowed it on their device; do not ask for that. Cloud sessions can write to each other. The pull request is the mailbox: the junior puts its hand-off there (`ship`), and opens a draft pull request with the question when it is stuck. The lead or senior reads it; answers go by `SendMessage` to the session's name, or as a comment on the pull request when that fails.
 
 **Nothing wakes you by itself.** When your turn ends, a finished cloud session stays unnoticed until Archit writes. So no turn ends with work handed out and no watch running:

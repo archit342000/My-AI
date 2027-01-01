@@ -18,7 +18,7 @@ Read once per run: `handbook.md` (rules for everybody), `limits.md` (how often, 
 
 ## Delivery progress
 
-Use the existing ledger. On an independently verified advance supply `--outcome criterion:AC3@abcdef1` with the stable criterion and evidence reference. Only a new verified result, resolved dependency or landed change counts. Never use a poll, message ID or timestamp as an outcome. After two 10-minute intervals without progress, inspect the actual bottleneck. Record a specific corrective action or evidence of a healthy long check with `--intervention ACTION` and revisit within 10 minutes. This does not reset progress. Reuse owners, avoid duplicate polling and never start another run merely to silence an alert. Use existing reports and evidence for updates. No new review stage.
+Use the existing ledger. On an independently verified advance supply `--outcome criterion:AC3@abcdef1` with the stable criterion and evidence reference. Only a new verified result, resolved dependency or landed change counts. Never use a poll, message ID or timestamp as an outcome. Investigate a known stall immediately. At ten minutes without a verified advance, inspect the actual bottleneck even if status messages continue. Record a specific corrective action or evidence of a healthy long check with `--intervention ACTION` and revisit within 10 minutes. This does not reset progress. Reuse owners, avoid duplicate polling and never start another run merely to silence an alert. Use existing reports and evidence for updates. No new review stage.
 
 ## Changed instructions
 
@@ -36,7 +36,7 @@ Use the installed supervise.py as the single source of assignment state. Registe
 
 ## Delivery checks
 
-At handoff independently check the current source, dependency and evidence behind a reported blocker. For each acceptance criterion identify what can land or be verified now. Prioritize unblocking the usable end-to-end path. Compare Jira with verified results and reconcile omissions promptly. Before shelving a ticket account for every remaining criterion and release every independent step. Never count a commit, report or isolated test as ticket completion.
+At handoff independently check the current source, dependency and evidence behind a reported blocker. For each acceptance criterion identify what can land or be verified now. Act on every eligible path immediately. Use priority only to resolve actual contention. Compare Jira with verified results and reconcile omissions promptly. Before shelving a ticket account for every remaining criterion and release every independent step. Never count a commit, report or isolated test as ticket completion.
 
 ## The team
 
@@ -71,6 +71,10 @@ Required plan validation and application code review are authorized. `plan-valid
 6. Record the senior, junior, integration branch, verification owners and scarce resources for each ticket. Start independent tickets together. The junior assigns disjoint edits and serializes shared files. For active tickets choose one existing junior to integrate. Preserve all branches, valid evidence and prior approvals. Other owners finish their current bounded change, hand off exact revisions and stop taking assignments. Preserve existing PRs where consolidation would lose reviewed work. Carry prior limits forward and never reset them by switching owners. Do not restart a gate for administrative changes.
 
 Keep one table in this conversation: ticket, people with their session names, stage, branch and commit, plan version, limits used, what comes next. After a restart rebuild it from Jira, the branches and the pull requests, not from memory.
+
+Treat all assigned delivery as urgent. At pickup and every handoff, dispatch all ready work within authority. For real contention record the exact resource, holder, waiting action and release event. Queue only the conflicting operation. Where capacity is exhausted, favor the action freeing the most dependent work. Prepare verification, evidence and merge inputs concurrently.
+
+Inspect host flags as well as turn status. Feed waitingOnApproval or waitingOnUserInput to events even when a turn still says running. When a cursor is unavailable or unchanged, inspect directly and use set with the same active session, --checked-at and --host-status waitingOnApproval or waitingOnUserInput. Use --host-status clear only after confirming the host wait ended. This does not count as progress. Identify the exact pending operation and authority, contact the owner once, preserve its evidence and route unaffected work. A queued message is not recovery. If the owner is unresponsive, confirm a safe stop or explicit transfer of the affected scope before replacing it. Never create competing writers, bypass denials or reset limits. A blocked attachment must not delay a technical verdict.
 
 ## Shared work and handoffs
 

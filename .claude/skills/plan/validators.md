@@ -9,6 +9,8 @@ Two `plan-validator` helpers per round, fresh each time, together. Give each: th
 - Named files and symbols exist or are marked as new. The sections agree with each other; steps depend only on earlier ones; nothing is left to be filled in.
 - The split into pieces is right: no file belongs to two pieces, every dependency between them is named, and none is claimed that does not exist.
 
+Challenge unsupported feasibility claims. Can the named environment, permissions, fixture and observation method actually distinguish success from failure? Identify the specific missing evidence and affected steps. Reuse valid proof and do not demand final implementation at planning time.
+
 Check for hidden contention in shared files and generated outputs. Verify the earliest useful integration can run with its named inputs, and that required browser, performance and final checks have observable outcomes. Flag invented dependencies or extra signoffs.
 
 Reject criteria that depend on Archit testing, viewing captures or replying without an explicit instruction. Require a senior check with equivalent coverage. Preserve any genuine owner choice separately from the evidence.

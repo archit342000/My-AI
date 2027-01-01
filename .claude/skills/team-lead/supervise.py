@@ -10,7 +10,8 @@ import time
 
 
 LIMIT = 600
-STALL = 2 * LIMIT
+STALL = LIMIT
+WAIT_FLAGS = {"waitingOnApproval", "waitingOnUserInput"}
 
 
 def progress_deadline(row):
@@ -61,6 +62,8 @@ def inspect(rows, now, final=False):
             reason = "dependency changed or missing: reconcile now"
         elif state == "blocked" and (changes := dependency_changes(rows, row)):
             reason = "verified input changed, reassess runnable work: " + str(changes)
+        elif state == "active" and row.get("host_wait"):
+            reason = "host wait: " + ", ".join(row["host_wait"]) + " — inspect pending operation now"
         elif not fresh(row.get("checked"), now):
             reason = "check overdue or invalid clock"
         elif state == "blocked" and row.get("blocker") and row.get("resume"):
@@ -128,8 +131,16 @@ def ingest(rows, events, now):
         if event.get("after") != row.get("cursor") or row["state"] != "active":
             raise ValueError("stale event, reconcile assignment")
         status = event["status"]
+        flags = event.get("activeFlags", [])
+        if not isinstance(flags, list) or any(not isinstance(f, str) for f in flags):
+            raise ValueError("expected activeFlags list")
+        if status in WAIT_FLAGS:
+            flags = [status]
+            status = "running"
         if status not in ("running", "completed", "failed", "idle", "interrupted", "blind"):
             raise ValueError("unknown status")
+        if status == "running" and ("activeFlags" in event or event["status"] in WAIT_FLAGS):
+            row["host_wait"] = sorted(WAIT_FLAGS.intersection(flags))
         row.update(cursor=cursor, event=status, observed=now)
         if status != "running":
             row["state"] = "handoff"
@@ -154,6 +165,7 @@ def main():
     p.add_argument("--reconcile")
     p.add_argument("--outcome")
     p.add_argument("--intervention")
+    p.add_argument("--host-status", choices=sorted(WAIT_FLAGS | {"clear"}))
     p.add_argument("--report-id")
     p.add_argument("--reported-at", type=int)
     p.add_argument("--brief")
@@ -255,9 +267,14 @@ def main():
                 if field in old:
                     row[field] = old[field]
             if row.get("session") and row["session"] == old.get("session"):
-                for field in ("report_id", "reported", "cursor"):
+                for field in ("report_id", "reported", "cursor", "host_wait"):
                     if field in old:
                         row[field] = old[field]
+            if a.host_status is not None:
+                if (a.state != "active" or a.checked_at is None or not a.session
+                        or old.get("session") != a.session):
+                    p.error("direct host status requires an inspected active session")
+                row["host_wait"] = [] if a.host_status == "clear" else [a.host_status]
             if a.report_id is not None or a.reported_at is not None:
                 event = (a.report_id or "").strip()
                 stamp = a.reported_at
