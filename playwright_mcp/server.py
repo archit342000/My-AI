@@ -302,7 +302,8 @@ async def check_internet_connectivity():
     context = None
     try:
         context = await _request_context()
-        await context.get("https://1.1.1.1", max_redirects=0, timeout=TIMEOUT_CONNECTIVITY * 1000)
+        # A name, never a number: through the proxy the certificate of a numeric https address is not accepted.
+        await context.get("https://one.one.one.one", max_redirects=0, timeout=TIMEOUT_CONNECTIVITY * 1000)
         return True
     except Exception:
         return False

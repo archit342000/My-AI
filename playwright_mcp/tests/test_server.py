@@ -7,6 +7,7 @@ import time
 import json
 import base64
 import contextlib
+import ipaddress
 import socket
 from unittest.mock import MagicMock, patch, AsyncMock
 from playwright.async_api import async_playwright
@@ -210,7 +211,7 @@ async def test_check_internet_connectivity(monkeypatch):
         context.get.side_effect = Exception("offline")
         assert await check_internet_connectivity() is False
     assert playwright.request.new_context.call_args.kwargs == {"proxy": {"server": "socks5://way-out.test:1080"}}
-    context.get.assert_called_with("https://1.1.1.1", max_redirects=0, timeout=3000)
+    context.get.assert_called_with("https://one.one.one.one", max_redirects=0, timeout=3000)
     assert context.dispose.await_count == 2
 
 
@@ -281,7 +282,10 @@ async def test_the_connectivity_check_connects_through_the_way_out(monkeypatch, 
     # The pretend way out has no TLS to offer, so the answer is False; what counts is where the connection went.
     async with pretend_way_out(monkeypatch) as seen:
         assert await check_internet_connectivity() is False
-    assert ("connect", 1, "1.1.1.1", 443) in seen
+    [(_, _, host, port)] = [entry for entry in seen if entry[0] == "connect"]
+    with pytest.raises(ValueError):  # not an address written as a number
+        ipaddress.ip_address(host)
+    assert (host, port) == ("one.one.one.one", 443)
 
 
 @pytest.mark.anyio
