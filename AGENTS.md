@@ -57,6 +57,7 @@ For work handed over to be delivered (an epic, a ticket, a feature, or when Arch
 - **Delivery progress.** Independently verify claims, track criteria and release unblocked work. Reuse evidence and sessions. Avoid duplicate checks, speculative reviews and repeated status requests. Preserve required gates.
 - **Reporting.** Report meaningful progress at least every 10 minutes during active work, including long checks. Report results, blockers, approvals and handoffs immediately. Polling never resets the reporting deadline. Start eligible successors immediately.
 - **Supervise until resolved.** The lead records every assignment, handles handoffs immediately and runs the supervision finish check before ending a delivery turn. Answer side questions inline and restore all waits. A stopped session does not close a ticket.
+- **Nobody waits unseen.** Builds and tests run in the cloud; on the laptop only what needs it, through the lane (`lane.sh`, `machines.md`). Everybody has the next two pieces. A question is a comment of its own, `Status: needs a decision`. The lead watches every open pull request (`prs.py`).
 - **Tickets have owners.** Before touching a ticket read who holds it (`ticket` skill, `ownership.md`). Leave a ticket alone that another tool or session holds.
 - **Tickets are created** only by the lead for an epic that was handed over, inside its scope, or when Archit asks. Otherwise suggest one in a line.
 - **No emulator** is started or used, also one that is already running, without the team lead's approval.

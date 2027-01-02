@@ -27,6 +27,16 @@ Register every Jira ticket under its exact key. Track assessments and other part
 
 At each recheck record the actual dependency check, question the reason and pursue available remedies. Dispatch a ready successor immediately. Reconcile stale rows before resuming after an interruption. A timeout or failed watch requires direct inspection and rearming.
 
+## The watch over all pull requests
+`prs.py` beside this page reads every open pull request of the repositories you name. **No list of branches by hand:** what is not on a list is what gets forgotten.
+```bash
+python3 ~/.gemini/config/plugins/agent-team/skills/team-lead/prs.py wait OWNER/REPO [OWNER/REPO ...] --state FILE --minutes 10
+```
+It ends at the first new one of these, or after the time: **QUESTION** (answer it or see that its owner does, now), **MERGE** (approved at the present head), **STALE** (approved, then changed), **TAKE** (handed over ten minutes ago and nobody has begun: give it to another senior), **QUIET** (nothing moved for 12 minutes: what does it wait for?). `look` prints the whole state at once. Use `--ignore REPO#NUMBER` only for pull requests outside the delivery, and write down which.
+- The lead has it running for the whole delivery and starts it again after every wake, from the first dispatch to the last merge. Include pages: an architect's pull request is one of them.
+- It reads the words of `handbook.md` ("So that nobody waits unseen") and can miss one that is put differently. So look through `look` yourself at every ten-minute report: each line has an owner and a next step.
+- `watch.sh` stays for one branch: a senior on a junior, or a branch without a pull request.
+
 ## Every wake
 On every wake, collect the latest turn and host status concurrently for all snapshot active sessions. Feed FILE live a JSON object keyed by session ID, each value containing turn (latest ID), status (latest turn state), activeFlags (host flags) and at (UTC Unix seconds of observation). Omit unreachable sessions. Use metadata only. Act on handoffs, missing observations and flags immediately. Use this instead of cursor events when the host supplies current state. The local watch reads the ledger only. Keep the host wake armed and check live state directly if the bridge fails.
 

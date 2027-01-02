@@ -24,6 +24,9 @@ Prepare the required senior checks while the junior implements. Identify missing
 A part of a ticket is **read**, not approved: look at its code, say what is right and what is not, and write down the commit you read. No full run, no repeated scenarios, no approval. The full check comes once, on the whole ticket, and uses what you read before for everything unchanged since.
 The exception is a part that merges by itself, because another ticket waits for it and the lead has recorded that reason. Ask the lead before you start the check. Then this skill applies to that part in full.
 
+## Begin at once
+Write `Senior: checking since HH:MM` on the pull request when you take a hand-over up. If you cannot begin within ten minutes, say so, and the lead gives it to somebody else: that is no failure. Order the full check from the check machines in the same minute, split into parts (`machines.md` of the `team-lead` skill), and read while it runs. Results that exist for the same tree count; do not order them again. Give the junior the next two pieces before you start reading.
+
 ## 1. Look for yourself
 - The real diff of the pull request, at its head, against its base. Read the changed code and who calls it. Do not start from the junior's summary.
 - Against the plan's version, its amendments and every criterion: is it all there, is anything there that nobody asked for?

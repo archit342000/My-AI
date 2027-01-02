@@ -21,12 +21,25 @@ Architect and junior always work in the cloud. Lead and senior work on the lapto
 - never contacts Archit's live services and never gets their keys.
 - saves its work by pushing its branch. Unpushed work is lost with the session.
 
-**On the laptop**
-- One heavy job at a time (a whole build, a full test run, a load test, an emulator). Look at the load and the memory first. Wait instead of adding to a busy machine.
-- Two small test runs may run side by side: each a single module, a few minutes, with few workers, and only while the machine is not busy and no heavy job or measurement runs.
+**Check machines**
+Cloud sessions that only run commands. They have no role: they write no code, push nothing, review nothing and approve nothing.
+- **The lead starts two for each repository before the first hand-over,** and another when orders wait. `tool.md` says how with this tool, on the junior's model. When the tool allows no more sessions, sessions that are done are stopped first.
+- **Their first message:** what they are, what they never do, and to prepare at once: clone what the build needs beside the repository, compile everything with its tests so that all downloads are there, then wait.
+- **An order names** the pull request, the exact commits, what to merge with them locally, the commands, and where to write. Every command runs once in a new worktree, without a retry or a patch.
+- **They confirm within five minutes** with one line on the pull request: since when it runs, on which commits. No line: ask once, and give the order to another one.
+- **The result is raw:** commits and tree, each command with exit code and time, tests run, failed and skipped by module, the names of all failures. It is evidence for the senior, never an approval.
+- **Split a long run** into parts that do not need each other (the app with lint, the other modules, a simulation), each on a machine of its own. Nobody runs a suite again on a tree where it is green, and nobody waits for a second run of it. A change that no other module uses needs its own modules' checks, a configured build and the document check, not everything.
+
+**On the laptop: only through the lane,** for every tool and every session:
+```bash
+bash ~/.agents/skills/team-lead/lane.sh --needs emulator|kernel|data|install|hardware|signing [--chain | --small] -- COMMAND
+```
+- The script refuses a job that names no need for the laptop, and one of more than 15 minutes without the lead's reason (`--minutes N --lead "why"`). A refused build or test goes to a check machine. Do not go round it by starting the command directly.
+- One heavy job at a time; the longest chain (`--chain`) goes before the others. Two small test runs may run side by side, and beside the heavy job while there is room: `--small`, under 4 cores and 4 GB, a few minutes. They do not queue. Never beside a measurement.
+- Around one heavy step, never around a script that also waits. `lane.sh show` says who has the lane and who waits.
 - One headless browser at a time.
 - Own worktree, own ports, own containers with names of their own, own throwaway data. Note who holds what: device, port, graphics card, container. Give it back at the hand-over.
-- When work waits for a machine for more than about half an hour, tell the lead with a proposal.
+- When work waits for a machine for more than ten minutes, tell the lead with a proposal.
 
 ## Emulators
 1. **Nobody starts or uses one without the lead's approval**, also not one that is already running. When Archit says emulators are off limits, that holds for everybody until they lift it.
