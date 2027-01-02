@@ -22,9 +22,9 @@ Before a merge:
 5. Is it the whole ticket? If not: which other ticket waits for this part, and is the reason recorded? Otherwise it stays open and the rest joins it.
 
 At every wake and before a turn ends:
-6. What does each person wait for? Start whatever nothing holds.
+6. What does each person wait for? Start whatever nothing holds. Has everybody the next two pieces, and every hand-over somebody who began within ten minutes?
 7. Did I look myself at everything I record? Is the last reading of the weekly limit less than an hour old, and do my dates still hold?
-8. Is a tested watch running for everybody who works?
+8. Is a tested watch running for everybody who works, and `prs.py` over **all** open pull requests (`supervision.md`)?
 9. Is something waiting for Archit that they have not been told, or told something that is mine to decide?
 10. Did I bend a rule to be faster? Put it back and say so. Urgent or P0 is no leave to bend one: ask for the change, and go on by the rule until Archit answers.
 

@@ -69,6 +69,14 @@ Report a usable commit, shared file release, changed base, review request, check
 
 A cloud session that cannot write to others uses its pull request: the hand-off, or a draft with the question at the top.
 
+**So that nobody waits unseen.** The lead's watch (`prs.py`) reads every pull request by these words:
+- A question, or anything that holds you up, is a comment of its own that begins with `Status: needs a decision` or `Status: blocked`. Never the last line of a progress note. Go on meanwhile with everything it does not hold.
+- An answer begins with who gives it: "From the senior", "Lead:". That closes the question.
+- A hand-over begins with `Hand-over` and the exact commit.
+- Whoever takes it up for checking writes `Senior: checking since HH:MM` at once. After ten minutes without that line the lead gives it to somebody else.
+
+**Two pieces ahead.** A senior always gives a junior the next two pieces, in order, with what each stands on; the lead does the same for seniors. A junior who finishes one begins the next without asking, on the working branches of others where theirs is not merged yet. Reading happens while they build. "I stop here" is right only when nothing is left that can be built, and it is a hand-over, not a pause.
+
 Junior to senior; senior to architect (epic) or lead; lead to anybody. Point to the ticket, the plan or the pull request instead of copying them.
 
 ```text

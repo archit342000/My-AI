@@ -12,6 +12,10 @@
 | Exchanges between senior and architect | 2 | a second architect with fresh context |
 | Complete architecture attempts | 2 | a second architect with their own scout and panel |
 | Independent assessment per problem | 1 | Archit |
+| Minutes a hand-over waits for somebody to begin | 10 | the lead gives it to another senior |
+| Tickets one senior has to approve at the same time | 2 | the next one goes to another senior |
+| Minutes a check machine takes to confirm an order | 5 | ask once, then another machine |
+| Minutes of one job on the laptop | 15 | the cloud, or the lead's recorded reason |
 
 **How to count**
 - A counter belongs to the ticket. It stays when the session, the person or the tool changes. Write it down at every hand-over.

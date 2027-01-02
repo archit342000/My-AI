@@ -42,6 +42,7 @@ Use the integrated candidate for one coordinated pass. During implementation lim
 - Helper scripts stay outside the source tree and take their targets as arguments.
 
 ## 3. Run
+- Builds and tests run in the cloud; the laptop takes only what needs it, through `lane.sh` (`machines.md` of the `team-lead` skill). Split a long run over machines, and never run a suite again on a tree where it is green.
 - Use the app's real interface: browser, HTTP, command line. For a library, its public interface.
 - Every block of results starts with the commit it ran on (`git rev-parse HEAD`). For work that is not committed yet, also the changed files with their `git hash-object`.
 - Keep per scenario: steps, expected, seen, and the evidence (output, answer, picture, stored rows), without private content.

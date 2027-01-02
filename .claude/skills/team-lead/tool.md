@@ -18,11 +18,14 @@ Architect: Opus. Lead, senior and junior: Sonnet. Scout, panel, validators, revi
 - **A long brief goes on a branch** as a page (`brief/<ticket>`, `plans/...`). The first message is then short: fetch it, read all of it, do it to the end.
 - The first message to every cloud session ends with: push early, and put your result in the pull request; send it to the session that started you as well.
 - Archit never has to start a session by hand. Only when dispatcher and reuse both fail, say so in one sentence. Never start, prompt or click Claude through a browser.
+- **Check machines** (`machines.md`): cloud sessions started like a junior (`start_session` with `target: "cloud"`, or the dispatcher with "start exactly N"), model Sonnet, title `Checks A`, `Checks B` ... Orders go by `SendMessage` to the title, results come as a comment on the pull request. They show as idle while a command runs in the background: their line on the pull request tells, not the list.
 - If the session lacks the helper tool and no launch was denied, the lead starts them for it and passes their answers on unchanged.
 
 ## Hearing back
 Inspect host approval and input waits before counting a running session as working. Forward supported activeFlags with the real event cursor to the supervision ledger. On stale or unavailable events inspect the session and PR directly. Check the latest substantive result and running operation. If stalled, follow the lead recovery procedure immediately. Keep unrelated sessions moving.
 A cloud session cannot write to a laptop session, unless Archit allowed it on their device; do not ask for that. Cloud sessions can write to each other. The pull request is the mailbox: the junior puts its hand-off there (`ship`), and opens a draft pull request with the question when it is stuck. The lead or senior reads it; answers go by `SendMessage` to the session's name, or as a comment on the pull request when that fails.
+
+**The lead runs `prs.py wait` over all open pull requests** (`supervision.md`) with `run_in_background`; its end wakes you. Start it again in the same turn, before you act on what it says. The steps below are for a single branch.
 
 **Nothing wakes you by itself.** When your turn ends, a finished cloud session stays unnoticed until Archit writes. So no turn ends with work handed out and no watch running:
 1. Before the message goes out: `bash ~/.claude/skills/team-lead/watch.sh mark <checkout> <branch>`.
