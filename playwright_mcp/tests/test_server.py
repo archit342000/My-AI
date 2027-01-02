@@ -4,9 +4,13 @@ import uuid
 import pytest
 import asyncio
 import time
-import httpx
 import json
+import base64
+import contextlib
+import socket
 from unittest.mock import MagicMock, patch, AsyncMock
+from playwright.async_api import async_playwright
+from playwright_mcp import server
 from playwright_mcp.server import (
     is_safe_web_url, 
     sanitize_output, 
@@ -22,17 +26,267 @@ from playwright_mcp.server import (
     AuthMiddleware
 )
 
-@pytest.mark.parametrize("url,expected", [
-    ("https://www.google.com", True),
-    ("http://example.org/path?q=1", True),
-    ("ftp://example.com", False),
-    ("file:///etc/passwd", False),
-    ("http://127.0.0.1", False),
-    ("http://169.254.169.254", False),
-    ("http://localhost", False),
+WAY_OUT_SWITCHES = [
+    "--proxy-server=socks5://way-out.test:1080",
+    "--proxy-bypass-list=<-loopback>",
+    "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE way-out.test",
+    "--disable-quic",
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+]
+
+
+@contextlib.asynccontextmanager
+async def pretend_way_out(monkeypatch, code=0, answer=None, pages=None):
+    """A SOCKS5 server of our own. It answers the judge command with `code` (or with the raw bytes `answer`;
+    b"" stays silent) and, for a connection, serves `pages[path]` itself, so nothing leaves this process.
+    Yields what it saw: ("judge" or "connect", address type, name, port)."""
+    seen = []
+
+    async def serve(reader, writer):
+        try:
+            _, methods = await reader.readexactly(2)
+            await reader.readexactly(methods)
+            writer.write(b"\x05\x00")
+            _, command, _, atyp = await reader.readexactly(4)
+            if atyp == 3:
+                name = (await reader.readexactly((await reader.readexactly(1))[0])).decode()
+            else:
+                family = socket.AF_INET if atyp == 1 else socket.AF_INET6
+                name = socket.inet_ntop(family, await reader.readexactly(4 if atyp == 1 else 16))
+            port = int.from_bytes(await reader.readexactly(2), "big")
+            seen.append(("judge" if command == 0xF0 else "connect", atyp, name, port))
+            if command == 0xF0:
+                reply = bytes([5, code, 0, 1, 0, 0, 0, 0, 0, 0]) if answer is None else answer
+                if not reply:
+                    await reader.read()
+                writer.write(reply)
+            else:
+                writer.write(b"\x05\x00\x00\x01\0\0\0\0\0\0")
+                request = await reader.readuntil(b"\r\n\r\n")
+                status, headers, body = (pages or {})[request.split()[1].decode()]
+                head = "".join(f"{k}: {v}\r\n" for k, v in headers.items())
+                writer.write(f"HTTP/1.1 {status} X\r\n{head}Content-Length: {len(body)}\r\n"
+                             "Connection: close\r\n\r\n".encode() + body)
+            await writer.drain()
+        except (asyncio.IncompleteReadError, ConnectionError):
+            pass
+        finally:
+            writer.close()
+
+    server = await asyncio.start_server(serve, "127.0.0.1", 0)
+    monkeypatch.setenv("WAY_OUT", f"127.0.0.1:{server.sockets[0].getsockname()[1]}")
+    try:
+        yield seen
+    finally:
+        server.close()
+        await server.wait_closed()
+
+
+@pytest.mark.parametrize("value", [None, "", "way-out", ":1080", "way-out:", "way-out:0", "way-out:65536",
+                                   "way-out:x", "a b:1080", "x , MAP * 1.2.3.4:1080", "[::1]:1080"])
+def test_way_out_unset_or_unreadable(monkeypatch, value):
+    monkeypatch.delenv("WAY_OUT", raising=False)
+    if value is not None:
+        monkeypatch.setenv("WAY_OUT", value)
+    assert server._way_out() is None
+    with pytest.raises(RuntimeError, match="WAY_OUT"):
+        server._way_out_args()
+
+
+def test_way_out_switches(monkeypatch):
+    monkeypatch.setenv("WAY_OUT", "way-out.test:1080")
+    assert server._way_out() == ("way-out.test", 1080)
+    assert server._way_out_args() == WAY_OUT_SWITCHES
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("url,name,port", [
+    ("http://example.org/path?q=1", "example.org", 80),
+    ("https://example.org", "example.org", 443),
+    ("http://example.org:443/", "example.org", 443),
+    ("https://user@Example.ORG:80/x", "example.org", 80),
+    ("http://[::1]/", "::1", 80),
+    ("https://b\u00fccher.example/", "xn--bcher-kva.example", 443),
 ])
-def test_is_safe_web_url(url, expected):
-    assert is_safe_web_url(url) == expected
+async def test_the_way_out_judges_the_address(monkeypatch, url, name, port):
+    async with pretend_way_out(monkeypatch) as seen:
+        assert await is_safe_web_url(url) is True
+    assert seen == [("judge", 3, name, port)]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("options", [{"code": 2}, {"code": 4}, {"code": 1}, {"answer": b"\x04\x00"},
+                                     {"answer": b"\x05"}])
+async def test_anything_but_allowed_is_refused(monkeypatch, options):
+    async with pretend_way_out(monkeypatch, **options) as seen:
+        assert await is_safe_web_url("http://example.org") is False
+    assert len(seen) == 1
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("url", ["ftp://example.com", "file:///etc/passwd", "http://", "http://example.org:8080/",
+                                 "https://example.org:22/", "http://example.org:0/", "http://example.org:99999/",
+                                 "http://example.org:x/"])
+async def test_other_schemes_and_ports_are_refused_without_asking(monkeypatch, url):
+    async with pretend_way_out(monkeypatch) as seen:
+        assert await is_safe_web_url(url) is False
+    assert seen == []
+
+
+@pytest.mark.anyio
+async def test_no_way_out_means_refused(monkeypatch):
+    monkeypatch.delenv("WAY_OUT", raising=False)
+    assert await is_safe_web_url("https://example.org") is False
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        monkeypatch.setenv("WAY_OUT", f"127.0.0.1:{s.getsockname()[1]}")  # bound, not listening
+        assert await is_safe_web_url("https://example.org") is False
+
+
+@pytest.mark.anyio
+async def test_a_silent_way_out_refuses_and_stalls_nobody_else(monkeypatch):
+    monkeypatch.setattr(server, "TIMEOUT_JUDGE", 0.5)
+    async with pretend_way_out(monkeypatch, answer=b""):
+        judging = asyncio.ensure_future(is_safe_web_url("https://example.org"))
+        ticks = 0
+        while not judging.done() and ticks < 100:
+            await asyncio.sleep(0.05)
+            ticks += 1
+        finished = judging.done()
+        judging.cancel()
+    assert finished and judging.result() is False
+    assert ticks > 3
+
+
+@pytest.mark.anyio
+async def test_every_chromium_launch_goes_through_the_way_out(fake_playwright, monkeypatch, tmp_path):
+    monkeypatch.setenv("WAY_OUT", "way-out.test:1080")
+    fake_playwright.chromium.launch = AsyncMock(side_effect=RuntimeError("stop at launch"))
+    monkeypatch.setattr(server, "_portal_process", None)
+    monkeypatch.setattr(server, "_portal_user_data_dir", str(tmp_path / "portal"))
+    with patch("playwright_mcp.server.subprocess.Popen") as popen:
+        await server.fetch_with_playwright("https://example.org")
+        await server.browser_start_session("s1", "profile-a")
+        await server.portal_init(MagicMock())
+    for args in (fake_playwright.chromium.launch.call_args.kwargs["args"],
+                 fake_playwright.chromium.launch_persistent_context.call_args.kwargs["args"],
+                 popen.call_args.args[0]):
+        assert [a for a in args if a in WAY_OUT_SWITCHES] == WAY_OUT_SWITCHES
+    assert "proxy" not in fake_playwright.chromium.launch.call_args.kwargs
+    assert "proxy" not in fake_playwright.chromium.launch_persistent_context.call_args.kwargs
+    assert popen.call_args.args[0][-1] == "https://www.google.com"
+
+
+@pytest.mark.anyio
+async def test_no_chromium_starts_without_a_way_out(fake_playwright, monkeypatch, tmp_path):
+    monkeypatch.delenv("WAY_OUT", raising=False)
+    fake_playwright.chromium.launch = AsyncMock()
+    monkeypatch.setattr(server, "_portal_process", None)
+    monkeypatch.setattr(server, "_portal_user_data_dir", str(tmp_path / "portal"))
+    with patch("playwright_mcp.server.subprocess.Popen") as popen:
+        assert "WAY_OUT" in await server.fetch_with_playwright("https://example.org")
+        assert "WAY_OUT" in json.loads(await server.browser_start_session("s1", "profile-a"))["error"]
+        assert (await server.portal_init(MagicMock())).status_code == 500
+    fake_playwright.chromium.launch.assert_not_called()
+    fake_playwright.chromium.launch_persistent_context.assert_not_called()
+    popen.assert_not_called()
+
+
+def _fake_context(**get):
+    context = MagicMock()
+    context.get = AsyncMock(**get)
+    context.dispose = AsyncMock()
+    playwright = MagicMock()
+    playwright.request.new_context = AsyncMock(return_value=context)
+    return playwright, context
+
+
+@pytest.mark.anyio
+async def test_check_internet_connectivity(monkeypatch):
+    monkeypatch.setenv("WAY_OUT", "way-out.test:1080")
+    playwright, context = _fake_context(return_value=MagicMock(status=301))
+    with patch.object(server, "_get_playwright", AsyncMock(return_value=playwright)):
+        assert await check_internet_connectivity() is True
+        context.get.side_effect = Exception("offline")
+        assert await check_internet_connectivity() is False
+    assert playwright.request.new_context.call_args.kwargs == {"proxy": {"server": "socks5://way-out.test:1080"}}
+    context.get.assert_called_with("https://1.1.1.1", max_redirects=0, timeout=3000)
+    assert context.dispose.await_count == 2
+
+
+@pytest.mark.anyio
+async def test_connectivity_is_false_without_a_way_out(monkeypatch):
+    monkeypatch.delenv("WAY_OUT", raising=False)
+    playwright, _ = _fake_context()
+    with patch.object(server, "_get_playwright", AsyncMock(return_value=playwright)):
+        assert await check_internet_connectivity() is False
+    playwright.request.new_context.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_the_image_fetch_retries_a_thrown_error_only(monkeypatch):
+    monkeypatch.setenv("WAY_OUT", "way-out.test:1080")
+    good = MagicMock(ok=True, status=200, headers={"content-type": "image/png; x=1"})
+    good.body = AsyncMock(return_value=b"fake image")
+    playwright, context = _fake_context(side_effect=[Exception("reset"), good])
+    with patch.object(server, "_get_playwright", AsyncMock(return_value=playwright)), \
+         patch.object(server, "is_safe_web_url", AsyncMock(return_value=True)):
+        res = json.loads(await fetch_and_encode_image("https://example.com/img.png"))
+        assert res == {"image": "data:image/png;base64," + base64.b64encode(b"fake image").decode()}
+        assert context.get.await_count == 2
+        context.get.assert_called_with("https://example.com/img.png", max_redirects=3, timeout=10000)
+        assert playwright.request.new_context.call_args.kwargs["proxy"] == {"server": "socks5://way-out.test:1080"}
+
+        context.get = AsyncMock(return_value=MagicMock(ok=False, status=503))
+        res = json.loads(await fetch_and_encode_image("https://example.com/img.png"))
+        assert "503" in res["error"] and context.get.await_count == 1
+
+        context.get = AsyncMock(side_effect=Exception("Fetch failed"))
+        res = json.loads(await fetch_and_encode_image("https://example.com/img.png"))
+        assert res == {"error": "Fetch failed"} and context.get.await_count == 3
+    assert context.dispose.await_count == 3
+
+
+@pytest.fixture
+async def real_playwright(monkeypatch):
+    """The real Playwright request client (no browser, no internet), stopped again afterwards."""
+    async with async_playwright() as playwright:
+        monkeypatch.setattr(server, "_get_playwright", AsyncMock(return_value=playwright))
+        yield playwright
+
+
+@pytest.mark.anyio
+async def test_the_image_fetch_sends_names_and_every_redirect_through_the_way_out(monkeypatch, real_playwright):
+    pages = {"/img": (302, {"Location": "http://127.0.0.1/next"}, b""),
+             "/next": (200, {"Content-Type": "image/png"}, b"png")}
+    async with pretend_way_out(monkeypatch, pages=pages) as seen:
+        res = json.loads(await fetch_and_encode_image("http://images.invalid/img"))
+    assert res == {"image": "data:image/png;base64," + base64.b64encode(b"png").decode()}
+    assert seen == [("judge", 3, "images.invalid", 80), ("connect", 3, "images.invalid", 80),
+                    ("connect", 1, "127.0.0.1", 80)]
+
+
+@pytest.mark.anyio
+async def test_the_image_fetch_follows_at_most_three_redirects(monkeypatch, real_playwright):
+    pages = {"/loop": (302, {"Location": "/loop"}, b"")}
+    async with pretend_way_out(monkeypatch, pages=pages) as seen:
+        res = json.loads(await fetch_and_encode_image("http://images.invalid/loop"))
+    assert "redirect" in res["error"].lower()
+    connects = [entry for entry in seen if entry[0] == "connect"]
+    assert len(connects) == 4 * server.RESEARCH_IMAGE_FETCH_RETRIES
+
+
+@pytest.mark.anyio
+async def test_getting_playwright_installs_nothing(monkeypatch):
+    manager = MagicMock()
+    manager.start = AsyncMock(return_value="instance")
+    monkeypatch.setattr(server, "_playwright_instance", None)
+    monkeypatch.setattr(server, "_playwright_manager", None)
+    monkeypatch.setattr(server, "async_playwright", lambda: manager)
+    with patch("subprocess.run") as run:
+        assert await server._get_playwright() == "instance"
+    run.assert_not_called()
+
 
 @pytest.mark.parametrize("input_text,expected", [
     ("Hello world", "Hello world"),
@@ -111,54 +365,25 @@ def test_get_secret():
         with patch.dict("os.environ", {"TEST_SECRET": "val"}):
             assert get_secret("TEST_SECRET") == "val"
 
-@pytest.mark.asyncio
-async def test_check_internet_connectivity():
-    with patch("httpx.AsyncClient.get") as mock_get:
-        mock_get.return_value = MagicMock()
-        assert await check_internet_connectivity() is True
-        mock_get.side_effect = Exception("offline")
-        assert await check_internet_connectivity() is False
-
-@pytest.mark.asyncio
-async def test_visit_page_orchestration():
-    # We need to be careful with global state/mocks.
+@pytest.mark.anyio
+async def test_visit_page_orchestration(monkeypatch):
     # We mock fetch_with_playwright to avoid launching a browser.
     with patch("playwright_mcp.server.check_internet_connectivity", return_value=True):
         with patch("playwright_mcp.server.fetch_with_playwright", new_callable=AsyncMock) as mock_fetch:
             mock_fetch.return_value = "Extracted Text"
-            
-            # Case 1: Valid external URL
-            res = await visit_page("https://google.com")
-            assert res == "Extracted Text"
-            
-            # Case 2: Forbidden URL (localhost)
-            # is_safe_web_url should catch this.
-            res = await visit_page("http://127.0.0.1")
-            assert "forbidden" in res.lower()
-            
-            # Case 3: Internet Connectivity failure
-            with patch("playwright_mcp.server.check_internet_connectivity", return_value=False):
-                res = await visit_page("https://google.com")
-                assert "connectivity failure" in res.lower()
 
-@pytest.mark.asyncio
-async def test_fetch_and_encode_image():
-    with patch("httpx.AsyncClient.get") as mock_get:
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_response.content = b"fake image"
-        mock_response.headers = {"content-type": "image/png"}
-        mock_get.return_value = mock_response
-        
-        res_json = await fetch_and_encode_image("https://example.com/img.png")
-        res = json.loads(res_json)
-        assert "image" in res
-        assert "data:image/png;base64," in res["image"]
-        
-        mock_get.side_effect = Exception("Fetch failed")
-        res_json = await fetch_and_encode_image("https://example.com/img.png")
-        res = json.loads(res_json)
-        assert "error" in res
+            async with pretend_way_out(monkeypatch):
+                assert await visit_page("https://google.com") == "Extracted Text"
+
+                with patch("playwright_mcp.server.check_internet_connectivity", return_value=False):
+                    assert "connectivity failure" in (await visit_page("https://google.com")).lower()
+
+            async with pretend_way_out(monkeypatch, code=2):
+                assert "forbidden" in (await visit_page("http://127.0.0.1")).lower()
+                assert "Unsafe URL" in await fetch_and_encode_image("http://127.0.0.1/x.png")
+                assert "Forbidden" in await server.browser_navigate("s1", "http://127.0.0.1")
+    mock_fetch.assert_awaited_once()
+
 
 @pytest.mark.asyncio
 async def test_get_session_crashed_cleanup():
@@ -180,20 +405,6 @@ async def test_get_session_crashed_cleanup():
         
     assert "crashed-session" not in _sessions
     mock_context.close.assert_called_once()
-
-@pytest.mark.asyncio
-async def test_fetch_and_encode_image_redirect_limit():
-    with patch("httpx.AsyncClient.get") as mock_get:
-        # Mock responses that keep redirecting
-        mock_response = MagicMock()
-        mock_response.status_code = 302
-        mock_response.headers = {"Location": "https://example.com/redirect"}
-        mock_get.return_value = mock_response
-        
-        res_json = await fetch_and_encode_image("https://example.com/img.png")
-        res = json.loads(res_json)
-        assert "error" in res
-        assert "redirect loop" in res["error"]
 
 @pytest.mark.asyncio
 async def test_shutdown_event_cleanup():
@@ -328,6 +539,7 @@ from playwright_mcp import server as pw_server
 def fake_playwright(tmp_path, monkeypatch):
     """A mocked Playwright object; sessions and the portal state are reset around each test."""
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("WAY_OUT", "way-out.test:1080")
     context = MagicMock()
     context.pages = []
     context.new_page = AsyncMock(return_value=MagicMock())
