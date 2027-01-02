@@ -1,13 +1,16 @@
-"""TCP relay: forwards connections on 0.0.0.0:8100 to RELAY_TARGET (host:port).
+"""TCP relay: forwards connections on 0.0.0.0:8100 to RELAY_TARGET (host:port), or, with RELAY_TARGETS
+("port=host:port,..."), on each listed port to its target.
 
-Used so the app reaches the code runner without joining runner-net, where the
-sandboxed user code runs. Forwards bytes only; it does not parse or log payloads.
-Caps concurrent connections and aborts idle sessions; serves its own health answer on 127.0.0.1:8101.
+Used so the app reaches the code runner and the browser without joining their isolated networks.
+Forwards bytes only; it does not parse or log payloads.
+Caps concurrent connections and, with RELAY_TARGET, aborts idle sessions; serves its own health answer
+on 127.0.0.1:8101.
 """
 import asyncio
 import logging
 import os
 from collections.abc import Awaitable, Callable
+from contextlib import AsyncExitStack
 
 LISTEN_PORT = 8100
 HEALTH_PORT = 8101  # loopback only; the compose healthcheck uses it
@@ -18,6 +21,9 @@ MAX_CONNECTIONS = 64  # over this, new clients are closed at once instead of que
 # legitimate silence: the execution timeout (the code_runner_timeout setting, which nothing in this
 # repo caps at this value, so a larger setting makes a silent run end here) and the 130 s install wait.
 IDLE_TIMEOUT = 600
+# With RELAY_TARGETS: the cap per listed port, and no idle cut, because the streams it carries (an event
+# stream, a websocket) may be silent for as long as their two ends allow.
+TARGETS_MAX_CONNECTIONS = 256
 
 Handler = Callable[[asyncio.StreamReader, asyncio.StreamWriter], Awaitable[None]]
 
@@ -30,6 +36,20 @@ def parse_target(value: str) -> tuple[str, int]:
     if not sep or not host or not port.isascii() or not port.isdigit() or not 1 <= int(port) <= 65535:
         raise ValueError(f"RELAY_TARGET must be 'host:port' with a port of 1-65535, got {value!r}")
     return host, int(port)
+
+
+def parse_targets(value: str) -> list[tuple[int, str, int]]:
+    """Parse 'port=host:port[,...]' into (listen_port, host, port). Raises ValueError on a malformed entry,
+    a listen port outside 1-65535, one listed twice, or the health port."""
+    targets: list[tuple[int, str, int]] = []
+    for entry in value.split(","):
+        listen, sep, target = entry.strip().partition("=")
+        if not sep or not listen.isascii() or not listen.isdigit() or not 1 <= int(listen) <= 65535:
+            raise ValueError(f"RELAY_TARGETS must be 'port=host:port[,...]', got {value!r}")
+        if int(listen) == HEALTH_PORT or int(listen) in [used for used, _, _ in targets]:
+            raise ValueError(f"RELAY_TARGETS uses listen port {listen} twice or takes the health port")
+        targets.append((int(listen), *parse_target(target)))
+    return targets
 
 
 async def pipe(reader: asyncio.StreamReader, writer: asyncio.StreamWriter,
@@ -67,9 +87,9 @@ async def _watch_idle(last_activity: list[float], idle_timeout: float,
 
 
 def make_handler(target_host: str, target_port: int, max_connections: int = MAX_CONNECTIONS,
-                 idle_timeout: float = IDLE_TIMEOUT) -> Handler:
+                 idle_timeout: float | None = IDLE_TIMEOUT) -> Handler:
     """Build the per-connection handler. Connections over max_connections are closed at once;
-    a session with no traffic in either direction for idle_timeout seconds is aborted."""
+    a session with no traffic in either direction for idle_timeout seconds is aborted (never with None)."""
     active = 0
 
     async def handle(client_reader: asyncio.StreamReader, client_writer: asyncio.StreamWriter) -> None:
@@ -96,7 +116,8 @@ def make_handler(target_host: str, target_port: int, max_connections: int = MAX_
             def on_activity() -> None:
                 last_activity[0] = loop.time()
 
-            watchdog = asyncio.ensure_future(_watch_idle(last_activity, idle_timeout, pair))
+            if idle_timeout is not None:
+                watchdog = asyncio.ensure_future(_watch_idle(last_activity, idle_timeout, pair))
             to_target = asyncio.ensure_future(pipe(client_reader, upstream_writer, pair, on_activity))
             to_client = asyncio.ensure_future(pipe(upstream_reader, client_writer, pair, on_activity))
             tasks = [to_target, to_client]
@@ -147,12 +168,19 @@ async def handle_health(reader: asyncio.StreamReader, writer: asyncio.StreamWrit
 
 
 async def main() -> None:
-    """Serve the relay on 0.0.0.0:8100 and its health answer on 127.0.0.1:8101 (loopback only)."""
-    target_host, target_port = parse_target(os.environ["RELAY_TARGET"])
-    server = await asyncio.start_server(make_handler(target_host, target_port), "0.0.0.0", LISTEN_PORT)
-    health = await asyncio.start_server(handle_health, "127.0.0.1", HEALTH_PORT)
-    async with server, health:
-        await asyncio.gather(server.serve_forever(), health.serve_forever())
+    """Serve the relay on 0.0.0.0 (8100, or the ports of RELAY_TARGETS) and its health answer on
+    127.0.0.1:8101 (loopback only)."""
+    if "RELAY_TARGETS" in os.environ:
+        listeners = [(listen, make_handler(host, port, TARGETS_MAX_CONNECTIONS, idle_timeout=None))
+                     for listen, host, port in parse_targets(os.environ["RELAY_TARGETS"])]
+    else:
+        listeners = [(LISTEN_PORT, make_handler(*parse_target(os.environ["RELAY_TARGET"])))]
+    async with AsyncExitStack() as stack:
+        servers = [await stack.enter_async_context(await asyncio.start_server(handler, "0.0.0.0", port))
+                   for port, handler in listeners]
+        servers.append(await stack.enter_async_context(
+            await asyncio.start_server(handle_health, "127.0.0.1", HEALTH_PORT)))
+        await asyncio.gather(*(server.serve_forever() for server in servers))
 
 
 if __name__ == "__main__":
