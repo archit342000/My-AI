@@ -28,3 +28,10 @@
 **The architecture does not come together.** After the first attempt name what stands in the way: missing knowledge of the repo, constraints that contradict each other, a claim nobody proved, or a missing product decision. Close that gap (a targeted look, or a small experiment inside the scope) before the second attempt.
 
 **Nothing worked.** The affected work stays blocked, and Archit gets what was tried, what it means and what they have to decide. A change of approach always goes to Archit, also when everybody on the team agrees.
+
+## Running out of room
+A session that fills up in the middle of a ticket costs a second person who has to learn everything again.
+- **At pickup** the junior says how full the session is, in the tool's own figure or as an honest estimate. The lead starts somebody fresh when it will probably not hold the whole ticket.
+- **While building** the junior reports it as soon as the rest looks too big, and before the session shortens itself.
+- **One change of owner per ticket,** at a clean point: a pushed commit that builds, with what is done, what is left, decisions, limits used and the next step written down. The old owner finishes that piece, takes nothing new and stops. The new one is the only owner from the moment they confirm the hand-over.
+- Counters and approvals go over unchanged. A second change is a sign that the ticket is too big: the lead finds out why first.

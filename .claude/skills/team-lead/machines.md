@@ -22,7 +22,8 @@ Architect and junior always work in the cloud. Lead and senior work on the lapto
 - saves its work by pushing its branch. Unpushed work is lost with the session.
 
 **On the laptop**
-- One heavy job at a time (a build, a long test run, an emulator). Look at the load and the memory first. Wait instead of adding to a busy machine.
+- One heavy job at a time (a whole build, a full test run, a load test, an emulator). Look at the load and the memory first. Wait instead of adding to a busy machine.
+- Two small test runs may run side by side: each a single module, a few minutes, with few workers, and only while the machine is not busy and no heavy job or measurement runs.
 - One headless browser at a time.
 - Own worktree, own ports, own containers with names of their own, own throwaway data. Note who holds what: device, port, graphics card, container. Give it back at the hand-over.
 - When work waits for a machine for more than about half an hour, tell the lead with a proposal.

@@ -13,6 +13,8 @@ usage() { sed -n '2,11p' "$0" >&2; exit 2; }
 [ $# -ge 3 ] || usage
 what=$1 dir=$2 branch=$3
 git -C "$dir" rev-parse --git-dir >/dev/null || exit 2
+# owner/repo from the address itself: behind a cloud session's proxy gh does not recognise the remote
+slug=$(git -C "$dir" remote get-url origin 2>/dev/null | sed -E 's#/+$##; s#\.git$##; s#^.*[/:]([^/:]+/[^/:]+)$#\1#')
 
 # head of the branch + a sum over the pull request (text, state, comments, reviews); fails when either cannot be read
 mark() {
@@ -28,7 +30,9 @@ mark() {
       (( end > SECONDS )) || return 1
       (( end - SECONDS < budget )) && budget=$((end - SECONDS))
     fi
-    pr=$(cd "$dir" && timeout "$budget" gh pr list --head "$branch" --state all --limit 5 --json number,title,body,state,isDraft,comments,reviews 2>/dev/null) || return 1
+    # REST, not `gh pr list`: cloud sessions may not use GraphQL. updated_at moves with every comment and review.
+    pr=$(timeout "$budget" gh api --method GET "repos/$slug/pulls" -f state=all -f per_page=5 -f head="${slug%%/*}:$branch" \
+      --jq '.[] | [.number, .title, .body, .state, .draft, .merged_at, .updated_at]' 2>/dev/null) || return 1
     pr=$(printf %s "$pr" | cksum | cut -d' ' -f1)
   fi
   echo "${head:-none}/$pr"

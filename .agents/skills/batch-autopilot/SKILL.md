@@ -16,7 +16,7 @@ Run by the lead (`team-lead` skill).
 
 ## Delivery progress
 
-Check each acceptance criterion for runnable work at every dependency change. Run independent work concurrently regardless of its place in the sequence. Never park a whole ticket behind one missing input. Verify actual producer revisions, identify cycles and release eligible checks and consumers immediately.
+Check each acceptance criterion for runnable work at every dependency change. Run independent work concurrently regardless of its place in the sequence. Never park a whole ticket behind one missing input. A ticket that waits is rechecked as `supervision.md` of the `team-lead` skill says. Verify actual producer revisions, identify cycles and release eligible checks and consumers immediately.
 
 ## 1. Order the work
 1. Read all tickets, their links and claims. Leave out what another tool holds, and say so.
