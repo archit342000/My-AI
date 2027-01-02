@@ -58,9 +58,9 @@ At handoff independently check the current source, dependency and evidence behin
 
 | Role | Model | Runs | How many |
 |---|---|---|---|
-| Team lead | Opus | laptop, cloud when the laptop is not available | one |
+| Team lead | Sonnet | laptop, cloud when the laptop is not available | one |
 | Architect | Opus | always cloud | one per epic, until the epic closes |
-| Senior | Opus | laptop, cloud when the laptop is not available | one per chain of dependent tickets, one per independent ticket |
+| Senior | Sonnet | laptop, cloud when the laptop is not available | one per chain of dependent tickets, one per independent ticket |
 | Junior | Sonnet | always cloud | one owning session per ticket |
 | Implementation worker | Haiku | under the junior | temporary, scoped edits only |
 | Scout, panel, validators, reviewers | Haiku | with whoever needs them | temporary helpers, never sessions: fresh every time, then gone |

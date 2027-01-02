@@ -12,7 +12,7 @@ description: The senior's independent check of a junior's finished ticket - code
 **Maintenance exception.** For agent-team maintenance and generated-only rollouts, the lead edits, verifies and merges directly without senior approval, review sessions or the ticket workflow. Run the source checks, inspect the diff, verify installer drift and confirm the landed result. Preserve required repository checks, access controls and permissions. Separate any application changes and apply the normal process to them. The delivery steps below apply to other work.
 
 
-The senior (Opus) who owns the ticket does this, never the one who wrote the code.
+The senior (Sonnet) who owns the ticket does this, never the one who wrote the code.
 
 ## Delivery progress
 
