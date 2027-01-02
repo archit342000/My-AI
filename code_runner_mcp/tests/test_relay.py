@@ -4,7 +4,7 @@ import socket
 import pytest
 
 import relay
-from relay import handle_health, make_handler, parse_target
+from relay import handle_health, make_handler, parse_target, parse_targets
 
 
 def _free_port() -> int:
@@ -315,3 +315,85 @@ def test_relay_frees_the_slot_of_an_idle_session_it_aborted():
             await _stop(relay_server, echo)
 
     assert asyncio.run(run()) == (True, True)
+
+
+def test_parse_targets_accepts_a_list():
+    assert relay.parse_targets("8001=browser:8001, 6080=browser:6080") == [(8001, "browser", 8001), (6080, "browser", 6080)]
+
+
+@pytest.mark.parametrize("value", ["", "browser:8001", "8001=browser", "x=browser:1", "0=browser:1", "70000=browser:1",
+                                   "8101=browser:1", "8001=a:1,8001=b:2", "8001=a:1,"])
+def test_parse_targets_rejects_malformed_values(value):
+    with pytest.raises(ValueError):
+        parse_targets(value)
+
+
+def _run_main(monkeypatch, env):
+    """Run relay.main() with no real listener; returns the (host, port) list and what make_handler was given."""
+    calls, made = [], []
+
+    class _Server:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def serve_forever(self):
+            raise RuntimeError("stop after setup")
+
+    async def fake_start_server(handler, host, port):
+        calls.append((host, port))
+        return _Server()
+
+    def fake_make_handler(*args, **kwargs):
+        made.append((args, kwargs))
+        return lambda reader, writer: None
+
+    for name in ("RELAY_TARGET", "RELAY_TARGETS"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(relay.asyncio, "start_server", fake_start_server)
+    monkeypatch.setattr(relay, "make_handler", fake_make_handler)
+    with pytest.raises(RuntimeError, match="stop after setup"):
+        asyncio.run(relay.main())
+    return calls, made
+
+
+def test_main_with_targets_listens_on_each_with_256_connections_and_no_idle_cut(monkeypatch):
+    # RELAY_TARGET is deliberately unset: main() must not read it.
+    calls, made = _run_main(monkeypatch, {"RELAY_TARGETS": "8001=browser:8001,6080=browser:6080"})
+    assert calls == [("0.0.0.0", 8001), ("0.0.0.0", 6080), ("127.0.0.1", 8101)]
+    assert made == [(("browser", 8001, 256), {"idle_timeout": None}), (("browser", 6080, 256), {"idle_timeout": None})]
+
+
+def test_main_without_targets_keeps_the_defaults(monkeypatch):
+    calls, made = _run_main(monkeypatch, {"RELAY_TARGET": "code_runner_runtime:8100"})
+    assert calls == [("0.0.0.0", 8100), ("127.0.0.1", 8101)]
+    assert made == [(("code_runner_runtime", 8100), {})]
+
+
+def test_relay_without_an_idle_timeout_never_watches_for_silence(monkeypatch):
+    watched = []
+
+    async def watch(*args):
+        watched.append(args)
+
+    async def run():
+        echo, echo_port = await _start(_echo_forever)
+        relay_server, port = await _start(make_handler("127.0.0.1", echo_port, idle_timeout=None))
+        try:
+            reader, writer = await asyncio.open_connection("127.0.0.1", port)
+            await asyncio.sleep(0.2)
+            writer.write(b"x")
+            await writer.drain()
+            reply = await asyncio.wait_for(reader.readexactly(1), 2)
+            writer.close()
+            return reply
+        finally:
+            await _stop(relay_server, echo)
+
+    monkeypatch.setattr(relay, "_watch_idle", watch)
+    assert asyncio.run(run()) == b"x"
+    assert watched == []

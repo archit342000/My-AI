@@ -8,14 +8,11 @@ import base64
 import random
 import re
 import urllib.parse
-from urllib.parse import urlparse, urljoin
-import socket
-import ipaddress
+from urllib.parse import urlparse
 import io
 import time
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 
-import httpx
 from selectolax.lexbor import LexborHTMLParser
 import pypdf
 from playwright.async_api import async_playwright
@@ -45,6 +42,9 @@ TIMEOUT_WEB_SCRAPE = 15.0
 TIMEOUT_IMAGE_FETCH = 10.0
 URL_FETCH_RETRIES = 3
 RESEARCH_IMAGE_FETCH_RETRIES = 3
+IMAGE_MAX_REDIRECTS = 3
+TIMEOUT_JUDGE = 10.0              # Max time for the way out to say whether an address is allowed
+TIMEOUT_CONNECTIVITY = 3.0
 
 # Per-step timeouts for visit_page (seconds)
 TIMEOUT_BROWSER_LAUNCH = 30       # Max time to launch a new browser context
@@ -76,16 +76,6 @@ async def _get_playwright():
     global _playwright_manager, _playwright_instance
     async with _playwright_lock:
         if _playwright_instance is None:
-            # Automated update check: Ensure browser binaries match library version
-            try:
-                import subprocess
-                logger.info("Verifying browser binaries...")
-                def _install():
-                    subprocess.run(["playwright", "install", "chromium"], check=True, capture_output=True)
-                await asyncio.to_thread(_install)
-            except Exception as e:
-                logger.warning(f"Could not automatically update browser binaries: {e}")
-
             manager = async_playwright()
             try:
                 _playwright_instance = await manager.start()
@@ -139,20 +129,81 @@ async def _get_session(session_id: str):
 # SSRF / Security and Utility Functions
 # =====================================================================
 
-def is_safe_web_url(url: str) -> bool:
+# The way out: a SOCKS5 forwarder ("host:port" in WAY_OUT) that refuses addresses at home. Every outside request
+# goes through it and there is no direct path: without a readable WAY_OUT, everything outside is refused.
+
+def _way_out() -> Optional[Tuple[str, int]]:
+    """(host, port) from WAY_OUT, or None when it is unset or unreadable."""
+    host, sep, port = os.environ.get("WAY_OUT", "").rpartition(":")
+    # The host goes into a Chromium rule list, so nothing that could add a rule is accepted.
+    if not sep or not re.fullmatch(r"[A-Za-z0-9._-]+", host) or not re.fullmatch(r"[0-9]{1,5}", port):
+        return None
+    return (host, int(port)) if 1 <= int(port) <= 65535 else None
+
+def _require_way_out() -> Tuple[str, int]:
+    way = _way_out()
+    if way is None:
+        raise RuntimeError("WAY_OUT is not set to host:port, so nothing outside can be reached")
+    return way
+
+def _way_out_args() -> List[str]:
+    """Chromium switches that leave the way out as the only path, loopback included. Raw switches on purpose:
+    Playwright's `proxy=` option adds a bypass list of its own."""
+    host, port = _require_way_out()
+    return [
+        f"--proxy-server=socks5://{host}:{port}",
+        "--proxy-bypass-list=<-loopback>",
+        f"--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE {host}",
+        "--disable-quic",
+        "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+    ]
+
+async def _request_context(**options):
+    """A Playwright request context whose connections, redirects included, all go through the way out."""
+    host, port = _require_way_out()
+    p = await _get_playwright()
+    return await p.request.new_context(proxy={"server": f"socks5://{host}:{port}"}, **options)
+
+async def _ask_way_out(host: str, port: int) -> bool:
+    """Asks the way out to judge an address (SOCKS5 command 0xF0). True only for the answer "allowed"."""
+    way = _way_out()
+    if way is None:
+        logger.warning("WAY_OUT is not set to host:port: refusing")
+        return False
+
+    async def ask() -> bool:
+        name = host.encode("idna")
+        if len(name) > 255:
+            return False
+        reader, writer = await asyncio.open_connection(*way)
+        try:
+            writer.write(b"\x05\x01\x00")
+            if await reader.readexactly(2) != b"\x05\x00":
+                return False
+            writer.write(b"\x05\xf0\x00\x03" + bytes([len(name)]) + name + port.to_bytes(2, "big"))
+            return await reader.readexactly(2) == b"\x05\x00"
+        finally:
+            writer.close()
+
+    try:
+        return await asyncio.wait_for(ask(), TIMEOUT_JUDGE)
+    except (OSError, asyncio.IncompleteReadError, asyncio.TimeoutError, UnicodeError) as e:
+        logger.warning(f"The way out gave no answer: {type(e).__name__}")
+        return False
+
+async def is_safe_web_url(url: str) -> bool:
+    """True for an http or https address on port 80 or 443 that the way out allows. No answer means no."""
     try:
         parsed = urlparse(url)
-        if parsed.scheme not in ("http", "https"):
+        # A browser reads "\\" as "/", urlparse does not: the host judged would not be the host visited.
+        if parsed.scheme not in ("http", "https") or not parsed.hostname or "\\" in parsed.netloc:
             return False
-        if not parsed.hostname:
-            return False
-        ip = socket.gethostbyname(parsed.hostname)
-        ip_obj = ipaddress.ip_address(ip)
-        if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_multicast:
-            return False
-        return True
-    except Exception:
+        port = parsed.port if parsed.port is not None else (80 if parsed.scheme == "http" else 443)
+    except ValueError:
         return False
+    if port not in (80, 443):
+        return False
+    return await _ask_way_out(parsed.hostname, port)
 
 async def _extract_pdf_content(pdf_bytes: bytes) -> str:
     try:
@@ -248,12 +299,17 @@ def sanitize_output(text: str) -> str:
 
 async def check_internet_connectivity():
     """Ping a reliable host to check for general internet connectivity."""
+    context = None
     try:
-        async with httpx.AsyncClient(timeout=3.0) as client:
-            await client.get("https://1.1.1.1")
-            return True
+        context = await _request_context()
+        # A name, never a number: through the proxy the certificate of a numeric https address is not accepted.
+        await context.get("https://one.one.one.one", max_redirects=0, timeout=TIMEOUT_CONNECTIVITY * 1000)
+        return True
     except Exception:
         return False
+    finally:
+        if context:
+            await context.dispose()
 
 # =====================================================================
 # Playwright & Fetching Logic
@@ -276,7 +332,8 @@ async def fetch_with_playwright(url: str, max_chars: int = 40000, detail_level: 
                     '--no-sandbox', 
                     '--disable-setuid-sandbox',
                     '--disable-background-networking',
-                    '--disable-client-side-phishing-detection'
+                    '--disable-client-side-phishing-detection',
+                    *_way_out_args()
                 ]
             ),
             timeout=TIMEOUT_BROWSER_LAUNCH
@@ -383,7 +440,7 @@ async def fetch_with_playwright(url: str, max_chars: int = 40000, detail_level: 
 
 
 async def visit_page(url: str, max_chars: int = 40000, detail_level: str = "standard"):
-    if not is_safe_web_url(url):
+    if not await is_safe_web_url(url):
         return "Error: URL is forbidden (SSRF protection). Cannot visit local or private IP addresses."
 
     logger.info(f"Pure Playwright Visit: {url} (level: {detail_level})")
@@ -407,39 +464,35 @@ async def visit_page(url: str, max_chars: int = 40000, detail_level: str = "stan
     return sanitize_output(final_text)
 
 async def fetch_and_encode_image(url: str):
-    if not is_safe_web_url(url):
+    if not await is_safe_web_url(url):
         return json.dumps({"error": "Unsafe URL"})
+    headers = {
+        'User-Agent': "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        'Accept': "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+        'Accept-Language': "en-US,en;q=0.9",
+        'Referer': f"https://{urllib.parse.urlparse(url).netloc}/"
+    }
+    context = None
     try:
-        current_url = url
-        resp = None
-        headers = {
-            'User-Agent': "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            'Accept': "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
-            'Accept-Language': "en-US,en;q=0.9",
-            'Referer': f"https://{urllib.parse.urlparse(url).netloc}/"
-        }
-        async with httpx.AsyncClient(timeout=TIMEOUT_IMAGE_FETCH, follow_redirects=False, headers=headers) as client:
-            for _ in range(RESEARCH_IMAGE_FETCH_RETRIES):
-                resp = await client.get(current_url)
-                if resp.status_code in (301, 302, 303, 307, 308):
-                    next_url = resp.headers.get('Location')
-                    if not next_url:
-                        break
-                    next_url = urllib.parse.urljoin(current_url, next_url)
-                    if not is_safe_web_url(next_url):
-                        return json.dumps({"error": "Unsafe redirect URL"})
-                    current_url = next_url
-                else:
-                    break
-
-            if not resp or resp.status_code in (301, 302, 303, 307, 308):
-                return json.dumps({"error": "Failed to fetch image (redirect loop or no image found)"})
-            resp.raise_for_status()
-            mime = resp.headers.get('content-type', 'image/jpeg').split(';')[0].strip()
-            b64 = base64.b64encode(resp.content).decode('utf-8')
-            return json.dumps({"image": f"data:{mime};base64,{b64}"})
+        context = await _request_context(extra_http_headers=headers)
+        # Playwright follows the redirects; the way out judges the connection of every hop.
+        for attempt in range(1, RESEARCH_IMAGE_FETCH_RETRIES + 1):
+            try:
+                resp = await context.get(url, max_redirects=IMAGE_MAX_REDIRECTS, timeout=TIMEOUT_IMAGE_FETCH * 1000)
+                break
+            except Exception:
+                if attempt == RESEARCH_IMAGE_FETCH_RETRIES:
+                    raise
+        if not resp.ok:
+            return json.dumps({"error": f"Failed to fetch image (HTTP {resp.status})"})
+        mime = resp.headers.get('content-type', 'image/jpeg').split(';')[0].strip()
+        b64 = base64.b64encode(await resp.body()).decode('utf-8')
+        return json.dumps({"image": f"data:{mime};base64,{b64}"})
     except Exception as e:
-         return json.dumps({"error": str(e)})
+        return json.dumps({"error": str(e)})
+    finally:
+        if context:
+            await context.dispose()
 
 # =====================================================================
 # MCP SERVER SETUP (FastMCP)
@@ -566,7 +619,8 @@ async def browser_start_session(session_id: str, profile_id: str, stealth_level:
                 '--disable-dev-shm-usage',
                 '--window-size=1920,1080',
                 '--disable-background-networking',
-                '--disable-client-side-phishing-detection'
+                '--disable-client-side-phishing-detection',
+                *_way_out_args()
             ]
         )
         
@@ -632,7 +686,7 @@ async def browser_end_session(session_id: str) -> str:
 @mcp.tool()
 async def browser_navigate(session_id: str, url: str) -> str:
     """Navigates the session's page to a URL."""
-    if not is_safe_web_url(url):
+    if not await is_safe_web_url(url):
          return json.dumps({"error": "Forbidden URL (SSRF protection)"})
     try:
         s = await _get_session(session_id)
@@ -857,6 +911,7 @@ async def portal_init(request: Request):
             "--disable-default-apps",
             "--disable-background-networking",
             "--disable-client-side-phishing-detection",
+            *_way_out_args(),
             "--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36",
             "https://www.google.com"
         ], env={**os.environ, "DISPLAY": ":99"})
