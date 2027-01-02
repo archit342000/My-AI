@@ -195,7 +195,8 @@ async def is_safe_web_url(url: str) -> bool:
     """True for an http or https address on port 80 or 443 that the way out allows. No answer means no."""
     try:
         parsed = urlparse(url)
-        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        # A browser reads "\\" as "/", urlparse does not: the host judged would not be the host visited.
+        if parsed.scheme not in ("http", "https") or not parsed.hostname or "\\" in parsed.netloc:
             return False
         port = parsed.port if parsed.port is not None else (80 if parsed.scheme == "http" else 443)
     except ValueError:

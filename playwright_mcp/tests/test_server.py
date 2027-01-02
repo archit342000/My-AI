@@ -126,7 +126,7 @@ async def test_anything_but_allowed_is_refused(monkeypatch, options):
 @pytest.mark.anyio
 @pytest.mark.parametrize("url", ["ftp://example.com", "file:///etc/passwd", "http://", "http://example.org:8080/",
                                  "https://example.org:22/", "http://example.org:0/", "http://example.org:99999/",
-                                 "http://example.org:x/"])
+                                 "http://example.org:x/", "http://127.0.0.1\\@example.org/"])
 async def test_other_schemes_and_ports_are_refused_without_asking(monkeypatch, url):
     async with pretend_way_out(monkeypatch) as seen:
         assert await is_safe_web_url(url) is False
@@ -274,6 +274,14 @@ async def test_the_image_fetch_follows_at_most_three_redirects(monkeypatch, real
     assert "redirect" in res["error"].lower()
     connects = [entry for entry in seen if entry[0] == "connect"]
     assert len(connects) == 4 * server.RESEARCH_IMAGE_FETCH_RETRIES
+
+
+@pytest.mark.anyio
+async def test_the_connectivity_check_connects_through_the_way_out(monkeypatch, real_playwright):
+    # The pretend way out has no TLS to offer, so the answer is False; what counts is where the connection went.
+    async with pretend_way_out(monkeypatch) as seen:
+        assert await check_internet_connectivity() is False
+    assert ("connect", 1, "1.1.1.1", 443) in seen
 
 
 @pytest.mark.anyio
