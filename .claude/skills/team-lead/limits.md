@@ -29,6 +29,14 @@
 
 **Nothing worked.** The affected work stays blocked, and Archit gets what was tried, what it means and what they have to decide. A change of approach always goes to Archit, also when everybody on the team agrees.
 
+## The weekly limit
+The tool's own limit stops everybody at once, until it resets.
+- The lead reads it at the start of a delivery and every hour while people work, and writes time and figure into the log. Where the tool shows none, say so once.
+- From two readings comes how long it lasts at this pace. **Every date the lead gives includes that.**
+- **It will not last:** tell Archit at once with a 🟠 notice: when it ends, when it resets, what is done by then, and what would help. From then on the longest chain goes first, people on other tickets finish their current piece, and nothing new starts beside the chain, also when it is ready. Say which ready tickets are held for this reason.
+- Saving comes from less repetition: fewer full runs on parts, fewer messages, no second person on the same question. Never from a skipped check, a thinner plan or a weaker review.
+- Shortly before the end everybody pushes and writes a hand-over, so that the work can go on after the reset or with another tool.
+
 ## Running out of room
 A session that fills up in the middle of a ticket costs a second person who has to learn everything again.
 - **At pickup** the junior says how full the session is, in the tool's own figure or as an honest estimate. The lead starts somebody fresh when it will probably not hold the whole ticket.

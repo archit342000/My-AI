@@ -4,7 +4,7 @@
 #   watch.sh mark CHECKOUT BRANCH                  prints how things stand now; run it BEFORE the message goes out
 #   watch.sh wait CHECKOUT BRANCH MARK [MINUTES]   ends with one line (maximum 10 minutes):
 #     CHANGED ...  something new, immediately by default     (exit 0)
-#     QUIET ...    nothing new in that time: go and look              (exit 3)
+#     QUIET ...    nothing pushed or written in that time: ask, it may have unpushed work (exit 3)
 #     BLIND ...    GitHub could not be read five times running        (exit 4)
 #   Every line ends with the mark for the next wait. Reads only, changes nothing.
 set -uo pipefail
@@ -61,7 +61,7 @@ wait)
     if [ $SECONDS -ge $end ]; then
       # still being pushed to at the end of the time: that is news too
       [ "$last" = "$old" ] || { echo "CHANGED $branch, still moving, next mark: $last"; exit 0; }
-      echo "QUIET $branch, nothing new, next mark: $old"; exit 3
+      echo "QUIET $branch, nothing pushed or written: ask its owner, do not assume it stopped, next mark: $old"; exit 3
     fi
     sleep "$(awk -v s="$every" -v remaining="$((end - SECONDS))" 'BEGIN {print s < remaining ? s : remaining}')"
   done ;;

@@ -20,6 +20,10 @@ Independently test the weakest assumption behind each blocker and approval. Matc
 
 Prepare the required senior checks while the junior implements. Identify missing inputs, ask the lead for any scarce resource early and test uncertain measurement methods. Send the technical verdict immediately, including remaining gaps, independently of attachment work. Preserve exact-revision approval and all mandatory evidence.
 
+## Is it the whole ticket?
+A part of a ticket is **read**, not approved: look at its code, say what is right and what is not, and write down the commit you read. No full run, no repeated scenarios, no approval. The full check comes once, on the whole ticket, and uses what you read before for everything unchanged since.
+The exception is a part that merges by itself, because another ticket waits for it and the lead has recorded that reason. Ask the lead before you start the check. Then this skill applies to that part in full.
+
 ## 1. Look for yourself
 - The real diff of the pull request, at its head, against its base. Read the changed code and who calls it. Do not start from the junior's summary.
 - Against the plan's version, its amendments and every criterion: is it all there, is anything there that nobody asked for?
@@ -57,6 +61,8 @@ The junior's model is weaker than yours, so do the hard thinking for them. **Eve
 When you are not sure of a fix, say so and name the look that would settle it first. The junior may disagree with evidence; then decide on the evidence. A fix that changes the plan needs your new version of it.
 
 A return is counted once per list, against the commit you looked at.
+
+**A return is a handoff.** Send it to the junior as a message as well as on the pull request. Within five minutes make sure that they have started: their session runs, or they said so. After ten minutes without a push ask them; they may have work that is not pushed yet. Only a session that is idle with nothing to push has stopped: tell the lead.
 
 ## 4. Approve
 Write a `## Approval` comment: pull request, **exact commit**, base, plan version, evidence, what you repeated, emulator result, small risks you accept and why. Tell the lead in the form of `handbook.md`. Use GitHub's approval only where your account is allowed to; never pretend to be somebody else.
