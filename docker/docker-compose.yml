@@ -85,13 +85,18 @@ services:
       context: ..
       dockerfile: docker/Dockerfile.playwright
     container_name: playwright_mcp
+    # Internal network only: the browser goes out through way_out, and the app reaches it through browser_relay.
     networks:
-      - secure-internal
+      browser-net:
+        aliases:
+          - browser
     volumes:
       - ../playwright_mcp:/app/playwright_mcp
       - /home/archit-anand/docker-data/shared/My-AI-playwright-data:/app/playwright_data
     environment:
       - TZ=Asia/Kolkata
+      # Unset or unreadable, every outside request is refused.
+      - WAY_OUT=way-out-inner:1080
     secrets:
       - PLAYWRIGHT_MCP_API_KEY
     command: ["/app/playwright_mcp/entrypoint.sh"]
@@ -101,6 +106,48 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    restart: unless-stopped
+
+  # Relay to the browser: the app reaches it under the name playwright_mcp. Forwards 8001 (MCP) and 6080 (noVNC).
+  browser_relay:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.relay
+    image: my-ai-browser-relay
+    networks:
+      secure-internal:
+        aliases:
+          - playwright_mcp
+      browser-net:
+    environment:
+      - RELAY_TARGETS=8001=browser:8001,6080=browser:6080
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8101/', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  # The browser's only way out: a forwarder (SOCKS5) that refuses addresses at home. The image is built outside this
+  # repository and must be present as my-ai-way-out before this service is started.
+  way_out:
+    image: my-ai-way-out
+    command: ["python", "-m", "browser.way_out"]
+    networks:
+      browser-net:
+        aliases:
+          - way-out-inner
+      browser-egress:
+    environment:
+      # The name on browser-net only, so that it listens on that side. Not the service name.
+      - LISTEN_HOST=way-out-inner
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8101/', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     restart: unless-stopped
 
   inference-proxy:
@@ -279,6 +326,17 @@ networks:
     driver: bridge
     driver_opts:
       com.docker.network.bridge.name: myai-pkg-egress
+  # Internal only and isolated from the host (needs Docker 28 or newer): the browser, its relay and the way out.
+  browser-net:
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  # The way out's route to the internet. Only way_out joins it.
+  browser-egress:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_icc: "false"
 
 volumes:
   mysql_data:
