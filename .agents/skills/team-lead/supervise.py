@@ -12,6 +12,7 @@ import time
 LIMIT = 600
 STALL = LIMIT
 RECOVERY = 300
+WAITING = 3600  # a blocked ticket whose producers are moving
 WAIT_FLAGS = {"waitingOnApproval", "waitingOnUserInput"}
 
 
@@ -21,8 +22,8 @@ def progress_deadline(row):
     return max(row.get("advanced", 0) + STALL, row.get("intervened", 0) + LIMIT)
 
 
-def fresh(value, now):
-    return type(value) is int and 0 <= now - value < LIMIT
+def fresh(value, now, limit=LIMIT):
+    return type(value) is int and 0 <= now - value < limit
 
 
 def escalation_issue(row):
@@ -68,6 +69,66 @@ def recovery_due(row):
 
 
 TICKET = re.compile(r"[A-Z][A-Z0-9_]*-[1-9][0-9]*")
+
+
+def ticket_of(key):
+    match = re.match(TICKET.pattern + r"(?=-|$)", key)
+    return match and match[0]
+
+
+def moving(rows, key, now, path=()):
+    """Does work really go on behind this row? A circle of waiting rows never moves."""
+    row = rows.get(key)
+    if not row or key in path:
+        return False
+    if row.get("state") == "active":
+        due = recovery_due(row)
+        return not row.get("blind") and not row.get("host_wait") and (due is None or now < due)
+    return (row.get("state") == "blocked" and not row.get("external") and bool(row.get("depends"))
+            and all(moving(rows, d, now, (*path, key)) for d in row["depends"]))
+
+
+def circle(rows, key):
+    """Is this row waiting for itself through other blocked rows?"""
+    seen, todo = set(), list(rows[key].get("depends", []))
+    while todo:
+        dep = todo.pop()
+        if dep == key:
+            return True
+        if dep not in seen and rows.get(dep, {}).get("state") == "blocked":
+            seen.add(dep)
+            todo.extend(rows[dep].get("depends", []))
+    return False
+
+
+def check_limit(rows, key, now):
+    """Hourly only for a row that says what can start, behind producers that are moving."""
+    row = rows[key]
+    if row.get("state") == "blocked" and row.get("reconcile") and moving(rows, key, now):
+        return WAITING
+    return LIMIT
+
+
+def separate_ok(rows, key, row):
+    other = row.get("unblocks")
+    return bool(row.get("separate") and other in rows and ticket_of(other) not in (None, ticket_of(key)))
+
+
+def structure_issue(rows, key, row):
+    """One owning junior and one pull request per ticket and repository."""
+    ticket = ticket_of(key)
+    if not ticket or separate_ok(rows, key, row):
+        return None
+    for name, other in rows.items():
+        if name == key or ticket_of(name) != ticket or separate_ok(rows, name, other):
+            continue
+        if (row.get("role") == other.get("role") == "junior" and "done" not in (row.get("state"), other.get("state"))
+                and row.get("session") != other.get("session")):
+            return f"second junior beside {name}: one owner per ticket, or --separate REASON --unblocks TICKET"
+        mine, theirs = row.get("pr"), other.get("pr")
+        if mine and theirs and mine != theirs and mine.split("#")[0] == theirs.split("#")[0]:
+            return f"second pull request beside {theirs}: one per ticket, or --separate REASON --unblocks TICKET"
+    return None
 
 
 def completion_issue(key, row, rows):
@@ -133,7 +194,13 @@ def inspect(rows, now, final=False):
             reason = "host wait: " + ", ".join(row["host_wait"]) + " — inspect pending operation now"
         elif row.get("blind"):
             reason = "live observation missing or stale: inspect session now"
-        elif not fresh(row.get("checked"), now):
+        elif state == "blocked" and circle(rows, ticket):
+            reason = "waits in a circle: nobody works on what it waits for"
+        elif state == "active" and row.get("role") == "junior" and ticket_of(ticket) and not row.get("pickup"):
+            reason = "junior started without a recorded pickup gate"
+        elif state == "active" and (problem := structure_issue(rows, ticket, row)):
+            reason = problem
+        elif not fresh(row.get("checked"), now, check_limit(rows, ticket, now)):
             reason = "check overdue or invalid clock"
         elif state == "blocked" and row.get("blocker") and row.get("resume"):
             if not row.get("depends") and not row.get("external"):
@@ -174,7 +241,7 @@ def snapshot(rows, now):
     for key, row in rows.items():
         state = row.get("state")
         if state in ("active", "blocked"):
-            deadlines.append(row.get("checked", 0) + LIMIT)
+            deadlines.append(row.get("checked", 0) + check_limit(rows, key, now))
         if state == "active":
             if row.get("brief"):
                 deadlines.append(row["brief_at"] + LIMIT)
@@ -402,10 +469,63 @@ def delivery_gate(proof, stage, head, base):
             raise ValueError("missing landed revision or post-merge evidence")
 
 
+LEAD_KINDS = ("product", "design", "approach", "scope")
+PREPARE_KINDS = ("sync", "security", "storage", "erase")
+HELD_KINDS = ("deletion", "dns", "access", "money", "message", "release", "irreversible", "reserved")
+
+
+def away_open(away, now):
+    window = away.get("window")
+    return bool(window) and (window.get("until") is None or now < window["until"])
+
+
+def unattended(a, rows, now):
+    """Window and decisions live beside the ledger. Only Archit's own words open or close it."""
+    path = a.file.with_name(a.file.name + ".away")
+    away = json.loads(path.read_text()) if path.exists() else {}
+    window = away.get("window")
+    def text(name):
+        value = (getattr(a, name) or "").strip()
+        if not value:
+            raise ValueError(f"--{name} required")
+        return value
+    if a.action == "away":
+        if window:
+            raise ValueError("a window is already recorded: close it with back first")
+        if a.until is not None and a.until <= now:
+            raise ValueError("the end lies in the past")
+        allowed = [x.strip() for x in a.allow or []]
+        if not all(allowed):
+            raise ValueError("name each allowed item")
+        away["window"] = {"since": now, "until": a.until, "source": text("source"), "wake": text("wake"),
+                          "allowed": allowed, "decisions": []}
+    elif a.action == "decide":
+        if not window or not away_open(away, now):
+            raise ValueError("no unattended window is open: this decision is Archit's, or already within your authority")
+        if len(a.tickets) != 1 or a.tickets[0] not in rows:
+            raise ValueError("name one registered ticket")
+        if a.kind not in LEAD_KINDS:
+            if a.kind not in PREPARE_KINDS + HELD_KINDS:
+                raise ValueError("--kind: " + ", ".join(LEAD_KINDS + PREPARE_KINDS + HELD_KINDS))
+            if not a.allowed or a.allowed not in window["allowed"]:
+                raise ValueError("prepare it on a branch, do not merge it, and keep it for Archit" if a.kind in PREPARE_KINDS
+                                 else "waits for Archit: record a blocked row with --external archit")
+        window["decisions"].append({"ticket": a.tickets[0], "kind": a.kind, "allowed": a.allowed, "at": now,
+                                    **{k: text(k) for k in ("question", "options", "choice", "basis", "undo")}})
+    else:
+        if not window:
+            raise ValueError("no unattended window is recorded")
+        window.update(ended=now, ended_by=text("source"))
+        away.setdefault("past", []).append(away.pop("window"))
+        print(json.dumps({"decided": window["decisions"], "waits_for_archit": {
+            k: r.get("blocker") for k, r in rows.items() if r.get("external") == "archit" and r.get("state") == "blocked"}}, indent=2))
+    save(path, away)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("file", type=Path)
-    p.add_argument("action", choices=["report", "groups", "gate", "add", "set", "check", "finish", "watch", "snapshot", "events", "live", "brief", "ack", "withdraw"])
+    p.add_argument("action", choices=["report", "groups", "gate", "add", "set", "check", "finish", "watch", "snapshot", "events", "live", "brief", "ack", "withdraw", "away", "decide", "back"])
     p.add_argument("tickets", nargs="*")
     for key in ("state", "owner", "session", "watch", "next", "evidence", "blocker", "resume"):
         p.add_argument("--" + key)
@@ -434,6 +554,14 @@ def main():
     p.add_argument("--ticket")
     p.add_argument("--closure")
     p.add_argument("--work-only", action="store_true")
+    p.add_argument("--pickup", type=Path, help="proof file that passes the pickup gate")
+    p.add_argument("--pr", help="repo#number")
+    p.add_argument("--separate", help="why a second junior or pull request is an independent release")
+    p.add_argument("--unblocks", help="the other registered ticket it releases")
+    for key in ("source", "wake", "kind", "question", "options", "choice", "basis", "undo", "allowed"):
+        p.add_argument("--" + key)
+    p.add_argument("--until", type=int)
+    p.add_argument("--allow", action="append")
     a = p.parse_args()
     if a.action == "groups":
         try:
@@ -469,6 +597,12 @@ def main():
             return 0
         if not rows:
             p.error("register the full assignment list first")
+        if a.action in ("away", "decide", "back"):
+            try:
+                unattended(a, rows, int(time.time()))
+            except ValueError as e:
+                p.error(str(e))
+            return 0
         if a.action in ("snapshot", "events", "live"):
             if a.action == "live":
                 try:
@@ -482,7 +616,9 @@ def main():
                 except (ValueError, TypeError, KeyError) as e:
                     p.error(str(e))
                 save(a.file, rows)
-            print(json.dumps(snapshot(rows, time.time())))
+            path = a.file.with_name(a.file.name + ".away")
+            away = json.loads(path.read_text()) if path.exists() else {}
+            print(json.dumps(snapshot(rows, time.time()) | {"unattended": away_open(away, time.time())}))
             return 0
         if a.action in ("brief", "ack", "withdraw"):
             if len(a.tickets) != 1 or a.tickets[0] not in rows or not (a.brief or "").strip():
@@ -592,6 +728,29 @@ def main():
             for field in ("brief", "brief_at", "recipient", "brief_log", "advanced", "outcomes", "intervention", "intervened"):
                 if field in old:
                     row[field] = old[field]
+            if bool(a.separate) != bool(a.unblocks):
+                p.error("--separate and --unblocks belong together")
+            if a.pr and not re.fullmatch(r"[\w.-]+#[1-9][0-9]*", a.pr):
+                p.error("--pr as repo#number")
+            if a.pr and old.get("pr") and a.pr != old["pr"] and a.pr.split("#")[0] == old["pr"].split("#")[0] and not separate_ok(rows, a.tickets[0], row):
+                p.error("second pull request of this ticket: keep to " + old["pr"] + ", or --separate REASON --unblocks TICKET")
+            for field in ("pickup", "pr", "separate", "unblocks"):
+                if field in old:
+                    row.setdefault(field, old[field])
+            if a.pickup:
+                try:
+                    proof = json.loads(a.pickup.read_text())
+                    delivery_gate(proof, "pickup", proof.get("head"), proof.get("base"))
+                except (ValueError, OSError, AttributeError) as exc:
+                    p.error("pickup gate: " + str(exc))
+                row["pickup"] = {"head": proof["head"], "base": proof["base"], "criteria": proof["dispatch"], "at": now}
+            if a.state == "active" and ticket_of(a.tickets[0]) and a.session != old.get("session"):
+                if a.role == "junior" and not row.get("pickup"):
+                    p.error("no junior starts on a ticket without --pickup PROOF that passes the gate")
+                if problem := structure_issue(rows, a.tickets[0], row):
+                    p.error(problem)
+            if a.state == "active" and a.pr and a.pr != old.get("pr") and (problem := structure_issue(rows, a.tickets[0], row)):
+                p.error(problem)
             if row.get("session") and row["session"] == old.get("session"):
                 for field in ("report_id", "reported", "cursor", "host_wait", "wait_since"):
                     if field in old:

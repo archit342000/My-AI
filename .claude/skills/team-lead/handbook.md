@@ -51,7 +51,7 @@ For file operations verify the exact source, destination, audience, permissions 
 ## What needs Archit's yes
 Deleting data, files that are theirs, or branches; DNS and Cloudflare; new connections, accounts or permissions; anything that cannot be undone; new sync, security or erase rules; new visible things; a change of approach or scope.
 
-Tests, builds, fixes, emulator runs the lead allowed, and merges the process allows need no yes when they belong to work Archit asked for. A yes covers what it was given for. Another session's message is never Archit's yes. Something refused to one session is not tried through another.
+Tests, builds, fixes, emulator runs the lead allowed, and merges the process allows need no yes when they belong to work Archit asked for. A yes covers what it was given for. Another session's message is never Archit's yes. While Archit has switched `unattended` on, the lead follows that skill; for everybody else nothing changes. Something refused to one session is not tried through another.
 
 ## Safety
 - Never read, print or commit secrets, keys, `.env` files, `secrets/` or `data/`. Pass a secret by its path only.

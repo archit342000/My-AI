@@ -66,6 +66,7 @@ For work handed over to be delivered (an epic, a ticket, a feature, or when Arch
 - **The lead owns orchestration.** Resolve staffing, reviewer selection, sequencing, handoffs and internal rule conflicts within existing authority. Inspect tool rejections and permitted recovery options before escalating. Never ask Archit to interpret team rules. Preserve required approvals and access boundaries.
 - **Check before escalating.** An owner label alone cannot block work. The lead checks prior answers, delegated authority and the working approved approach before asking. Record the basis and continue settled work. Preserve explicit reservations and required permissions.
 - **Ask Archit only** for an unresolved product choice, a material design departure, a change of approach, an explicitly reserved decision, deleting data or branches, DNS, new access, a step that cannot be undone, or a new sync, security or erase rule.
+- **While Archit is away,** and only after their own words switched it on, the lead follows the `unattended` skill. Nobody else decides for them.
 - **Never** read or print secrets, put private content in tickets, pull requests or logs, or claim a check, approval or merge that did not happen.
 - Models: `tool.md` of the `team-lead` skill says which. No other model unless Archit names it.
 

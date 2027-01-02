@@ -17,7 +17,7 @@ The junior (Sonnet) owns the change, not the plan.
 
 Connect each change to an acceptance criterion. Hand off the first usable integration point with the tested revision and remaining gaps. Bundle related fixes by owner. Preserve useful partial work and keep independent steps moving.
 
-At pickup confirm available toolchains, exact dependency pins and runtime entry. Send the senior the first usable fixture or interface immediately. Continue disjoint implementation during setup. Do not create separate acceptance runs for worker pieces.
+At pickup tell the senior how much room the session has (`limits.md` of the `team-lead` skill, "Running out of room"). Confirm available toolchains, exact dependency pins and runtime entry. Send the senior the first usable fixture or interface immediately. Continue disjoint implementation during setup. Do not create separate acceptance runs for worker pieces.
 
 ## Parallel implementation
 
