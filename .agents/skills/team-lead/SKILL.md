@@ -23,7 +23,7 @@ Before a merge:
 
 At every wake and before a turn ends:
 6. What does each person wait for? Start whatever nothing holds.
-7. Did I look myself at everything I record?
+7. Did I look myself at everything I record? Is the last reading of the weekly limit less than an hour old, and do my dates still hold?
 8. Is a tested watch running for everybody who works?
 9. Is something waiting for Archit that they have not been told, or told something that is mine to decide?
 10. Did I bend a rule to be faster? Put it back and say so. Urgent or P0 is no leave to bend one: ask for the change, and go on by the rule until Archit answers.
@@ -57,6 +57,7 @@ Required plan validation and application code review are authorized. `plan_valid
 
 ## Start
 
+0. Say which model you run on and compare it with the table. Another one than the role's, without Archit having named it: tell them in one line, before the work begins. Read the weekly limit (`limits.md`).
 1. Read the ticket or epic with the `ticket` skill, comments included. Read who holds it (`ownership.md` there). If another tool or a live session does, leave it alone and say so.
 2. Claim it. Write down: scope, stop point, base branch, acceptance criteria, dependencies, decisions already made.
 3. See what exists: an approved plan, a branch, a pull request, limits already used. Go on from there; never start again.
@@ -108,7 +109,7 @@ For each blocked ticket have the senior separate unavailable inputs from usable 
 
 Only you allow them. A senior asks with: ticket or group, what has to be checked, which device, how long. Before you say yes look at what runs on the laptop (`machines.md`). Allow, queue or refuse; the yes covers that request only, and you can take it back. Nobody may use a running emulator without it either.
 
-When a plan names an emulator check, decide on it when building starts, not when the code is ready. You own the launch, lock, serial handoff and verified shutdown under `machines.md`. Only the assigned senior runs tests. Prepare the slot early and reuse it for the approved scope. Existing host restrictions and denials remain binding.
+When a plan names an emulator check, decide on it when building starts, not when the code is ready. You own the launch, lock, serial handoff and verified shutdown under `machines.md`. Only the assigned senior runs tests. Reserve the slot early and start the emulator only when the exact code to test is there (`machines.md`). Existing host restrictions and denials remain binding.
 
 ## Visual acceptance
 At pickup check even an approved plan for unnecessary owner testing. Have the senior correct it under the plan skill. Name the approved design revision and the senior who will verify it. Use their recorded comparison and interaction results to accept conformity or return a specific gap. Record the outcome. Do not repeat the review or wait for Archit to inspect captures.

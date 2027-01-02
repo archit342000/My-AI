@@ -47,7 +47,7 @@ Both modes require senior plan approval, integrated verification, independent ap
 ## 2. Understand
 - Say the requirement in one or two sentences. List limits and what counts as done.
 - Read the repo's rules and docs first, then the code: what is changed, who calls it, its tests, similar places. Look up a library's present behaviour instead of remembering it.
-- Independent parts become plans of their own. A plan has about ten steps at most.
+- Independent parts become sections of their own, each with about ten steps at most. They still belong to one ticket, one owning junior and one pull request. A part that somebody could use without the rest is a proposal for a ticket of its own, through the lead.
 - Unclear points become written assumptions. What only Archit can decide is collected and asked once, at the end, by the lead. Mark each step that rests on it `waits for Archit`: the rest may be approved, but nobody builds those steps before the answer is in the plan and checked.
 - A dependency or shared file you find is linked in the ticket (`link` in `actions.md` of the `ticket` skill), with the reason.
 

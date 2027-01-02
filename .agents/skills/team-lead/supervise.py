@@ -13,6 +13,7 @@ LIMIT = 600
 STALL = LIMIT
 RECOVERY = 300
 WAITING = 3600  # a blocked ticket whose producers are moving
+STAGES = ("pickup", "integrate", "verify", "merge", "close")
 WAIT_FLAGS = {"waitingOnApproval", "waitingOnUserInput"}
 
 
@@ -76,6 +77,41 @@ def ticket_of(key):
     return match and match[0]
 
 
+def stage_index(row):
+    return STAGES.index(row["at"]) if row.get("at") in STAGES else 0
+
+
+def waits_on(rows, key):
+    """Producers that cannot deliver what this row needs. One held only at a later step still can."""
+    row = rows[key]
+    for dep in row.get("depends", []):
+        producer = rows.get(dep, {})
+        release = row.get("releases", {}).get(dep, "close")
+        if producer.get("state") == "blocked" and stage_index(producer) <= STAGES.index(release):
+            yield dep
+
+
+def from_plan(plan, rows, ticket):
+    """The next step of a ticket that is held, and by what, as the checked group plan says."""
+    record = plan["tickets"][ticket]
+    open_inputs = [i for i in record["inputs"].values() if i["state"] != "available"
+                   and not (i["state"] == "internal" and rows.get(i["producer"], {}).get("state") == "done")]
+    if not open_inputs:
+        raise ValueError("the plan names nothing that holds it: dispatch it")
+    at = min((i["at"] for i in open_inputs), key=STAGES.index)
+    held = [i for i in open_inputs if i["at"] == at]
+    if any(i["state"] == "blocked" for i in held):
+        raise ValueError(f"held at {at} by an outside input: use --external")
+    releases = {}
+    for i in held:
+        old = releases.get(i["producer"])
+        if i["producer"] not in rows:
+            raise ValueError("register " + i["producer"] + " first")
+        if old is None or STAGES.index(i["release"]) > STAGES.index(old):
+            releases[i["producer"]] = i["release"]
+    return at, releases
+
+
 def moving(rows, key, now, path=()):
     """Does work really go on behind this row? A circle of waiting rows never moves."""
     row = rows.get(key)
@@ -90,14 +126,14 @@ def moving(rows, key, now, path=()):
 
 def circle(rows, key):
     """Is this row waiting for itself through other blocked rows?"""
-    seen, todo = set(), list(rows[key].get("depends", []))
+    seen, todo = set(), list(waits_on(rows, key))
     while todo:
         dep = todo.pop()
         if dep == key:
             return True
-        if dep not in seen and rows.get(dep, {}).get("state") == "blocked":
+        if dep not in seen:
             seen.add(dep)
-            todo.extend(rows[dep].get("depends", []))
+            todo.extend(waits_on(rows, dep))
     return False
 
 
@@ -308,9 +344,6 @@ def ingest(rows, events, now):
         row.update(cursor=cursor, event=status, observed=now)
         if status != "running":
             row["state"] = "handoff"
-
-
-STAGES = ("pickup", "integrate", "verify", "merge", "close")
 
 
 def closure_groups(plan, base):
@@ -554,6 +587,7 @@ def main():
     p.add_argument("--ticket")
     p.add_argument("--closure")
     p.add_argument("--work-only", action="store_true")
+    p.add_argument("--at", choices=STAGES, help="the step of this ticket that waits")
     p.add_argument("--pickup", type=Path, help="proof file that passes the pickup gate")
     p.add_argument("--pr", help="repo#number")
     p.add_argument("--separate", help="why a second junior or pull request is an independent release")
@@ -643,8 +677,11 @@ def main():
                     except ValueError:
                         p.error("pipe recipient reply metadata on stdin")
                     receipt = a.receipt.strip()
+                    comment = re.fullmatch(r"https://github\.com/[\w.-]+/([\w.-]+)/pull/(\d+)#issuecomment-\d+", receipt)
+                    if comment and f"{comment[1]}#{comment[2]}" != row.get("pr"):
+                        p.error("the comment must stand on this assignment's own pull request: record it with --pr")
                     if (not isinstance(reply, dict) or receipt != a.receipt
-                            or reply.get("role") != "assistant" or reply.get("session") != a.session
+                            or reply.get("role") != ("comment" if comment else "assistant") or reply.get("session") != a.session
                             or reply.get("id") != receipt or reply.get("brief") != a.brief
                             or type(reply.get("at")) is not int
                             or not row["brief_at"] <= reply["at"] <= int(time.time())
@@ -699,12 +736,27 @@ def main():
             if a.external is not None:
                 if a.state != "blocked" or not a.external.strip():
                     p.error("external dependency requires a blocked row and reason")
+            elif a.groups:
+                if a.state != "blocked" or a.depends:
+                    p.error("--groups fills the waits of one blocked ticket, without --depends")
+                try:
+                    row["at"], row["releases"] = from_plan(json.loads(a.groups.read_text()), rows, a.tickets[0])
+                except (ValueError, KeyError, OSError) as exc:
+                    p.error("group plan: " + str(exc))
+                row["depends"] = sorted(row["releases"])
             elif a.depends:
+                named = dict(d.split("@", 1) if "@" in d else (d, "close") for d in a.depends)
+                if not set(named.values()) <= set(STAGES):
+                    p.error("--depends KEY or KEY@STEP with one of " + ", ".join(STAGES))
+                a.depends, row["releases"] = list(named), named
                 if a.state not in ("active", "blocked") or any(d not in rows or d == a.tickets[0] for d in a.depends):
                     p.error("register each dependency first")
                 row["depends"] = a.depends
             elif a.state in ("active", "blocked") and old.get("depends") and not a.external:
                 row["depends"] = old["depends"]
+                for field in ("releases", "at"):
+                    if field in old:
+                        row.setdefault(field, old[field])
             if a.reconcile is not None and (a.state not in ("active", "blocked") or not a.reconcile.strip()
                                             or a.checked_at is None or not row.get("evidence")):
                 p.error("reconciliation requires an active or blocked row, current inspection, evidence and disposition")
