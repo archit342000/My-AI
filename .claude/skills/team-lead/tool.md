@@ -1,7 +1,7 @@
 # Running the team with Claude
 
 ## Models
-Lead, architect and senior: Opus. Junior: Sonnet. Scout, panel, validators, reviewers: Haiku. **Never Fable** unless Archit names it for this piece of work. Always pass the model: a helper or session started without one takes the model of whoever started it.
+Architect: Opus. Lead, senior and junior: Sonnet. Scout, panel, validators, reviewers: Haiku. Opus for a lead or senior only when Archit names it for this piece of work; say so in the brief. **Never Fable** unless Archit names it for this piece of work. Always pass the model: a helper or session started without one takes the model of whoever started it.
 
 ## Starting people
 - Only the owning junior dispatches `implementation-worker` (Haiku) for scoped implementation edits. Use the configured worker role with a fresh brief. No delivery session may be replaced by a subagent. If unavailable the junior does the work directly.
